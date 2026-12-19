@@ -1,3 +1,4 @@
+import { citationRule, citedSources } from './src/lib/citations.mjs';
 import http from 'http';
 import fs from 'fs';
 import path from 'path';
@@ -961,6 +962,7 @@ ${context.content ? `CONTENIDO ACTUAL:\n"""\n${context.content.slice(0, 4000)}\n
 
           if (relevantKnowledge && relevantKnowledge.length > 0) {
             systemPrompt += `\n\n--- CONOCIMIENTO PERSONAL RECUPERADO ---`;
+            systemPrompt += citationRule;
             relevantKnowledge.forEach((item, idx) => {
               systemPrompt += `\n[Fuente ${idx + 1}] (${item.type.toUpperCase()}) "${item.title}":\n${(item.contentSnippet || '').slice(0, 600)}`;
             });
@@ -1054,7 +1056,7 @@ Incluye al final de tu respuesta el bloque:
             reply,
             proposedEdit,
             toolAction,
-            references: relevantKnowledge.map(k => ({ id: k.id, type: k.type, title: k.title }))
+            references: citedSources(reply, relevantKnowledge)
           });
         } catch (err) {
           return sendJson(res, 500, { error: err.message });

@@ -1,14 +1,23 @@
 import { insforge } from './insforge';
 import { AIConversation, AIMessage } from './types';
 
-const LOCAL_STORAGE_CONVERSATIONS_KEY = 'segundo_cerebro_ai_conversations';
-const LOCAL_STORAGE_MESSAGES_KEY_PREFIX = 'segundo_cerebro_ai_messages_';
+import { auth } from './auth';
+
+function storageKeys() {
+  const id = auth.accountId;
+  if (!id) throw new Error('Sesión cerrada');
+  return {
+    LOCAL_STORAGE_CONVERSATIONS_KEY: 'konnect:' + id + ':conversations',
+    LOCAL_STORAGE_MESSAGES_KEY_PREFIX: 'konnect:' + id + ':messages:'
+  };
+}
 
 export const aiConversationService = {
   /**
    * Retrieves all conversations
    */
   async getConversations(): Promise<AIConversation[]> {
+    const { LOCAL_STORAGE_CONVERSATIONS_KEY, LOCAL_STORAGE_MESSAGES_KEY_PREFIX } = storageKeys();
     try {
       const { data, error } = await insforge.database
         .from('app_ai_conversations')
@@ -42,6 +51,7 @@ export const aiConversationService = {
     context_id?: string | null;
     context_title?: string | null;
   }): Promise<AIConversation> {
+    const { LOCAL_STORAGE_CONVERSATIONS_KEY, LOCAL_STORAGE_MESSAGES_KEY_PREFIX } = storageKeys();
     const newId = crypto.randomUUID ? crypto.randomUUID() : `conv_${Date.now()}`;
     const newConv: AIConversation = {
       id: newId,
@@ -75,6 +85,8 @@ export const aiConversationService = {
 
     // Update local cache
     try {
+      if (storageKeys().LOCAL_STORAGE_CONVERSATIONS_KEY !== LOCAL_STORAGE_CONVERSATIONS_KEY)
+        throw new Error('Sesión cambiada');
       const convs = await this.getConversations();
       convs.unshift(newConv);
       localStorage.setItem(LOCAL_STORAGE_CONVERSATIONS_KEY, JSON.stringify(convs));
@@ -87,6 +99,7 @@ export const aiConversationService = {
    * Renames a conversation
    */
   async updateConversationTitle(id: string, title: string): Promise<void> {
+    const { LOCAL_STORAGE_CONVERSATIONS_KEY, LOCAL_STORAGE_MESSAGES_KEY_PREFIX } = storageKeys();
     try {
       await insforge.database
         .from('app_ai_conversations')
@@ -97,6 +110,8 @@ export const aiConversationService = {
     }
 
     try {
+      if (storageKeys().LOCAL_STORAGE_CONVERSATIONS_KEY !== LOCAL_STORAGE_CONVERSATIONS_KEY)
+        throw new Error('Sesión cambiada');
       const convs = await this.getConversations();
       const updated = convs.map(c => c.id === id ? { ...c, title, updated_at: new Date().toISOString() } : c);
       localStorage.setItem(LOCAL_STORAGE_CONVERSATIONS_KEY, JSON.stringify(updated));
@@ -107,6 +122,7 @@ export const aiConversationService = {
    * Deletes a conversation and its messages
    */
   async deleteConversation(id: string): Promise<void> {
+    const { LOCAL_STORAGE_CONVERSATIONS_KEY, LOCAL_STORAGE_MESSAGES_KEY_PREFIX } = storageKeys();
     try {
       await insforge.database
         .from('app_ai_conversations')
@@ -117,6 +133,8 @@ export const aiConversationService = {
     }
 
     try {
+      if (storageKeys().LOCAL_STORAGE_CONVERSATIONS_KEY !== LOCAL_STORAGE_CONVERSATIONS_KEY)
+        throw new Error('Sesión cambiada');
       const convs = await this.getConversations();
       const filtered = convs.filter(c => c.id !== id);
       localStorage.setItem(LOCAL_STORAGE_CONVERSATIONS_KEY, JSON.stringify(filtered));
@@ -128,6 +146,7 @@ export const aiConversationService = {
    * Retrieves messages for a conversation
    */
   async getMessages(conversationId: string): Promise<AIMessage[]> {
+    const { LOCAL_STORAGE_CONVERSATIONS_KEY, LOCAL_STORAGE_MESSAGES_KEY_PREFIX } = storageKeys();
     try {
       const { data, error } = await insforge.database
         .from('app_ai_messages')
@@ -156,6 +175,7 @@ export const aiConversationService = {
    * Appends a message to a conversation
    */
   async addMessage(message: Omit<AIMessage, 'id' | 'created_at'>): Promise<AIMessage> {
+    const { LOCAL_STORAGE_CONVERSATIONS_KEY, LOCAL_STORAGE_MESSAGES_KEY_PREFIX } = storageKeys();
     const newId = crypto.randomUUID ? crypto.randomUUID() : `msg_${Date.now()}`;
     const newMsg: AIMessage = {
       ...message,
@@ -188,6 +208,8 @@ export const aiConversationService = {
     }
 
     try {
+      if (storageKeys().LOCAL_STORAGE_MESSAGES_KEY_PREFIX !== LOCAL_STORAGE_MESSAGES_KEY_PREFIX)
+        throw new Error('Sesión cambiada');
       const msgs = await this.getMessages(newMsg.conversation_id);
       msgs.push(newMsg);
       localStorage.setItem(`${LOCAL_STORAGE_MESSAGES_KEY_PREFIX}${newMsg.conversation_id}`, JSON.stringify(msgs));
@@ -200,6 +222,7 @@ export const aiConversationService = {
   },
 
   async touchConversation(id: string) {
+    const { LOCAL_STORAGE_CONVERSATIONS_KEY, LOCAL_STORAGE_MESSAGES_KEY_PREFIX } = storageKeys();
     try {
       await insforge.database
         .from('app_ai_conversations')

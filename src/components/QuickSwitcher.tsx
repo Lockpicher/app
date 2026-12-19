@@ -59,7 +59,7 @@ export const QuickSwitcher: React.FC<QuickSwitcherProps> = ({
     ...attachments.map(a => ({ id: a.id, title: a.display_name || a.file_name, type: 'file' as const, subtitle: `Archivo R2 • ${a.mime_type || 'archivo'}` }))
   ], [notebooks, notes, canvases, projects, tasks, objects, attachments]);
 
-  const contextualMatches = useMemo(() => searchKnowledgeBase(debouncedQuery, { notes, tasks, objects, projects }, 10), [debouncedQuery, notes, tasks, objects, projects]);
+  const contextualMatches = useMemo(() => isOpen && searchMode === 'contextual' ? searchKnowledgeBase(debouncedQuery, { notes, tasks, objects, projects }, 10) : [], [isOpen, searchMode, debouncedQuery, notes, tasks, objects, projects]);
   const contextualSnippets = useMemo(() => Object.fromEntries(contextualMatches.map(match => [match.id, match.contentSnippet])), [contextualMatches]);
 
   const filtered = useMemo(() => {

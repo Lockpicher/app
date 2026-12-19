@@ -1,4 +1,5 @@
-import { createClient } from '@insforge/sdk';
+import { insforge, INSFORGE_BASE_URL, INSFORGE_ANON_KEY, STORAGE_BUCKET } from './client';
+export { insforge, INSFORGE_BASE_URL, INSFORGE_ANON_KEY, STORAGE_BUCKET };
 import { 
   AppNote, 
   AppNotebook,
@@ -35,18 +36,10 @@ import {
   AppBookmarkCollection
 } from './types';
 import { auth } from './auth';
+import { readPages } from './readPages';
 import { apiCache } from './apiCache';
 
-export const INSFORGE_BASE_URL = 'https://insforge.kora.ovh';
-// TODO(security): rotar la clave una vez confirmado el entorno de despliegue y eliminar el fallback
-export const INSFORGE_ANON_KEY = import.meta.env.VITE_INSFORGE_ANON_KEY || 'anon_6e45c1e47c7e83e3c5406969f76eb289f5a03eba';
-export const STORAGE_BUCKET = 'app-storage';
 
-export const insforge = createClient({
-  baseUrl: INSFORGE_BASE_URL,
-  anonKey: INSFORGE_ANON_KEY,
-  timeout: 120000, // 2 minutos para soportar cargas de archivos e imágenes sin cortes prematuros
-});
 
 // === DATABASE API ===
 
@@ -103,8 +96,7 @@ export const db = {
     }
 
     const { data, error } = await query;
-    if (error) console.error('Error fetching notebooks:', error);
-    if (!data) return [];
+    if (error || !data) throw error || new Error('Sin respuesta de cuadernos');
     return (data as any[]).map(parseNotebookMetadata);
   },
 
@@ -191,7 +183,7 @@ export const db = {
       .from('app_notes')
       .select()
       .order('is_pinned', { ascending: false })
-      .order('updated_at', { ascending: false });
+      .order('updated_at', { ascending: false }).order('id');
 
     if (options?.notebookId) {
       query = query.eq('notebook_id', options.notebookId);
@@ -203,9 +195,11 @@ export const db = {
       query = query.eq('is_archived', options.isArchived);
     }
 
-    const { data, error } = await query;
-    if (error) console.error('Error fetching notes:', error);
-    if (!data) return [];
+    const data = await readPages(async (from, to) => {
+      const { data: page, error } = await query.range(from, to);
+      if (error || !page) throw error || new Error('Sin respuesta de notas');
+      return page as AppNote[];
+    });
 
     return (data as any[]).map(row => {
       const p = row.properties || {};
@@ -213,7 +207,7 @@ export const db = {
         ...row,
         area_id: row.area_id || p.area_id || null,
         para_category: row.para_category || p.para_category || undefined,
-        is_locked: row.is_locked !== undefined ? row.is_locked : !!p.is_locked,
+        is_locked: !!(row.is_locked || p.is_locked),
         password_hash: row.password_hash || p.password_hash || null
       } as AppNote;
     });
@@ -251,12 +245,12 @@ export const db = {
       ...created,
       area_id: created.area_id || p.area_id || null,
       para_category: created.para_category || p.para_category || undefined,
-      is_locked: created.is_locked !== undefined ? created.is_locked : !!p.is_locked,
+      is_locked: !!(created.is_locked || p.is_locked),
       password_hash: created.password_hash || p.password_hash || null
     };
   },
 
-  async updateNote(id: string, updates: Partial<AppNote>): Promise<AppNote | null> {
+  async updateNote(id: string, updates: Partial<AppNote>, expectedVersion?: string): Promise<AppNote | null> {
     apiCache.invalidate('notes');
     const { id: _ignored, area_id, para_category, is_locked, password_hash, ...directFields } = updates as any;
     
@@ -279,11 +273,9 @@ export const db = {
       payload.properties = finalProperties;
     }
 
-    const { data, error } = await insforge.database
-      .from('app_notes')
-      .update(payload)
-      .eq('id', id)
-      .select();
+    const change = insforge.database.from('app_notes').update(payload).eq('id', id);
+    if (expectedVersion) change.eq('updated_at', expectedVersion);
+    const { data, error } = await change.select();
     if (error) {
       console.error('Error updating note:', error);
       throw error;
@@ -296,7 +288,7 @@ export const db = {
       ...updated,
       area_id: updated.area_id || p.area_id || null,
       para_category: updated.para_category || p.para_category || undefined,
-      is_locked: updated.is_locked !== undefined ? updated.is_locked : !!p.is_locked,
+      is_locked: !!(updated.is_locked || p.is_locked),
       password_hash: updated.password_hash || p.password_hash || null
     };
   },
@@ -2452,8 +2444,7 @@ export const db = {
 
     const { data, error } = await query;
     if (error) {
-      console.error('Error fetching canvases:', error);
-      return [];
+      throw error;
     }
     return (data as AppCanvas[]) || [];
   },

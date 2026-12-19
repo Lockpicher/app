@@ -1,3 +1,4 @@
+import { inferredLinks } from '../lib/discovery';
 import React, { useRef, useEffect, useState } from 'react';
 import { 
   Share2, 
@@ -162,6 +163,14 @@ export const GraphView: React.FC<GraphViewProps> = ({
       }
     });
 
+    if (showNotes) {
+      const pairs = new Set(rawEdges.map(e => [e.source, e.target].sort().join(':')));
+      for (const edge of inferredLinks(notes)) {
+        if (nodeIds.has(edge.source) && nodeIds.has(edge.target) &&
+          !pairs.has([edge.source, edge.target].sort().join(':'))) rawEdges.push(edge);
+      }
+    }
+
     // Relational links
     notes.forEach(n => {
       if (n.project_id && nodeIds.has(n.id) && nodeIds.has(n.project_id)) {
@@ -203,6 +212,7 @@ export const GraphView: React.FC<GraphViewProps> = ({
 
     const tick = () => {
       const nodes = nodesRef.current;
+      const nodeLookup = new Map(nodes.map(n => [n.id, n]));
       const edges = edgesRef.current;
 
       // 1. Repulsion between all nodes (Coulomb)
@@ -226,8 +236,8 @@ export const GraphView: React.FC<GraphViewProps> = ({
 
       // 2. Spring attraction along edges (Hooke)
       for (const edge of edges) {
-        const source = nodes.find(n => n.id === edge.source);
-        const target = nodes.find(n => n.id === edge.target);
+        const source = nodeLookup.get(edge.source);
+        const target = nodeLookup.get(edge.target);
         if (source && target) {
           const dx = target.x - source.x;
           const dy = target.y - source.y;
@@ -263,10 +273,11 @@ export const GraphView: React.FC<GraphViewProps> = ({
       // Draw Edges
       ctx.lineWidth = 1.2;
       for (const edge of edges) {
-        const source = nodes.find(n => n.id === edge.source);
-        const target = nodes.find(n => n.id === edge.target);
+        const source = nodeLookup.get(edge.source);
+        const target = nodeLookup.get(edge.target);
         if (source && target) {
           const isHighlighted = hoveredNode && (hoveredNode.id === source.id || hoveredNode.id === target.id);
+          ctx.setLineDash(edge.label === 'Afinidad temática' ? [4, 5] : []);
           ctx.strokeStyle = isHighlighted ? 'rgba(168, 85, 247, 0.8)' : 'rgba(75, 85, 99, 0.35)';
           ctx.beginPath();
           ctx.moveTo(source.x, source.y);
@@ -275,6 +286,7 @@ export const GraphView: React.FC<GraphViewProps> = ({
         }
       }
 
+      ctx.setLineDash([]);
       // Draw Nodes
       for (const node of nodes) {
         const isHovered = hoveredNode?.id === node.id;
@@ -469,6 +481,7 @@ export const GraphView: React.FC<GraphViewProps> = ({
             </label>
           </div>
         )}
+        <span className="text-[11px] text-gray-400">Líneas discontinuas · afinidad temática</span>
         <button type="button" onClick={() => setShowOrphansOnly(value => !value)} className={`text-[11px] px-2.5 py-1.5 rounded-lg border transition ${showOrphansOnly ? 'bg-rose-950/50 text-rose-200 border-rose-700/50' : 'bg-[#12121b] text-gray-400 border-[#343442]'}`}>
           {showOrphansOnly ? 'Mostrar todas las conexiones' : 'Solo nodos aislados'}
         </button>

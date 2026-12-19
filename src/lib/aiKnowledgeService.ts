@@ -1,4 +1,5 @@
-import { AppNote, AppTask, AppObject, AppProject } from './types';
+import { semanticScores, visible } from './discovery.ts';
+import type { AppNote, AppTask, AppObject, AppProject } from './types';
 
 export interface KnowledgeMatch {
   id: string;
@@ -57,19 +58,33 @@ function expandTerms(query: string): string[] {
   base.forEach(term => (CONCEPTS[term] || []).forEach(alias => tokens(alias).forEach(token => expanded.add(token))));
   return Array.from(expanded);
 }
-function scoreField(field: string, queryTerms: string[], expandedTerms: string[], weight: number): number {
-  const normalized = normalize(field);
+function scoreNormalized(normalized: string, queryTerms: string[], expandedTerms: string[], weight: number) {
   if (!normalized) return 0;
-  const fieldTokens = new Set(tokens(normalized));
+  const padded = ' ' + normalized + ' ';
   let score = 0;
-  queryTerms.forEach(term => {
-    if (fieldTokens.has(term)) score += weight;
-    else if (normalized.includes(term)) score += weight * 0.65;
-  });
-  expandedTerms.filter(term => !queryTerms.includes(term)).forEach(term => {
-    if (fieldTokens.has(term)) score += weight * 0.42;
-  });
+  for (const term of expandedTerms) {
+    const exact = padded.includes(' ' + term + ' ');
+    if (queryTerms.includes(term)) score += exact ? weight : normalized.includes(term) ? weight * 0.65 : 0;
+    else if (exact) score += weight * 0.42;
+  }
   return score;
+}
+function scoreField(field: string, queryTerms: string[], expandedTerms: string[], weight: number) {
+  return scoreNormalized(normalize(field), queryTerms, expandedTerms, weight);
+}
+
+// React replaces edited notes. Weak keys release the index as soon as an entry leaves the collection.
+const prepared = new WeakMap<AppNote, string[]>();
+function noteFields(note: AppNote) {
+  const hit = prepared.get(note);
+  if (hit) return hit;
+  const fields = [
+    note.title, cleanHtmlToPlainText(note.content || '') || note.plain_text,
+    note.tags?.join(' '), note.summary, note.audio_transcription,
+    [note.properties?.knowledge_type, note.para_category].join(' ')
+  ].map(field => normalize(field || ''));
+  if (fields[1].length < 32768) prepared.set(note, fields);
+  return fields;
 }
 function extractSnippet(text: string, terms: string[], maxLength = 240): string {
   if (!text) return '';
@@ -98,18 +113,20 @@ export function searchKnowledgeBase(
   const expandedTerms = expandTerms(query);
   const results: KnowledgeMatch[] = [];
 
-  data.notes.filter(note => !note.is_archived).forEach(note => {
-    const content = cleanHtmlToPlainText(note.content || note.plain_text || '');
-    const title = note.title || 'Nota sin título';
-    const score = scoreField(title, queryTerms, expandedTerms, 12)
-      + scoreField(content, queryTerms, expandedTerms, 3)
-      + scoreField((note.tags || []).join(' '), queryTerms, expandedTerms, 7)
-      + scoreField(note.summary || '', queryTerms, expandedTerms, 6)
-      + scoreField(note.audio_transcription || '', queryTerms, expandedTerms, 2)
-      + scoreField(String(note.properties?.knowledge_type || '') + ' ' + String(note.para_category || ''), queryTerms, expandedTerms, 2)
-      + (normalize(title).includes(normalize(query)) ? 12 : 0);
-    if (score > 0) results.push({ id: note.id, type: 'note', title, contentSnippet: extractSnippet(content || note.summary || '', expandedTerms), score });
-  });
+  const semantic = semanticScores(data.notes, query);
+  const weights = [12, 3, 7, 6, 2, 2];
+  const phrase = normalize(query);
+  const matched = new Map<string, AppNote>();
+  for (const note of data.notes) {
+    if (!visible(note)) continue;
+    const fields = noteFields(note);
+    const score = 14 * (semantic.get(note.id) || 0) + (fields[0].includes(phrase) ? 12 : 0)
+      + fields.reduce((sum, field, i) => sum + scoreNormalized(field, queryTerms, expandedTerms, weights[i]), 0);
+    if (score > 0) {
+      matched.set(note.id, note);
+      results.push({ id: note.id, type: 'note', title: note.title || 'Nota sin título', contentSnippet: '', score });
+    }
+  }
 
   data.tasks.forEach(task => {
     const description = task.description || '';
@@ -137,5 +154,12 @@ export function searchKnowledgeBase(
     if (score > 0) results.push({ id: project.id, type: 'project', title: project.title, contentSnippet: `Proyecto (${project.status}): ${description || 'Sin descripción'}`, score });
   });
 
-  return results.sort((a, b) => b.score - a.score).slice(0, limit);
+  return results.sort((a, b) => b.score - a.score).slice(0, limit).map(result => {
+    const note = result.type === 'note' && matched.get(result.id);
+    if (note) {
+      const text = cleanHtmlToPlainText(note.content || '') || note.plain_text || note.summary || note.audio_transcription || '';
+      result.contentSnippet = extractSnippet(text, expandedTerms);
+    }
+    return result;
+  });
 }

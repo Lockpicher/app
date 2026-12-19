@@ -1,3 +1,4 @@
+import { citationRule, citedSources } from './citations.mjs';
 import http from 'http';
 import fs from 'fs';
 import path from 'path';
@@ -497,7 +498,7 @@ Las siguientes notas, tareas o entidades fueron recuperadas de la base de datos 
         relevantKnowledge.forEach((item: any, idx: number) => {
           systemPrompt += `\n[Fuente ${idx + 1}] (${item.type.toUpperCase()}) "${item.title}" [ID: ${item.id}]:\n${(item.contentSnippet || '').slice(0, 600)}`;
         });
-        systemPrompt += `\nCuando utilices información de estas fuentes, menciona explícitamente los títulos de las notas o tareas para que el usuario conozca de dónde proviene la información.`;
+        systemPrompt += citationRule;
       }
 
       // Mode-specific instructions
@@ -588,23 +589,7 @@ DEBES incluir al final de tu respuesta el bloque:
       // Extract proposed edits and tool actions
       const { reply, proposedEdit, toolAction } = extractBlocks(rawResponse);
 
-      // Extract references used from relevantKnowledge
-      const references: any[] = [];
-      if (relevantKnowledge && relevantKnowledge.length > 0) {
-        relevantKnowledge.forEach((item: any) => {
-          // Check if item title or ID is mentioned in the reply or was used
-          const titleWords = item.title.toLowerCase().split(/\s+/).filter((w: string) => w.length > 3);
-          const isMentioned = titleWords.some((w: string) => reply.toLowerCase().includes(w));
-          if (isMentioned || relevantKnowledge.length === 1) {
-            references.push({
-              id: item.id,
-              type: item.type,
-              title: item.title,
-              excerpt: item.contentSnippet ? item.contentSnippet.slice(0, 160) + '...' : undefined
-            });
-          }
-        });
-      }
+      const references = citedSources(reply, relevantKnowledge);
 
       return sendJson(res, 200, {
         success: true,

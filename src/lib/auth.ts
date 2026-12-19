@@ -1,4 +1,4 @@
-import { insforge } from './insforge';
+import { insforge } from './client';
 
 export interface AuthUser {
   id: string;
@@ -7,8 +7,6 @@ export interface AuthUser {
   createdAt?: string;
 }
 
-const DEFAULT_WORKSPACE_EMAIL = 'usuario@segundocerebro.com';
-const DEFAULT_WORKSPACE_PASSWORD = 'SegundoCerebro2026!';
 const LOGGED_OUT_KEY = 'sc_user_explicitly_logged_out';
 const CACHED_USER_KEY = 'sc_current_user';
 const TOKEN_KEY = 'sc_access_token';
@@ -35,11 +33,12 @@ class AuthService {
     try {
       if (typeof window !== 'undefined' && localStorage.getItem(LOGGED_OUT_KEY) !== 'true') {
         const cached = localStorage.getItem(CACHED_USER_KEY);
-        if (cached) return JSON.parse(cached);
+        if (cached && localStorage.getItem(TOKEN_KEY)) return JSON.parse(cached);
       }
     } catch {}
     return null;
   })();
+  get accountId() { return this.currentUser?.id; }
   private listeners: ((user: AuthUser | null) => void)[] = [];
   private initPromise: Promise<AuthUser | null> | null = null;
   private isSessionChecked = false;
@@ -81,7 +80,7 @@ class AuthService {
   public onAuthStateChanged(callback: (user: AuthUser | null) => void) {
     this.listeners.push(callback);
     // If user is already cached or session verification has completed, notify callback immediately
-    if (this.currentUser || this.isSessionChecked) {
+    if (this.isSessionChecked || (this.currentUser && !navigator.onLine)) {
       callback(this.currentUser);
     }
     return () => {
@@ -130,9 +129,10 @@ class AuthService {
         }
 
         // If network error occurred or temporary issue but user was cached, keep session alive!
-        if (this.currentUser) {
+        if (this.currentUser && (!navigator.onLine || (error && /network|fetch|timeout/i.test(error.message)))) {
           console.warn('InsForge verify returned no user, retaining cached user session');
           this.isSessionChecked = true;
+          this.notifyListeners();
           return this.currentUser;
         }
 
@@ -143,8 +143,9 @@ class AuthService {
         return null;
       } catch (err) {
         console.error('Error al inicializar sesión de InsForge:', err);
-        if (this.currentUser) {
+        if (this.currentUser && (!navigator.onLine || /network|fetch|timeout/i.test(String(err)))) {
           this.isSessionChecked = true;
+          this.notifyListeners();
           return this.currentUser;
         }
         this.currentUser = null;
@@ -282,6 +283,8 @@ class AuthService {
   }
 
   public async signOut(): Promise<void> {
+    this.currentUser = null;
+    this.notifyListeners();
     try {
       if (typeof window !== 'undefined') {
         localStorage.setItem(LOGGED_OUT_KEY, 'true');
@@ -296,8 +299,6 @@ class AuthService {
     } catch (e) {
       console.warn('Error durante signOut:', e);
     }
-    this.currentUser = null;
-    this.notifyListeners();
   }
 }
 

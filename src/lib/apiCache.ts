@@ -38,15 +38,15 @@ class ApiCache {
     }
 
     // 3. Iniciar la petición y registrarla en vuelo
-    const promise = (async () => {
+    const promise = Promise.resolve().then(async () => {
       try {
         const result = await fetcher();
-        this.cache.set(key, { data: result, timestamp: Date.now() });
+        if (this.inFlight.get(key) === promise) this.cache.set(key, { data: result, timestamp: Date.now() });
         return result;
       } finally {
-        this.inFlight.delete(key);
+        if (this.inFlight.get(key) === promise) this.inFlight.delete(key);
       }
-    })();
+    });
 
     this.inFlight.set(key, promise);
     return promise;
@@ -56,6 +56,7 @@ class ApiCache {
    * Invalida una clave específica o todas las claves que comiencen con un prefijo
    */
   invalidate(keyOrPrefix: string) {
+    for (const k of this.inFlight.keys()) if (k.startsWith(keyOrPrefix)) this.inFlight.delete(k);
     for (const k of this.cache.keys()) {
       if (k === keyOrPrefix || k.startsWith(keyOrPrefix)) {
         this.cache.delete(k);
