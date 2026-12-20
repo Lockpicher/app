@@ -305,7 +305,7 @@ ${!providerStatus?.configured ? '\n\n*Nota: Debes configurar tu GEMINI_API_KEY o
     if (activeContext.type !== 'note' || !activeContext.applyEdit) return;
     // Store the assistant response as text paragraphs, including any literal HTML.
     const html = message.content.split('\n').map(line =>
-      '<p>' + line.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;') + '</p>'
+      '<p>' + line.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</p>'
     ).join('');
     try {
       await activeContext.applyEdit(html, 'append');
