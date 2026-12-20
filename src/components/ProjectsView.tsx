@@ -59,6 +59,7 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
   };
 
   const handleOpenEdit = (project: AppProject) => {
+    onSelectProject(project.id);
     setSelectedProject(project);
     setIsModalOpen(true);
   };
@@ -230,7 +231,7 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
       {/* Complete Project Modal (Edit, Attachments, Tasks) */}
       <ProjectModal
         isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
+        onClose={() => {setIsModalOpen(false);onSelectProject('')}}
         project={selectedProject}
         tasks={tasks}
         notes={notes}

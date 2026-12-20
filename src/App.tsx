@@ -1,3 +1,4 @@
+import { WorkspaceTabs, type TabKey } from './components/WorkspaceTabs';
 import React, { useState, useEffect, useMemo, useRef, Suspense, lazy } from 'react';
 import { AppSkeletonScreen, EditorSkeleton } from './components/SkeletonLoader';
 
@@ -777,7 +778,36 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
     }
   };
 
-  const editorGuard = useRef<(() => Promise<boolean>) | null>(null);
+  const leftGuard = useRef<(() => Promise<boolean>) | null>(null);
+  const rightGuard = useRef<(() => Promise<boolean>) | null>(null);
+  const editorGuard = useMemo(() => ({
+    get current() {
+      if (!leftGuard.current && !rightGuard.current) return null;
+      return async () => {
+        const results = await Promise.all([leftGuard.current?.(),rightGuard.current?.()]);
+        return !results.includes(false);
+      };
+    }
+  }), []);
+  const [secondId,setSecondId] = useState<string>();
+  const [focusedId,setFocusedId] = useState<string>();
+  const [zen,setZen] = useState(false);
+  const [ratio,setRatio] = useState(50);
+  useEffect(()=>{
+    if (!isEditingNote) {setSecondId(undefined);setZen(false)}
+    setFocusedId(selectedNoteId || undefined);
+  },[isEditingNote,selectedNoteId]);
+  useEffect(()=>{
+    if (!zen) return;
+    const escape = (e:KeyboardEvent) => {
+      if (e.key==='Escape' && !e.defaultPrevented) setZen(false);
+    };
+    window.addEventListener('keydown',escape);
+    return ()=>window.removeEventListener('keydown',escape);
+  },[zen]);
+  useEffect(()=>{
+    if (currentView!=='projects' && currentView!=='para_projects') setTargetProjectId(null);
+  },[currentView]);
   const handleOpenNote = async (note: AppNote) => {
     if (editorGuard.current && !await editorGuard.current()) return;
     const book = notebooks.find(b => b.id === note.notebook_id);
@@ -795,12 +825,17 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
       setUnlockTargetNote(note);
       return;
     }
+    if (secondId === note.id) {setFocusedId(note.id);return}
+    setFocusedId(note.id);
     setSelectedNoteId(note.id);
     setIsEditingNote(true);
   };
 
   const handleCloseEditor = () => {
-    setIsEditingNote(false);
+    if (secondId) {
+      setSelectedNoteId(secondId);
+      setSecondId(undefined);
+    } else setIsEditingNote(false);
   };
 
   const handleSaveNote = async (noteId: string, updates: Partial<AppNote>) => {
@@ -839,9 +874,10 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
       await sync.forget(noteId).catch(() => {});
       setNotes(prev => prev.filter(n => n.id !== noteId));
       if (selectedNoteId === noteId) {
-        setSelectedNoteId(null);
-        setIsEditingNote(false);
+        setSelectedNoteId(secondId || null);
+        setIsEditingNote(!!secondId);
       }
+      if (selectedNoteId === noteId || secondId === noteId) setSecondId(undefined);
     } catch (err: any) {
       alert('Error eliminando nota: ' + err.message);
       throw err;
@@ -1386,6 +1422,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
       setIsEditingNote(false);
       setCurrentView('tasks');
     } else if (type === 'project') {
+      setTargetProjectId(id);
       setIsEditingNote(false);
       setCurrentView('projects');
     } else if (type === 'area') {
@@ -1500,6 +1537,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
 
   // Canvas Handlers
   const handleCreateCanvas = async () => {
+    if (editorGuard.current && !await editorGuard.current()) return;
     try {
       const newCanvas = await db.createCanvas({
         title: 'Nuevo Lienzo',
@@ -1633,7 +1671,8 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
         console.warn('Error registrando metadatos en app_attachments (no crítico):', attachErr);
       }
 
-      // Open the note in the editor
+      // Preserve an unfinished edit when the recording finishes.
+      if (editorGuard.current && !await editorGuard.current()) return;
       setSelectedNoteId(createdNote.id);
       setIsEditingNote(true);
     }
@@ -1648,6 +1687,38 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
   const activeNote = allNotes.find(n => n.id === selectedNoteId &&
     (!n.is_locked || isNoteUnlocked(n.id)) &&
     (!n.notebook_id || notebooks.some(b => b.id === n.notebook_id && (!b.is_locked || isNotebookUnlocked(b.id)))));
+  const second = isEditingNote && secondId !== selectedNoteId ? publicNotes.find(n=>n.id===secondId) : undefined;
+  const focusedNote = second && focusedId===second.id ? second : activeNote;
+  const concentrating = !!(desktop && zen && isEditingNote && focusedNote);
+  const changeSplit = async (id?:string) => {
+    if (id && (id===selectedNoteId || !publicNotes.some(n=>n.id===id))) return false;
+    if (rightGuard.current && !await rightGuard.current()) return false;
+    setSecondId(id);
+    setFocusedId(selectedNoteId || undefined);
+    setRatio(50);
+    return true;
+  };
+  const navigateTab = async (key?:TabKey, promote=false) => {
+    if (!promote && second && key==='note:'+second.id) {setFocusedId(second.id);return true}
+    if (isEditingNote && key==='note:'+selectedNoteId) {setFocusedId(selectedNoteId || undefined);return true}
+    if (editorGuard.current && !await editorGuard.current()) return false;
+    setZen(false);
+    setIsEditingCanvas(false);
+    const id=key?.slice(key.indexOf(':')+1);
+    if (key?.startsWith('note:') && id) {
+      const target = publicNotes.find(n=>n.id===id);
+      if (!target) return false;
+      if (id===secondId) setSecondId(undefined);
+      setSelectedNoteId(id);
+      setIsEditingNote(true);
+    } else {
+      setIsEditingNote(false);
+      setSelectedNoteId(null);
+      setTargetProjectId(id || null);
+      setCurrentView(id ? 'projects' : 'home');
+    }
+    return true;
+  };
   const selectedNotebook = notebooks.find(nb => nb.id === selectedNotebookId) || null;
   const selectedCanvas = canvases.find(c => c.id === selectedCanvasId) || null;
 
@@ -1699,7 +1770,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
     <DesktopPreferences account={currentUser.id}>
     <AIContextProvider
       currentView={currentView}
-      activeNote={isEditingNote && activeNote && publicNotes.includes(activeNote) ? activeNote : null}
+      activeNote={isEditingNote && focusedNote && publicNotes.includes(focusedNote) ? focusedNote : null}
       activeNotebook={selectedNotebook && publicBooks.includes(selectedNotebook) ? selectedNotebook : null}
       notes={publicNotes}
       tasks={publicTasks}
@@ -1718,7 +1789,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
         if (target) await handleToggleFavorite(target);
       }}
     >
-      <div className="flex flex-col lg:flex-row h-screen h-[100dvh] w-screen overflow-hidden bg-obsidian-bg">
+      <div className={`flex flex-col lg:flex-row h-screen h-[100dvh] w-screen overflow-hidden bg-obsidian-bg ${concentrating ? "writing-zen" : ""}`}>
 
 
 
@@ -1821,25 +1892,47 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
           paddingBottom: desktop ? 0 : 'calc(64px + env(safe-area-inset-bottom, 0px))'
         }}
       >
+        {desktop && <WorkspaceTabs account={currentUser.id} notes={publicNotes} projects={projects}
+          active={isEditingNote && activeNote ? ('note:'+activeNote.id) as TabKey :
+            (currentView==='projects'||currentView==='para_projects') && targetProjectId ? ('project:'+targetProjectId) as TabKey : undefined}
+          secondary={second?.id} focused={focusedNote?.id} focusMode={concentrating}
+          home={currentView==='home' && !isEditingNote && !isEditingCanvas}
+          split={changeSplit} navigate={navigateTab}
+          newNote={()=>handleNewNote({note_type:'text',title:'Nueva Nota'})}/>}
         {/* If user is editing a note, display the RichNoteEditor */}
         <Suspense fallback={<EditorSkeleton />}>
         {isEditingNote && activeNote ? (
-          <RichNoteEditor guard={editorGuard}
-            key={activeNote.id}
-            note={activeNote}
-            notebooks={notebooks}
-            projects={projects}
-            tasks={tasks}
-            objects={objects}
-            notes={notes}
-            areas={areas}
-            customTypes={customObjectTypes}
-            onBack={handleCloseEditor}
-            onSave={handleSaveNote}
-            onDelete={(noteId) => handleDeleteNote(noteId, true)}
-            onNavigateToEntity={handleNavigateToEntity}
-            onCreateTaskFromNote={handleCreateTaskFromNote}
-          />
+          <div className={'writing-panes'+(second?' divided':'')} style={{'--pane-ratio':ratio+'%'} as React.CSSProperties}>
+            {[activeNote,second].map((n,index)=>n && (
+              <section key={n.id} className="writing-pane" data-focused={focusedNote?.id===n.id}
+                onFocusCapture={()=>setFocusedId(n.id)} onPointerDownCapture={()=>setFocusedId(n.id)}>
+                <RichNoteEditor guard={index===0?leftGuard:rightGuard}
+                  desktop={desktop} zen={concentrating} toggleZen={()=>setZen(value=>!value)}
+                  note={n} notebooks={notebooks} projects={projects} tasks={tasks}
+                  objects={objects} notes={notes} areas={areas} customTypes={customObjectTypes}
+                  onBack={()=>index===0?handleCloseEditor():void changeSplit()}
+                  onSave={handleSaveNote}
+                  onDelete={async noteId=>{
+                    const other=index===0?rightGuard:leftGuard;
+                    if(other.current && !await other.current()) throw new Error('Guarda primero la otra nota.');
+                    await handleDeleteNote(noteId,true);
+                  }}
+                  onNavigateToEntity={handleNavigateToEntity}
+                  onCreateTaskFromNote={handleCreateTaskFromNote}
+                />
+              </section>
+            ))}
+            {second && <div className="pane-handle" role="separator" tabIndex={0} aria-label="Ajustar paneles"
+              aria-valuemin={35} aria-valuemax={65} aria-valuenow={ratio} aria-orientation="vertical"
+              onDoubleClick={()=>setRatio(50)}
+              onPointerDown={e=>e.currentTarget.setPointerCapture(e.pointerId)}
+              onPointerMove={e=>{
+                if(!e.currentTarget.hasPointerCapture(e.pointerId))return;
+                const rect=e.currentTarget.parentElement!.getBoundingClientRect();
+                setRatio(Math.min(65,Math.max(35,Math.round(100*(e.clientX-rect.left)/rect.width))));
+              }}
+              onKeyDown={e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight')setRatio(Math.max(35,Math.min(65,ratio+(e.key==='ArrowLeft'?-5:5))))}}/>}
+          </div>
         ) : isEditingCanvas && selectedCanvas ? (
           <CanvasEditor
             key={selectedCanvas.id}
@@ -2089,7 +2182,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
                 onCreateProject={handleCreateProject}
                 onUpdateProject={handleUpdateProject}
                 onDeleteProject={handleDeleteProject}
-                onSelectProject={() => {}}
+                onSelectProject={id=>setTargetProjectId(id || null)}
                 onCreateTask={handleCreateTask}
                 initialSelectedProjectId={targetProjectId}
               />
@@ -2516,7 +2609,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
 
       {/* Evernote-style Floating AI Assistant Button */}
       <PWAInstallPrompt />
-      {(!desktop || currentView !== 'home' || isEditingNote || isEditingCanvas) && <AIAssistantButton />}
+      {!concentrating && (!desktop || currentView !== 'home' || isEditingNote || isEditingCanvas) && <AIAssistantButton />}
 
       {/* Contextual AI Assistant Side/Bottom Drawer */}
       <AIAssistantDrawer

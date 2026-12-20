@@ -14,6 +14,7 @@ import {
 import { db } from '../lib/insforge';
 
 export interface EditorBridge {
+  noteId: string;
   getEditorContent: () => string;
   getSelectedText: () => string;
   applyEdit: (proposed: string, mode: 'replace_all' | 'replace_selection' | 'insert_at_cursor' | 'append') => Promise<void> | void;
@@ -82,13 +83,13 @@ export const AIContextProvider: React.FC<AIProviderProps> = ({
   const [pendingQuickPrompt, setPendingQuickPrompt] = useState<{ text: string; mode: AIMode } | null>(null);
 
   // Active Editor Bridge (registered by RichNoteEditor, ObjectPagePanel, etc.)
-  const editorBridgeRef = useRef<EditorBridge | null>(null);
+  const bridges = useRef(new Map<string, EditorBridge>());
 
   const registerEditorBridge = useCallback((bridge: EditorBridge) => {
-    editorBridgeRef.current = bridge;
+    bridges.current.set(bridge.noteId, bridge);
     return () => {
-      if (editorBridgeRef.current === bridge) {
-        editorBridgeRef.current = null;
+      if (bridges.current.get(bridge.noteId) === bridge) {
+        bridges.current.delete(bridge.noteId);
       }
     };
   }, []);
@@ -137,8 +138,8 @@ export const AIContextProvider: React.FC<AIProviderProps> = ({
 
     // 1. Note is active and being edited
     if (activeNote) {
-      const liveContent = editorBridgeRef.current?.getEditorContent() || activeNote.content || '';
-      const selectedText = editorBridgeRef.current?.getSelectedText() || '';
+      const liveContent = bridges.current.get(activeNote.id)?.getEditorContent() || activeNote.content || '';
+      const selectedText = bridges.current.get(activeNote.id)?.getSelectedText() || '';
       const nb = notebooks.find(n => n.id === activeNote.notebook_id) || activeNotebook;
 
       return {
@@ -154,8 +155,9 @@ export const AIContextProvider: React.FC<AIProviderProps> = ({
           is_favorite: activeNote.is_favorite
         },
         applyEdit: (proposed, mode) => {
-          if (editorBridgeRef.current) {
-            return editorBridgeRef.current.applyEdit(proposed, mode);
+          const bridge = bridges.current.get(activeNote.id);
+          if (bridge) {
+            return bridge.applyEdit(proposed, mode);
           }
           if (onUpdateNote && activeNote.id) {
             return onUpdateNote(activeNote.id, { content: proposed });
