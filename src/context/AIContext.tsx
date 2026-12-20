@@ -27,6 +27,7 @@ interface AIContextType {
   aiMode: AIMode;
   setAIMode: (mode: AIMode) => void;
   activeContext: AIContextData;
+  getActiveContext: () => AIContextData;
   isDetachedContext: boolean;
   setIsDetachedContext: (detached: boolean) => void;
   registerEditorBridge: (bridge: EditorBridge) => () => void;
@@ -159,9 +160,7 @@ export const AIContextProvider: React.FC<AIProviderProps> = ({
           if (bridge) {
             return bridge.applyEdit(proposed, mode);
           }
-          if (onUpdateNote && activeNote.id) {
-            return onUpdateNote(activeNote.id, { content: proposed });
-          }
+          throw new Error('Abre la nota en el editor para aplicar cambios.');
         }
       };
     }
@@ -347,6 +346,7 @@ export const AIContextProvider: React.FC<AIProviderProps> = ({
         aiMode,
         setAIMode,
         activeContext,
+        getActiveContext: computeActiveContext,
         isDetachedContext,
         setIsDetachedContext,
         registerEditorBridge,

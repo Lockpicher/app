@@ -1,3 +1,4 @@
+import './aiDock.css';
 import { requestAI } from '../lib/aiHttp';
 import React, { useState, useEffect, useRef } from 'react';
 import ReactMarkdown from 'react-markdown';
@@ -41,6 +42,8 @@ import { searchKnowledgeBase } from '../lib/aiKnowledgeService';
 import { AIConversation, AIMessage, AIProposedEdit, AIToolAction, AIReference, AppNote, AppTask, AppObject, AppProject } from '../lib/types';
 
 interface AIAssistantDrawerProps {
+  desktop: boolean;
+  accountId: string;
   notes: AppNote[];
   tasks: AppTask[];
   objects: AppObject[];
@@ -48,6 +51,8 @@ interface AIAssistantDrawerProps {
 }
 
 export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
+  desktop,
+  accountId,
   notes,
   tasks,
   objects,
@@ -58,7 +63,8 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
     setIsAIDrawerOpen, 
     aiMode, 
     setAIMode, 
-    activeContext, 
+    activeContext,
+    getActiveContext, 
     isDetachedContext, 
     setIsDetachedContext,
     providerStatus,
@@ -71,6 +77,25 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
 
   // Panel sizing & view mode
   const [isExpanded, setIsExpanded] = useState(false);
+  const [docked, setDocked] = useState(true);
+  const storageKey = 'konnect.ai.width.' + accountId;
+  const clampWidth = (width: number) => Math.max(340, Math.min(680, width));
+  const [width, setWidth] = useState(() => {
+    try { return clampWidth(Number(localStorage.getItem(storageKey)) || 410); }
+    catch { return 410; }
+  });
+  const dragStart = useRef<{x: number; width: number} | null>(null);
+  const [modelChoice, setModelChoice] = useState<{provider: string; model: string}>();
+  const models = providerStatus?.availableModels || [];
+  const model = modelChoice && modelChoice.provider === providerStatus?.provider && models.includes(modelChoice.model)
+    ? modelChoice.model : '';
+
+  function resizePanel(value: number) {
+    setWidth(clampWidth(value));
+  }
+  useEffect(() => {
+    try { localStorage.setItem(storageKey, String(width)); } catch {}
+  }, [storageKey, width]);
   const [showHistory, setShowHistory] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
 
@@ -124,6 +149,7 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
   };
 
   const handleStartNewConversation = async () => {
+    if (isLoading) return;
     const title = activeContext.type !== 'general' 
       ? `${activeContext.title || activeContext.type}`
       : `Conversación ${new Date().toLocaleDateString('es', { day: 'numeric', month: 'short' })}`;
@@ -143,6 +169,7 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
 
   const handleDeleteConversation = async (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
+    if (isLoading) return;
     await aiConversationService.deleteConversation(id);
     setConversations(prev => prev.filter(c => c.id !== id));
     if (currentConversation?.id === id) {
@@ -179,35 +206,36 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
     if (!text || isLoading) return;
 
     const currentMode = modeOverride || aiMode;
+    const requestContext = getActiveContext();
+    const { applyEdit: _applyEdit, ...contextPayload } = requestContext;
 
-    // Ensure we have an active conversation
     let conv = currentConversation;
-    if (!conv) {
-      const title = text.slice(0, 30) + (text.length > 30 ? '...' : '');
-      conv = await aiConversationService.createConversation({
-        title,
-        context_type: activeContext.type,
-        context_id: activeContext.id,
-        context_title: activeContext.title
-      });
-      setConversations(prev => [conv!, ...prev]);
-      setCurrentConversation(conv);
-    }
-
-    // 1. Add User Message
-    const userMsg = await aiConversationService.addMessage({
-      conversation_id: conv.id,
-      role: 'user',
-      content: text,
-      mode: currentMode
-    });
-
-    setMessages(prev => [...prev, userMsg]);
-    setInputPrompt('');
-    if (textareaRef.current) textareaRef.current.style.height = 'auto';
     setIsLoading(true);
-
     try {
+      // Ensure we have an active conversation
+      if (!conv) {
+        const title = text.slice(0, 30) + (text.length > 30 ? '...' : '');
+        conv = await aiConversationService.createConversation({
+          title,
+          context_type: activeContext.type,
+          context_id: activeContext.id,
+          context_title: activeContext.title
+        });
+        setConversations(prev => [conv!, ...prev]);
+        setCurrentConversation(conv);
+      }
+
+      // 1. Add User Message
+      const userMsg = await aiConversationService.addMessage({
+        conversation_id: conv.id,
+        role: 'user',
+        content: text,
+        mode: currentMode
+      });
+
+      setMessages(prev => [...prev, userMsg]);
+      setInputPrompt('');
+      if (textareaRef.current) textareaRef.current.style.height = 'auto';
       // 2. Perform personal knowledge retrieval if user is querying information
       const library = { notes, tasks, objects, projects };
       const direct = searchKnowledgeBase(text, library, 8);
@@ -236,8 +264,9 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
         body: JSON.stringify({
           messages: historyPayload,
           mode: currentMode,
-          context: isDetachedContext ? { type: 'general' } : activeContext,
-          relevantKnowledge
+          context: contextPayload,
+          relevantKnowledge,
+          modelOverride: model || undefined
         })
       });
 
@@ -249,7 +278,9 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
         role: 'assistant',
         content: resData.reply || 'Respuesta generada.',
         mode: currentMode,
-        proposed_diff: resData.proposedEdit || null,
+        proposed_diff: resData.proposedEdit && requestContext.type === 'note'
+          ? {...resData.proposedEdit, targetNoteId: requestContext.id}
+          : null,
         tool_calls: resData.toolAction ? [resData.toolAction] : null,
         references_used: resData.references || null
       });
@@ -257,6 +288,7 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
       setMessages(prev => [...prev, assistantMsg]);
     } catch (err: any) {
       console.error('AI chat error:', err);
+      if (!conv) { alert('No se pudo abrir la conversación.'); return; }
       const errorMsg = await aiConversationService.addMessage({
         conversation_id: conv.id,
         role: 'assistant',
@@ -269,10 +301,24 @@ ${!providerStatus?.configured ? '\n\n*Nota: Debes configurar tu GEMINI_API_KEY o
     }
   };
 
+  const appendResponse = async (message: AIMessage) => {
+    if (activeContext.type !== 'note' || !activeContext.applyEdit) return;
+    // Store the assistant response as text paragraphs, including any literal HTML.
+    const html = message.content.split('\n').map(line =>
+      '<p>' + line.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;') + '</p>'
+    ).join('');
+    try {
+      await activeContext.applyEdit(html, 'append');
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'No se pudo insertar la respuesta.');
+    }
+  };
+
   // Apply proposed edit into the document
   const handleApplyProposedEdit = async (edit: AIProposedEdit, msgId: string) => {
-    if (!activeContext.applyEdit) {
-      alert('No hay un editor activo para aplicar esta modificación.');
+    const target = (edit as AIProposedEdit & {targetNoteId?: string}).targetNoteId;
+    if (!activeContext.applyEdit || !target || target !== activeContext.id) {
+      alert(target ? 'Abre la nota original para aplicar esta propuesta.' : 'Esta propuesta no tiene una nota de destino guardada.');
       return;
     }
 
@@ -385,15 +431,35 @@ ${!providerStatus?.configured ? '\n\n*Nota: Debes configurar tu GEMINI_API_KEY o
   };
 
   if (!isAIDrawerOpen) return null;
+  const inLayout = desktop && docked;
 
   return (
     <div 
-      className={`fixed z-50 transition-all duration-300 flex flex-col bg-[#14141f] text-gray-100 border-l border-[#272738] shadow-2xl ${
-        isExpanded
+      aria-label="Asistente de Konnect"
+      style={inLayout ? {width} : undefined}
+      className={`flex flex-col bg-[#14141f] text-gray-100 border-l border-[#272738] ${inLayout ? 'ai-dock' : 'fixed z-50 shadow-2xl transition-all duration-300'} ${
+        inLayout ? '' : isExpanded
           ? 'inset-y-0 right-0 w-full sm:w-[680px] lg:w-[840px]'
           : 'inset-y-0 right-0 w-full sm:w-[420px] md:w-[460px]'
       }`}
     >
+      {inLayout && <div className="ai-dock-divider" role="separator" tabIndex={0} aria-label="Ancho del asistente"
+        aria-orientation="vertical" aria-valuemin={340} aria-valuemax={680} aria-valuenow={width}
+        onPointerDown={event => {
+          dragStart.current = {x:event.clientX, width:event.currentTarget.parentElement!.clientWidth};
+          event.currentTarget.setPointerCapture(event.pointerId);
+        }}
+        onPointerMove={event => {
+          const start = dragStart.current;
+          if (start && event.currentTarget.hasPointerCapture(event.pointerId)) resizePanel(start.width + start.x - event.clientX);
+        }}
+        onLostPointerCapture={() => {dragStart.current = null}}
+        onDoubleClick={() => resizePanel(410)}
+        onKeyDown={event => {
+          if (!['ArrowLeft','ArrowRight'].includes(event.key)) return;
+          event.preventDefault();
+          resizePanel(event.currentTarget.parentElement!.clientWidth + (event.key === 'ArrowLeft' ? 24 : -24));
+        }} />}
       {/* 1. HEADER */}
       <div className="px-4 py-3 border-b border-[#252538] bg-[#12121b] flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2 min-w-0">
@@ -402,7 +468,7 @@ ${!providerStatus?.configured ? '\n\n*Nota: Debes configurar tu GEMINI_API_KEY o
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
-              <h3 className="text-sm font-bold text-white truncate">Segundo Cerebro AI</h3>
+              <h3 className="text-sm font-bold text-white truncate">Asistente IA</h3>
               {providerStatus?.provider && (
                 <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded border ${
                   providerStatus.provider === 'xiaomi_mimo'
@@ -453,11 +519,11 @@ ${!providerStatus?.configured ? '\n\n*Nota: Debes configurar tu GEMINI_API_KEY o
           </button>
           <button
             type="button"
-            onClick={() => setIsExpanded(prev => !prev)}
+            onClick={() => desktop ? setDocked(value => !value) : setIsExpanded(value => !value)}
             className="p-1.5 rounded-lg hover:text-white hover:bg-[#20202e] transition hidden sm:inline-flex"
-            title={isExpanded ? 'Contraer panel' : 'Expandir panel'}
+            title={desktop ? (docked ? 'Abrir panel flotante' : 'Acoplar panel') : isExpanded ? 'Contraer panel' : 'Expandir panel'}
           >
-            {isExpanded ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+            {(desktop ? !docked : isExpanded) ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
           </button>
           <button
             type="button"
@@ -534,9 +600,18 @@ ${!providerStatus?.configured ? '\n\n*Nota: Debes configurar tu GEMINI_API_KEY o
         </div>
       </div>
 
+      {desktop && providerStatus?.configured && models.length > 0 && (
+        <label className="ai-model-picker">
+          <span>Modelo</span>
+          <select value={model} onChange={event => setModelChoice({provider: providerStatus.provider || '', model: event.target.value})}>
+            <option value="">Predeterminado · {providerStatus.model}</option>
+            {models.map(name => <option key={name} value={name}>{name}</option>)}
+          </select>
+        </label>
+      )}
       {/* 3. SETTINGS OVERLAY (If user clicks settings or provider is not configured) */}
       {showSettings && (
-        <div className="p-4 border-b border-[#2d2d42] bg-[#181827] space-y-3 animate-fadeIn">
+        <div className="p-4 border-b border-[#2d2d42] bg-[#181827] space-y-3 animate-fadeIn max-h-[55vh] overflow-auto">
           <div className="flex items-center justify-between">
             <h4 className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
               <Key className="w-3.5 h-3.5 text-amber-400" />
@@ -878,8 +953,8 @@ ${!providerStatus?.configured ? '\n\n*Nota: Debes configurar tu GEMINI_API_KEY o
                       </p>
                       <div className="flex flex-wrap gap-1.5">
                         {msg.references_used.map((ref, idx) => (
+                          <div key={idx} className="min-w-0">
                           <button
-                            key={idx}
                             type="button"
                             onClick={() => onNavigateToEntity && onNavigateToEntity(ref.id, ref.type)}
                             className="px-2 py-1 rounded-lg bg-[#232336] hover:bg-[#2c2c44] border border-[#35354e] text-[11px] text-indigo-300 hover:text-white flex items-center gap-1 transition"
@@ -888,6 +963,8 @@ ${!providerStatus?.configured ? '\n\n*Nota: Debes configurar tu GEMINI_API_KEY o
                             <span>{ref.number && ('[' + ref.number + '] ')}{ref.title}</span>
                             <ExternalLink className="w-2.5 h-2.5 opacity-60" />
                           </button>
+                          {desktop && ref.excerpt && <details className="ai-source-preview"><summary>Ver fragmento</summary><p>{ref.excerpt}</p></details>}
+                          </div>
                         ))}
                       </div>
                     </div>
@@ -983,7 +1060,7 @@ ${!providerStatus?.configured ? '\n\n*Nota: Debes configurar tu GEMINI_API_KEY o
 
                 {/* Message action buttons */}
                 {!isUser && (
-                  <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition px-1 text-gray-500">
+                  <div className="flex items-center gap-1 opacity-70 group-hover:opacity-100 focus-within:opacity-100 transition px-1 text-gray-400">
                     <button
                       type="button"
                       onClick={() => handleCopyMessage(msg.content, msg.id)}
@@ -992,6 +1069,11 @@ ${!providerStatus?.configured ? '\n\n*Nota: Debes configurar tu GEMINI_API_KEY o
                     >
                       {copiedMessageId === msg.id ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
                     </button>
+                    {desktop && activeContext.type === 'note' && activeContext.applyEdit && !msg.proposed_diff && (
+                      <button className="px-2 py-1 hover:text-gray-200" onClick={() => appendResponse(msg)}>
+                        Añadir al final de la nota
+                      </button>
+                    )}
                   </div>
                 )}
               </div>

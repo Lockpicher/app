@@ -2612,7 +2612,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
       {!concentrating && (!desktop || currentView !== 'home' || isEditingNote || isEditingCanvas) && <AIAssistantButton />}
 
       {/* Contextual AI Assistant Side/Bottom Drawer */}
-      <AIAssistantDrawer
+      <AIAssistantDrawer desktop={desktop} accountId={currentUser.id}
         notes={publicNotes}
         tasks={publicTasks}
         objects={objects}
