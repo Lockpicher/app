@@ -1,3 +1,5 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { r2Middleware } from './src/lib/r2VitePlugin';
@@ -18,6 +20,16 @@ const transcribeLimiter = createRateLimiter({ windowMs: 60 * 1000, max: 10 });
 export default defineConfig({
   plugins: [
     react(),
+    {
+      name: 'konnect-offline-shell',
+      apply: 'build',
+      writeBundle(options, bundle) {
+        const worker = resolve(options.dir || 'dist', 'sw.js');
+        const files = Object.keys(bundle).filter(p => /^assets\/.*\.(js|css|woff2?)$/.test(p));
+        writeFileSync(worker, readFileSync('public/sw.js', 'utf8')
+          .replace('/* build-assets */ []', JSON.stringify(files.map(p => '/' + p))));
+      }
+    },
     {
       name: 'ai-assistant-api-server',
       configureServer(server) {

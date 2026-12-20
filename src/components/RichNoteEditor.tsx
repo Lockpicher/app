@@ -112,6 +112,7 @@ interface RichNoteEditorProps {
   areas?: AppArea[];
   customTypes?: ObjectTypeDefinition[];
   onBack: () => void;
+  guard?: React.MutableRefObject<(() => Promise<boolean>) | null>;
   onSave: (noteId: string, updates: Partial<AppNote>) => Promise<void>;
   onDelete: (noteId: string) => Promise<void>;
   onNavigateToEntity: (id: string, type: string) => void;
@@ -128,6 +129,7 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
   areas = [],
   customTypes = [],
   onBack,
+  guard,
   onSave,
   onDelete,
   onNavigateToEntity,
@@ -152,7 +154,12 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
   const [existingHash, setExistingHash] = useState<string | null>(note.password_hash || null);
   const [showPasswordBox, setShowPasswordBox] = useState(false);
   const [tagsInput, setTagsInput] = useState((note.tags || []).join(', '));
-  const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'dirty' | 'error'>('saved');
+  const revision = useRef(0);
+  const [saveStatus, changeStatus] = useState<'saved' | 'saving' | 'dirty' | 'error'>('saved');
+  const setSaveStatus = (status: typeof saveStatus) => {
+    if (status === 'dirty') revision.current++;
+    changeStatus(status);
+  };
   const [saveErrorMessage, setSaveErrorMessage] = useState<string | null>(null);
 
   // Universal Link Selector state & Trigger
@@ -404,6 +411,7 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
   const isSavingRef = useRef(false);
   const handleSave = async (): Promise<boolean> => {
     if (!editor || isSavingRef.current) return false;
+    const savingRevision = revision.current;
     try {
       isSavingRef.current = true;
       setSaveStatus('saving');
@@ -479,6 +487,10 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
         thumbnail_url: thumbUrl
       });
 
+      if (revision.current !== savingRevision) {
+        changeStatus('dirty');
+        return false;
+      }
       setSaveStatus('saved');
       setSaveErrorMessage(null);
       return true;
@@ -494,12 +506,29 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
   };
 
   // Safe Back handler: if changes are dirty or error, save before leaving
-  const handleSafeBack = async () => {
-    if (saveStatus === 'dirty' || saveStatus === 'error') {
-      await handleSave();
-    }
-    onBack();
+  const canLeave = async () => {
+    if (isSavingRef.current) return false;
+    return saveStatus === 'saved' || await handleSave();
   };
+  const handleSafeBack = async () => {
+    if (await canLeave()) onBack();
+  };
+  React.useLayoutEffect(() => {
+    if (guard) guard.current = canLeave;
+    const beforeUnload = (event: BeforeUnloadEvent) => {
+      if (saveStatus !== 'saved') { event.preventDefault(); event.returnValue = true; }
+    };
+    const hidden = () => {
+      if (document.hidden && saveStatus === 'dirty') void handleSave();
+    };
+    window.addEventListener('beforeunload', beforeUnload);
+    document.addEventListener('visibilitychange', hidden);
+    return () => {
+      if (guard) guard.current = null;
+      window.removeEventListener('beforeunload', beforeUnload);
+      document.removeEventListener('visibilitychange', hidden);
+    };
+  });
 
   // Auto-save debounce:
   // - 800ms normalmente para respuesta instantánea
@@ -1077,12 +1106,6 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
                 const nextFav = !isFavorite;
                 setIsFavorite(nextFav);
                 setSaveStatus('dirty');
-                try {
-                  await onSave(note.id, { is_favorite: nextFav });
-                  setSaveStatus('saved');
-                } catch {
-                  // Fallback to auto-save debounce
-                }
               }}
               className={`p-1.5 rounded-lg transition ${
                 isFavorite 

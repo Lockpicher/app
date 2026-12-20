@@ -840,8 +840,9 @@ export interface AIToolAction {
 }
 
 export interface AIReference {
+  number?: number;
   id: string;
-  type: 'note' | 'task' | 'book' | 'place' | 'object' | 'page';
+  type: 'note' | 'task' | 'book' | 'place' | 'object' | 'page' | 'project';
   title: string;
   excerpt?: string;
 }

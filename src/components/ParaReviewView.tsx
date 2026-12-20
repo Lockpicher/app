@@ -1,3 +1,4 @@
+import { reviewQueue } from '../lib/discovery';
 import React from 'react';
 import { 
   AlertCircle, 
@@ -22,6 +23,8 @@ interface ParaReviewViewProps {
   areas: AppArea[];
   tasks: AppTask[];
   notes: AppNote[];
+  onOpenNote: (note: AppNote) => void;
+  onReview: (note: AppNote) => Promise<void>;
   onOpenProject?: (project: AppProject) => void;
   onOpenArea?: (area: AppArea) => void;
   onNavigateToView?: (view: any) => void;
@@ -31,11 +34,14 @@ export const ParaReviewView: React.FC<ParaReviewViewProps> = ({
   projects,
   areas,
   tasks,
-  notes,
+  notes, onOpenNote, onReview,
   onOpenProject,
   onOpenArea,
   onNavigateToView
 }) => {
+  const queue = React.useMemo(() => reviewQueue(notes), [notes]);
+  const [reviewing, setReviewing] = React.useState('');
+  const [failure, setFailure] = React.useState('');
   // 1. Proyectos activos sin tareas o sin próxima acción
   const projectsNeedingAttention = projects.filter(p => {
     if (p.status !== 'active') return false;
@@ -84,6 +90,27 @@ export const ParaReviewView: React.FC<ParaReviewViewProps> = ({
       <div className="flex-1 overflow-y-auto p-5 sm:p-8 space-y-6">
         <div className="max-w-4xl mx-auto space-y-6">
           
+          <section className="rounded-xl border border-cyan-400/20 bg-[#14141c] p-5">
+            <h2 className="text-base font-semibold text-cyan-200">Ideas para retomar</h2>
+            <p className="mt-1 text-xs text-gray-400">Las notas sin proyecto ni afinidades vuelven antes. Cada repaso amplía el intervalo hasta 90 días.</p>
+            {!queue.length && <p className="mt-4 text-sm text-gray-400">No hay repasos pendientes.</p>}
+            {queue.map(({note, days, isolated}) => (
+              <div key={note.id} className="flex gap-3 items-center mt-3 border-t border-white/10 pt-3">
+                <button onClick={() => onOpenNote(note)} className="min-w-0 flex-1 text-left text-sm text-white hover:text-cyan-200">
+                  <span className="block truncate">{note.title || 'Sin título'}</span>
+                  <span className="text-xs text-gray-400">{days} días sin cambios{isolated ? ' · Sin proyecto ni afinidades' : ''}</span>
+                </button>
+                <button className="rounded-lg px-3 py-2 bg-cyan-400/10 text-xs text-cyan-200" disabled={!!reviewing}
+                  onClick={async () => {
+                    setReviewing(note.id); setFailure('');
+                    try { await onReview(note); }
+                    catch { setFailure('No se pudo registrar el repaso. Vuelve a intentarlo.'); }
+                    finally { setReviewing(''); }
+                  }}>{reviewing === note.id ? 'Guardando…' : 'Revisada'}</button>
+              </div>
+            ))}
+            {failure && <p role="alert" className="text-amber-300">{failure}</p>}
+          </section>
           {/* Diagnostic Stats Cards */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
             <div className="p-4 rounded-xl bg-[#14141c] border border-[#242436]">

@@ -103,7 +103,36 @@ import {
   X
 } from 'lucide-react';
 
+import { apiCache } from './lib/apiCache';
+import { useNoteSync } from './lib/useNoteSync';
+import { eligible } from './lib/noteStore';
+
 export function App() {
+  const [session, setSession] = useState<AuthUser | null>();
+  useEffect(() => {
+    for (const type of ['notes','notebooks','canvases','tasks','projects']) {
+      localStorage.removeItem('sc_cache_' + type);
+    }
+    let previous: string | undefined;
+    const unsubscribe = auth.onAuthStateChanged(user => {
+      if (!user || previous !== user.id) {
+        apiCache.clear();
+        sessionStorage.removeItem('sc_unlocked_notes_session');
+        sessionStorage.removeItem('sc_unlocked_notebooks_session');
+      }
+      previous = user?.id;
+      setSession(user);
+    });
+    const changed = (event: StorageEvent) => {
+      if (event.key === 'sc_current_user' && event.oldValue !== event.newValue) location.reload();
+    };
+    window.addEventListener('storage', changed);
+    return () => { unsubscribe(); window.removeEventListener('storage', changed); };
+  }, []);
+  return <Workspace key={session?.id || 'guest'} currentUser={session ?? null} isAuthChecking={session === undefined} />;
+}
+
+function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null; isAuthChecking: boolean}) {
   const { theme, toggleTheme } = useTheme();
   const [currentView, setCurrentView] = useState<ViewMode>(() => {
     try {
@@ -125,18 +154,14 @@ export function App() {
   }, [currentView]);
 
   // Core Data
-  const [notebooks, setNotebooks] = useState<AppNotebook[]>(() => {
-    try {
-      const c = localStorage.getItem('sc_cache_notebooks');
-      return c ? JSON.parse(c) : [];
-    } catch { return []; }
-  });
-  const [notes, setNotes] = useState<AppNote[]>(() => {
-    try {
-      const c = localStorage.getItem('sc_cache_notes');
-      return c ? JSON.parse(c) : [];
-    } catch { return []; }
-  });
+  const [notebooks, setNotebooks] = useState<AppNotebook[]>([]);
+  const [allNotes, setNotes] = useState<AppNote[]>([]);
+  // List views only need identifying metadata for locked entries.
+  const notes = useMemo(() => allNotes.map(n => eligible(n, notebooks) ? n : {
+    id: n.id, title: n.title, content: '', notebook_id: n.notebook_id,
+    is_locked: n.is_locked, password_hash: n.password_hash, is_archived: n.is_archived,
+    created_at: n.created_at, updated_at: n.updated_at
+  } as AppNote), [allNotes, notebooks]);
   const [reminders, setReminders] = useState<AppReminder[]>([]);
   const [projects, setProjects] = useState<AppProject[]>([]);
   const [tasks, setTasks] = useState<AppTask[]>([]);
@@ -148,12 +173,7 @@ export function App() {
   const [areas, setAreas] = useState<AppArea[]>([]);
   const [habits, setHabits] = useState<AppHabit[]>([]);
   const [habitLogs, setHabitLogs] = useState<AppHabitLog[]>([]);
-  const [canvases, setCanvases] = useState<AppCanvas[]>(() => {
-    try {
-      const c = localStorage.getItem('sc_cache_canvases');
-      return c ? JSON.parse(c) : [];
-    } catch { return []; }
-  });
+  const [canvases, setCanvases] = useState<AppCanvas[]>([]);
   const [bookmarks, setBookmarks] = useState<AppBookmark[]>([]);
   const [bookmarkCollections, setBookmarkCollections] = useState<AppBookmarkCollection[]>([]);
   const [bookmarkQuickCreate, setBookmarkQuickCreate] = useState(false);
@@ -184,40 +204,19 @@ export function App() {
   const [uploadTitleOverride, setUploadTitleOverride] = useState<string | undefined>(undefined);
   const [isGlobalVoiceModalOpen, setIsGlobalVoiceModalOpen] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
-  const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
-  const [isAuthChecking, setIsAuthChecking] = useState<boolean>(true);
+  const sync = useNoteSync(currentUser?.id || '', isEditingNote, allNotes, notebooks, setNotes, setNotebooks);
 
   // Global Unlock Modal for locked notes
+  const [lockedBook, setLockedBook] = useState<AppNotebook | null>(null);
+  const [requestedNote, setRequestedNote] = useState<AppNote | null>(null);
   const [unlockTargetNote, setUnlockTargetNote] = useState<AppNote | null>(null);
 
-  // Subscribe to auth state
   useEffect(() => {
-    let isInitial = true;
-    let sessionSyncTimer: number | null = null;
-    const stopSessionSync = () => {
-      if (sessionSyncTimer !== null) {
-        window.clearInterval(sessionSyncTimer);
-        sessionSyncTimer = null;
-      }
-    };
-    const unsubscribe = auth.onAuthStateChanged((u) => {
-      setCurrentUser(u);
-      stopSessionSync();
-      if (u) {
-        // La cookie httpOnly sb_session es la única forma en que <img>/<audio>
-        // pueden autenticarse contra /api/r2/stream (no pueden enviar headers).
-        r2Storage.syncSession().catch(() => {});
-        sessionSyncTimer = window.setInterval(() => {
-          r2Storage.syncSession().catch(() => {});
-        }, 10 * 60 * 1000);
-      }
-      setIsAuthChecking(false);
-    });
-    return () => {
-      stopSessionSync();
-      unsubscribe();
-    };
-  }, []);
+    if (!currentUser) return;
+    const renew = () => r2Storage.syncSession().catch(() => {});
+    const timer = window.setInterval(renew, 600000);
+    return () => window.clearInterval(timer);
+  }, [currentUser?.id]);
 
   // Responsive Sidebar States (Segundo Cerebro collapse & mobile drawer)
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(() => {
@@ -258,53 +257,17 @@ export function App() {
       // Sincronizar cookie de sesión de medios R2 en segundo plano (sin bloquear las consultas a la DB)
       r2Storage.syncSession().catch(() => {});
 
-      // Phase 1: Critical core data (Notebooks, Notes y Lienzos en paralelo)
-      const [nbs, n, cvs] = await Promise.all([
-        db.getNotebooks().catch(() => []),
-        db.getNotes().catch(() => []),
-        db.getCanvases().catch(() => [])
-      ]);
-
-      // Si aún no existen cuadernos, crear el primero
-      let finalNbs = nbs;
-      if (nbs.length === 0 && n.length === 0 && notebooks.length === 0) {
-        try {
-          const defaultNb = await db.createNotebook({
-            name: 'Mi Primer Cuaderno',
-            description: 'Cuaderno principal para tus notas, ideas y proyectos',
-            cover_type: 'gallery',
-            cover_url: 'classic-minimal',
-            color: '#3b82f6',
-            is_default: true,
-            is_archived: false
-          });
-          if (defaultNb) finalNbs = [defaultNb];
-        } catch {}
-      }
-
-      if (finalNbs.length > 0) {
-        setNotebooks(finalNbs);
-        try { localStorage.setItem('sc_cache_notebooks', JSON.stringify(finalNbs)); } catch {}
-      }
-      if (n.length > 0) {
-        setNotes(n);
-        try { localStorage.setItem('sc_cache_notes', JSON.stringify(n)); } catch {}
-        if (!selectedNoteId) {
-          setSelectedNoteId(n[0].id);
-        }
-      }
-      if (cvs.length > 0) {
-        setCanvases(cvs);
-        try { localStorage.setItem('sc_cache_canvases', JSON.stringify(cvs)); } catch {}
-      }
-
+      await sync.refresh();
+      if (!currentUser || currentUser.id !== auth.accountId) return;
+      if (navigator.onLine) db.getCanvases().then(setCanvases).catch(() => {});
       // Desactivar el cargador inmediatamente
       setLoading(false);
 
       // Phase 2: Transmitir los demás módulos de manera concurrente e independiente
       // para que ninguno bloquee a los demás
-      db.getProjects().then(p => { if (p?.length) { setProjects(p); try { localStorage.setItem('sc_cache_projects', JSON.stringify(p)); } catch {} } }).catch(() => {});
-      db.getTasks().then(t => { if (t?.length) { setTasks(t); try { localStorage.setItem('sc_cache_tasks', JSON.stringify(t)); } catch {} } }).catch(() => {});
+      if (!navigator.onLine) return;
+      db.getProjects().then(setProjects).catch(() => {});
+      db.getTasks().then(setTasks).catch(() => {});
       db.getObjects().then(setObjects).catch(() => {});
       db.getReminders().then(setReminders).catch(() => {});
       db.getAttachments().then(setAttachments).catch(() => {});
@@ -345,7 +308,7 @@ export function App() {
         setHabitLogs([]);
       }
     }
-  }, [currentUser, isAuthChecking]);
+  }, [currentUser?.id, isAuthChecking]);
 
   // Global Drag & Drop listener across the entire app
   useEffect(() => {
@@ -473,8 +436,9 @@ export function App() {
       StatusBar.setBackgroundColor({ color: '#090d16' });
     } catch {}
 
-    const backListener = CapacitorApp.addListener('backButton', () => {
+    const backListener = CapacitorApp.addListener('backButton', async () => {
       if (selectedNoteId) {
+        if (editorGuard.current && !await editorGuard.current()) return;
         setSelectedNoteId(null);
         setIsEditingNote(false);
         return;
@@ -583,7 +547,7 @@ export function App() {
     }
 
     try {
-      const created = await db.createNote({
+      const created = await sync.create({
         title: title || 'Enlace compartido',
         content: contentHtml,
         plain_text: rawText,
@@ -611,9 +575,7 @@ export function App() {
 
       if (created) {
         setNotes(prev => [created, ...prev]);
-        setCurrentView('para_inbox');
-        setIsEditingNote(false);
-        setSelectedNoteId(null);
+        if (!editorGuard.current) { setCurrentView('para_inbox'); setSelectedNoteId(null); }
         setShareToast({ title: title || 'Enlace compartido', url: foundUrl || undefined });
         setTimeout(() => setShareToast(null), 5000);
       }
@@ -734,9 +696,12 @@ export function App() {
 
   const handleUpdateNotebook = async (id: string, updates: Partial<AppNotebook>) => {
     try {
+      if (updates.is_locked && sync.pending.some(d => d.note.notebook_id === id))
+        throw new Error('Sincroniza el cuaderno antes de protegerlo');
       const updated = await db.updateNotebook(id, updates);
       if (updated) {
         setNotebooks(prev => prev.map(nb => nb.id === id ? updated : nb));
+        await sync.cacheBooks(notebooks.map(nb => nb.id === id ? updated : nb));
       }
     } catch (err: any) {
       alert('Error actualizando cuaderno: ' + err.message);
@@ -756,7 +721,8 @@ export function App() {
     }
   };
 
-  const handleSelectNotebook = (notebook: AppNotebook) => {
+  const handleSelectNotebook = async (notebook: AppNotebook) => {
+    if (editorGuard.current && !await editorGuard.current()) return;
     setSelectedNotebookId(notebook.id);
     setIsEditingNote(false);
   };
@@ -765,6 +731,7 @@ export function App() {
   // NOTES ACTIONS (Zoho Notebook style)
   // ==========================================
   const handleNewNote = async (initialData?: Partial<AppNote>) => {
+    if (editorGuard.current && !await editorGuard.current()) return;
     try {
       // Determine default notebook
       const targetNotebookId = selectedNotebookId || 
@@ -772,7 +739,7 @@ export function App() {
         (notebooks[0]?.id) || 
         null;
 
-      const created = await db.createNote({
+      const created = await sync.create({
         title: initialData?.title || 'Nueva Nota',
         content: initialData?.content || '',
         plain_text: initialData?.plain_text || '',
@@ -799,9 +766,21 @@ export function App() {
     }
   };
 
-  const handleOpenNote = (note: AppNote) => {
+  const editorGuard = useRef<(() => Promise<boolean>) | null>(null);
+  const handleOpenNote = async (note: AppNote) => {
+    if (editorGuard.current && !await editorGuard.current()) return;
+    const book = notebooks.find(b => b.id === note.notebook_id);
+    if (book?.is_locked && !isNotebookUnlocked(book.id)) {
+      setLockedBook(book);
+      setRequestedNote(note);
+      return;
+    }
     // Si la nota está protegida con contraseña y no ha sido desbloqueada en esta sesión, pedir clave
-    if (note.is_locked && note.password_hash && !isNoteUnlocked(note.id)) {
+    if (note.notebook_id && !book) {
+      alert('No se pudo comprobar el cuaderno de esta nota.');
+      return;
+    }
+    if (note.is_locked && !isNoteUnlocked(note.id)) {
       setUnlockTargetNote(note);
       return;
     }
@@ -814,15 +793,8 @@ export function App() {
   };
 
   const handleSaveNote = async (noteId: string, updates: Partial<AppNote>) => {
-    // 1. Optimistic UI update so local state stays fresh
-    setNotes(prev => prev.map(n => n.id === noteId ? { ...n, ...updates, updated_at: new Date().toISOString() } : n));
-
     try {
-      const updated = await db.updateNote(noteId, updates);
-      if (updated) {
-        setNotes(prev => prev.map(n => n.id === noteId ? updated : n));
-      }
-
+      await sync.save(noteId, updates);
       // If reminder was updated, reload reminders
       if (updates.reminder_at !== undefined) {
         const freshReminders = await db.getReminders();
@@ -851,7 +823,9 @@ export function App() {
   const handleDeleteNote = async (noteId: string, skipConfirm = false) => {
     if (!skipConfirm && !window.confirm('¿Seguro que deseas eliminar esta nota permanentemente?')) return;
     try {
+      if (sync.pending.some(d => d.note.id === noteId)) throw new Error('Sincroniza antes de eliminar');
       await db.deleteNote(noteId);
+      await sync.forget(noteId).catch(() => {});
       setNotes(prev => prev.filter(n => n.id !== noteId));
       if (selectedNoteId === noteId) {
         setSelectedNoteId(null);
@@ -865,10 +839,7 @@ export function App() {
 
   const handleMoveNote = async (noteId: string, targetNotebookId: string) => {
     try {
-      const updated = await db.updateNote(noteId, { notebook_id: targetNotebookId });
-      if (updated) {
-        setNotes(prev => prev.map(n => n.id === noteId ? updated : n));
-      }
+      await sync.save(noteId, { notebook_id: targetNotebookId });
     } catch (err: any) {
       alert('Error moviendo nota de cuaderno: ' + err.message);
     }
@@ -878,7 +849,7 @@ export function App() {
     const nextFav = !note.is_favorite;
     setNotes(prev => prev.map(n => n.id === note.id ? { ...n, is_favorite: nextFav } : n));
     try {
-      await db.updateNote(note.id, { is_favorite: nextFav });
+      await sync.save(note.id, { is_favorite: nextFav });
     } catch (err: any) {
       console.error('Error actualizando favorito:', err);
       setNotes(prev => prev.map(n => n.id === note.id ? { ...n, is_favorite: !nextFav } : n));
@@ -889,7 +860,7 @@ export function App() {
     const nextPin = !note.is_pinned;
     setNotes(prev => prev.map(n => n.id === note.id ? { ...n, is_pinned: nextPin } : n));
     try {
-      await db.updateNote(note.id, { is_pinned: nextPin });
+      await sync.save(note.id, { is_pinned: nextPin });
     } catch (err: any) {
       console.error('Error actualizando pin:', err);
       setNotes(prev => prev.map(n => n.id === note.id ? { ...n, is_pinned: !nextPin } : n));
@@ -1216,7 +1187,7 @@ export function App() {
           notebooks[0]?.id ||
           null;
 
-        const created = await db.createNote({
+        const created = await sync.create({
           title: finalTitle,
           content: contentHtml,
           plain_text: rawContent || rawTitle,
@@ -1304,8 +1275,7 @@ export function App() {
           area_id: targetAreaId || null,
           project_id: targetProjectId || null
         };
-        const updated = await db.updateNote(itemId, updates);
-        if (updated) setNotes(prev => prev.map(n => n.id === itemId ? updated : n));
+        await sync.save(itemId, updates);
       } else if (itemType === 'task') {
         const updates: Partial<AppTask> = {
           para_category: targetCategory,
@@ -1345,8 +1315,7 @@ export function App() {
         const updated = await db.updateProject(itemId, { is_archived: false, status: 'active', para_category: 'project' });
         if (updated) setProjects(prev => prev.map(p => p.id === itemId ? updated : p));
       } else if (itemType === 'note') {
-        const updated = await db.updateNote(itemId, { is_archived: false, para_category: 'inbox' });
-        if (updated) setNotes(prev => prev.map(n => n.id === itemId ? updated : n));
+        await sync.save(itemId, { is_archived: false, para_category: 'inbox' });
       } else if (itemType === 'area') {
         const updated = await db.updateArea(itemId, { is_archived: false });
         if (updated) setAreas(prev => prev.map(a => a.id === itemId ? updated : a));
@@ -1368,8 +1337,7 @@ export function App() {
         await db.deleteProject(itemId);
         setProjects(prev => prev.filter(p => p.id !== itemId));
       } else if (itemType === 'note') {
-        await db.deleteNote(itemId);
-        setNotes(prev => prev.filter(n => n.id !== itemId));
+        await handleDeleteNote(itemId, true);
       } else if (itemType === 'task') {
         await db.deleteTask(itemId);
         setTasks(prev => prev.filter(t => t.id !== itemId));
@@ -1388,7 +1356,8 @@ export function App() {
   // ==========================================
   // NAVIGATION BETWEEN ENTITIES
   // ==========================================
-  const handleNavigateToEntity = (id: string, type: string) => {
+  const handleNavigateToEntity = async (id: string, type: string) => {
+    if (type !== 'note' && editorGuard.current && !await editorGuard.current()) return;
     if (type === 'note') {
       const targetNote = notes.find(n => n.id === id);
       if (targetNote) {
@@ -1655,7 +1624,15 @@ export function App() {
     }
   };
 
-  const activeNote = notes.find(n => n.id === selectedNoteId);
+  const publicNotes = useMemo(() => allNotes.filter(n => eligible(n, notebooks)), [allNotes, notebooks]);
+  const publicTasks = useMemo(() => {
+    const ids = new Set(publicNotes.map(n => n.id));
+    return tasks.filter(t => !t.note_id || ids.has(t.note_id));
+  }, [publicNotes, tasks]);
+  const publicBooks = useMemo(() => notebooks.filter(b => !b.is_locked && !b.password_hash), [notebooks]);
+  const activeNote = allNotes.find(n => n.id === selectedNoteId &&
+    (!n.is_locked || isNoteUnlocked(n.id)) &&
+    (!n.notebook_id || notebooks.some(b => b.id === n.notebook_id && (!b.is_locked || isNotebookUnlocked(b.id)))));
   const selectedNotebook = notebooks.find(nb => nb.id === selectedNotebookId) || null;
   const selectedCanvas = canvases.find(c => c.id === selectedCanvasId) || null;
 
@@ -1684,9 +1661,7 @@ export function App() {
           onClose={() => {}}
           currentUser={null}
           isMandatory={true}
-          onAuthSuccess={async () => {
-            await loadData();
-          }}
+          onAuthSuccess={async () => {}}
         />
       </div>
     );
@@ -1707,13 +1682,13 @@ export function App() {
   return (
     <AIContextProvider
       currentView={currentView}
-      activeNote={isEditingNote ? activeNote : null}
-      activeNotebook={selectedNotebook}
-      notes={notes}
-      tasks={tasks}
+      activeNote={isEditingNote && activeNote && publicNotes.includes(activeNote) ? activeNote : null}
+      activeNotebook={selectedNotebook && publicBooks.includes(selectedNotebook) ? selectedNotebook : null}
+      notes={publicNotes}
+      tasks={publicTasks}
       objects={objects}
       projects={projects}
-      notebooks={notebooks}
+      notebooks={publicBooks}
       onNavigateToEntity={handleNavigateToEntity}
       onCreateNote={async (noteData) => { await handleNewNote(noteData); }}
       onUpdateNote={handleSaveNote}
@@ -1731,10 +1706,22 @@ export function App() {
 
 
 
+      {(sync.notice || sync.pending.length > 0 || sync.conflict) && (
+        <aside role="status" className="fixed bottom-20 left-1/2 -translate-x-1/2 z-[9999] w-max max-w-[92vw] bg-slate-900 text-sm text-white border border-amber-400/50 rounded-xl p-3 shadow-xl">
+          {sync.notice} {sync.pending.length > 0 && (' · ' + sync.pending.length + ' por sincronizar')}
+          <button className="ml-3 underline" onClick={() => void sync.refresh()}>Sincronizar</button>
+          {sync.conflict && !isEditingNote && <div className="mt-2">La versión remota cambió o ya no está disponible.
+            <a className="block underline" download="edicion-local.json"
+              href={'data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(sync.conflict.note))}>Descargar mi edición</a>
+            <button className="underline" onClick={() => void sync.discard()}>Descartar mi edición local</button>
+          </div>}
+        </aside>
+      )}
       {/* Left Sidebar (Desktop responsive / Mobile drawer) */}
       <Sidebar
         currentView={currentView}
-        onSelectView={(v) => {
+        onSelectView={async (v) => {
+            if (editorGuard.current && !await editorGuard.current()) return;
           setIsEditingNote(false);
           if (v === 'notebooks') setSelectedNotebookId(null);
           setCurrentView(v);
@@ -1799,7 +1786,8 @@ export function App() {
         onCloseMobile={() => {}}
         objectTypes={[...DEFAULT_OBJECT_TYPES, ...customObjectTypes]}
         activeObjectType={activeObjectType}
-        onSelectObjectType={(typeId) => {
+        onSelectObjectType={async (typeId) => {
+          if (editorGuard.current && !await editorGuard.current()) return;
           setActiveObjectType(typeId);
           setIsEditingNote(false);
           setCurrentView('objects');
@@ -1818,7 +1806,7 @@ export function App() {
         {/* If user is editing a note, display the RichNoteEditor */}
         <Suspense fallback={<EditorSkeleton />}>
         {isEditingNote && activeNote ? (
-          <RichNoteEditor
+          <RichNoteEditor guard={editorGuard}
             key={activeNote.id}
             note={activeNote}
             notebooks={notebooks}
@@ -2055,8 +2043,8 @@ export function App() {
                 onUpdateTask={handleUpdateTask}
                 onDeleteTask={handleDeleteTask}
                 onNavigateToNote={(noteId) => {
-                  setSelectedNoteId(noteId);
-                  setIsEditingNote(true);
+                  const target = notes.find(n => n.id === noteId);
+                  if (target) void handleOpenNote(target);
                   setCurrentView('notebooks');
                 }}
                 onNavigateToProject={(projId) => {
@@ -2174,10 +2162,15 @@ export function App() {
             {/* SISTEMA PARA: Revisión Periódica */}
             {currentView === 'para_review' && (
               <ParaReviewView
+                onOpenNote={handleOpenNote}
+                onReview={n => handleSaveNote(n.id, { properties: {
+                  ...n.properties, reviewed_at: new Date().toISOString(),
+                  review_count: Number(n.properties?.review_count || 0) + 1
+                } })}
                 projects={projects}
                 areas={areas}
                 tasks={tasks}
-                notes={notes}
+                notes={publicNotes}
                 onOpenProject={(project) => {
                   setCurrentView('projects');
                 }}
@@ -2217,9 +2210,9 @@ export function App() {
             {/* Graph View */}
             {currentView === 'graph' && (
               <GraphView
-                notes={notes}
+                notes={publicNotes}
                 projects={projects}
-                tasks={tasks}
+                tasks={publicTasks}
                 objects={objects}
                 links={links}
                 onNavigateToEntity={handleNavigateToEntity}
@@ -2276,7 +2269,8 @@ export function App() {
         {/* Capacities-inspired Mobile Bottom Navigation Bar (5 touch points + New element sheet) */}
         <MobileBottomNav
           currentView={currentView}
-          onSelectView={(v) => {
+          onSelectView={async (v) => {
+            if (editorGuard.current && !await editorGuard.current()) return;
             setIsEditingNote(false);
             if (v === 'notebooks') setSelectedNotebookId(null);
             setCurrentView(v);
@@ -2295,7 +2289,8 @@ export function App() {
         onClose={() => setIsMobileMenuOpen(false)}
         onOpenAuth={() => setIsAuthModalOpen(true)}
         currentView={currentView}
-        onSelectView={(v) => {
+        onSelectView={async (v) => {
+            if (editorGuard.current && !await editorGuard.current()) return;
           setIsEditingNote(false);
           if (v === 'notebooks') setSelectedNotebookId(null);
           setCurrentView(v);
@@ -2318,7 +2313,8 @@ export function App() {
         objects={objects}
         objectTypes={[...DEFAULT_OBJECT_TYPES, ...customObjectTypes]}
         activeObjectType={activeObjectType}
-        onSelectObjectType={(typeId) => {
+        onSelectObjectType={async (typeId) => {
+          if (editorGuard.current && !await editorGuard.current()) return;
           setActiveObjectType(typeId);
           setIsEditingNote(false);
           setCurrentView('objects');
@@ -2393,8 +2389,8 @@ export function App() {
       <QuickSwitcher
         isOpen={isQuickSwitcherOpen}
         onClose={() => setIsQuickSwitcherOpen(false)}
-        notes={notes}
-        tasks={tasks}
+        notes={publicNotes}
+        tasks={publicTasks}
         projects={projects}
         objects={objects}
         notebooks={notebooks}
@@ -2411,7 +2407,8 @@ export function App() {
           handleAttachmentCreated(newAtt);
         }}
         folders={folders}
-        onNavigateToFiles={() => {
+        onNavigateToFiles={async () => {
+          if (editorGuard.current && !await editorGuard.current()) return;
           setIsEditingNote(false);
           setCurrentView('files');
         }}
@@ -2434,16 +2431,22 @@ export function App() {
         isOpen={isAuthModalOpen}
         onClose={() => setIsAuthModalOpen(false)}
         currentUser={currentUser}
-        onAuthSuccess={async () => {
-          await loadData();
-        }}
+        onAuthSuccess={async () => {}}
         onSignOut={async () => {
           await r2Storage.clearSession().catch(() => {});
-          await loadData();
         }}
       />
 
       {/* Global Password Unlock Modal for Notes opened from any view */}
+      {lockedBook && <PasswordUnlockModal isOpen title="Desbloquear cuaderno"
+        onClose={() => setLockedBook(null)}
+        onVerify={async password => verifyPassword(password, lockedBook.password_hash || '')}
+        onSuccess={() => {
+          unlockNotebookSession(lockedBook.id);
+          setLockedBook(null);
+          if (requestedNote) handleOpenNote(requestedNote);
+          setRequestedNote(null);
+        }} />}
       {unlockTargetNote && (
         <PasswordUnlockModal
           isOpen={!!unlockTargetNote}
@@ -2492,8 +2495,8 @@ export function App() {
 
       {/* Contextual AI Assistant Side/Bottom Drawer */}
       <AIAssistantDrawer
-        notes={notes}
-        tasks={tasks}
+        notes={publicNotes}
+        tasks={publicTasks}
         objects={objects}
         projects={projects}
       />

@@ -208,7 +208,12 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
 
     try {
       // 2. Perform personal knowledge retrieval if user is querying information
-      const relevantMatches = searchKnowledgeBase(text, { notes, tasks, objects, projects });
+      const library = { notes, tasks, objects, projects };
+      const direct = searchKnowledgeBase(text, library, 8);
+      const prior = messages.filter(m => m.role === 'user').slice(-2).map(m => m.content.slice(0, 200));
+      const followUp = text.split(/\s+/).length <= 6 || /\b(eso|esto|anterior|además|también)\b/i.test(text);
+      const memory = followUp && prior.length ? searchKnowledgeBase(prior.join(' '), library, 3) : [];
+      const relevantMatches = isDetachedContext ? [] : [...direct, ...memory.filter(m => !direct.some(d => d.id === m.id))].slice(0, 10);
       const relevantKnowledge = relevantMatches.map(m => ({
         id: m.id,
         type: m.type,
@@ -217,7 +222,7 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
       }));
 
       // 3. Prepare messages history for API call
-      const historyPayload = messages.slice(-10).map(m => ({
+      const historyPayload = (isDetachedContext ? [] : messages.slice(-10)).map(m => ({
         role: m.role,
         content: m.content
       }));
@@ -887,9 +892,9 @@ ${!providerStatus?.configured ? '\n\n*Nota: Debes configurar tu GEMINI_API_KEY o
                             type="button"
                             onClick={() => onNavigateToEntity && onNavigateToEntity(ref.id, ref.type)}
                             className="px-2 py-1 rounded-lg bg-[#232336] hover:bg-[#2c2c44] border border-[#35354e] text-[11px] text-indigo-300 hover:text-white flex items-center gap-1 transition"
-                            title={`Abrir ${ref.title}`}
+                            title={ref.excerpt || ref.title}
                           >
-                            <span>{ref.title}</span>
+                            <span>{ref.number && ('[' + ref.number + '] ')}{ref.title}</span>
                             <ExternalLink className="w-2.5 h-2.5 opacity-60" />
                           </button>
                         ))}

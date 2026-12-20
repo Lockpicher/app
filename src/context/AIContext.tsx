@@ -241,7 +241,7 @@ export const AIContextProvider: React.FC<AIProviderProps> = ({
 
       if (tool === 'update_note') {
         const targetId = parameters.note_id || activeNote?.id;
-        if (!targetId) {
+        if (!targetId || !notes.some(n => n.id === targetId)) {
           throw new Error('No hay ninguna nota abierta para actualizar.');
         }
 
