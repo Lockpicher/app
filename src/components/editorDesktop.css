@@ -1,0 +1,108 @@
+.d4-editor,.d4-commands,.d4-bubble {
+  --editor-sheet:#15161c;
+  --editor-ink:#f4f3fa;
+  --editor-muted:#adafc0;
+  --editor-line:#30313c;
+  --editor-accent:#bba6ff;
+  --editor-active:#30284c;
+}
+.light :is(.d4-editor,.d4-commands,.d4-bubble) {
+  --editor-sheet:#fff;
+  --editor-ink:#222331;
+  --editor-muted:#616577;
+  --editor-line:#e1e2ec;
+  --editor-accent:#6743cb;
+  --editor-active:#eee8ff;
+}
+.d4-editor {
+  min-width:0;
+  min-height:0;
+  height:100%;
+  background:var(--editor-sheet);
+  color:var(--editor-ink);
+  container-type:inline-size;
+}
+.d4-editor :is(.d4-header,.d4-format,.d4-metadata) {
+  background:var(--editor-sheet);
+  border-color:var(--editor-line);
+}
+.d4-editor .d4-selectors {display:none}
+.d4-page {--reading-width:760px}
+.d4-editor .d4-page {max-width:var(--reading-width);padding-bottom:100px}
+.d4-wide .d4-page {--reading-width:1120px}
+.d4-editor .d4-page .ProseMirror {
+  font-size:17px;
+  line-height:1.8;
+  color:var(--editor-ink);
+  overflow-wrap:anywhere;
+}
+.d4-editor .d4-page input[placeholder^="Título de la nota"] {
+  font-size:clamp(25px,4cqw,40px);
+  font-weight:640;
+  color:var(--editor-ink);
+  line-height:1.25;
+}
+.d4-tools {
+  position:relative;
+  z-index:21;
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  gap:4px;
+  padding:6px 20px;
+  border-bottom:1px solid var(--editor-line);
+  color:var(--editor-muted);
+}
+:is(.d4-tools,.d4-bubble,.d4-commands) button,.d4-details {
+  display:inline-flex;
+  align-items:center;
+  gap:7px;
+  padding:7px 9px;
+  color:inherit;
+  border-radius:6px;
+  font-size:12px;
+}
+:is(.d4-tools,.d4-bubble,.d4-commands) button:is(:hover,:focus-visible,[aria-expanded=true],[aria-pressed=true],[data-selected=true]), .d4-details:hover {
+  background:var(--editor-active);
+  color:var(--editor-accent);
+}
+:is(.d4-tools,.d4-bubble) svg {width:16px;height:16px;flex:none}
+.d4-outline,.d4-bubble,.d4-commands {
+  background:var(--editor-sheet);
+  color:var(--editor-ink);
+  border:1px solid var(--editor-line);
+  border-radius:10px;
+  box-shadow:0 10px 25px #0004;
+  padding:5px;
+}
+.d4-outline {
+  position:absolute;
+  top:100%;
+  right:16px;
+  width:min(320px,70%);
+  max-height:45vh;
+  overflow:auto;
+}
+.d4-outline p {font-size:13px;padding:8px;color:var(--editor-muted)}
+.d4-commands {
+  position:fixed;
+  z-index:70;
+  width:215px;
+  overflow:auto;
+  max-height:255px;
+}
+:is(.d4-commands,.d4-outline) button {display:flex;width:100%;text-align:left}
+.d4-bubble {display:flex;gap:2px}
+.d4-details {
+  border-top:1px solid var(--editor-line);
+  width:100%;
+  color:var(--editor-muted);
+  padding:14px 0;
+}
+div:has(> .railShell):has(.d4-editor.d4-focus) > .railShell {display:none}
+.d4-editor.d4-focus .d4-tools {border-color:transparent}
+.d4-editor.d4-focus .d4-page {padding-top:3vh}
+@container (max-width:590px) {
+  .d4-tools {padding-inline:8px}
+  .d4-tools button span {display:none}
+}

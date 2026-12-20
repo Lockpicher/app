@@ -1824,7 +1824,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
         {/* If user is editing a note, display the RichNoteEditor */}
         <Suspense fallback={<EditorSkeleton />}>
         {isEditingNote && activeNote ? (
-          <RichNoteEditor guard={editorGuard}
+          <RichNoteEditor guard={editorGuard} desktop={desktop}
             key={activeNote.id}
             note={activeNote}
             notebooks={notebooks}

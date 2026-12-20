@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useEditor, EditorContent } from '@tiptap/react';
+import { DesktopEditorSelection, DesktopEditorToolbar } from './DesktopEditorTools';
 import StarterKit from '@tiptap/starter-kit';
 import Underline from '@tiptap/extension-underline';
 import { TextStyle } from '@tiptap/extension-text-style';
@@ -103,6 +104,7 @@ import { AudioInsertModal } from './AudioInsertModal';
 import { useAI } from '../context/AIContext';
 
 interface RichNoteEditorProps {
+  desktop?: boolean;
   note: AppNote;
   notebooks: AppNotebook[];
   projects: AppProject[];
@@ -130,11 +132,24 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
   customTypes = [],
   onBack,
   guard,
+  desktop = false,
   onSave,
   onDelete,
   onNavigateToEntity,
   onCreateTaskFromNote
 }) => {
+  const [focus, setFocus] = useState(false);
+  const [wide, setWide] = useState(false);
+  const [showFormat, setShowFormat] = useState(false);
+  const [showDetails, setShowDetails] = useState(false);
+  useEffect(() => {
+    if (!desktop || !focus) return;
+    const exit = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented) setFocus(false);
+    };
+    window.addEventListener('keydown', exit);
+    return () => window.removeEventListener('keydown', exit);
+  }, [desktop, focus]);
   const [title, setTitle] = useState(note.title);
   const [notebookId, setNotebookId] = useState(note.notebook_id || '');
   const [projectId, setProjectId] = useState(note.project_id || '');
@@ -959,7 +974,7 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDropFiles}
-      className="flex-1 flex flex-col h-screen bg-[#14141c] overflow-hidden relative"
+      className={['flex-1 flex flex-col h-screen bg-[#14141c] overflow-hidden relative', desktop && 'd4-editor', desktop && focus && 'd4-focus', desktop && wide && 'd4-wide'].filter(Boolean).join(' ')}
     >
       {/* Desktop Drag-and-Drop Overlay */}
       {isDraggingFile && (
@@ -971,7 +986,7 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
       )}
 
       {/* Top Header & Metadata Bar - Fully Responsive with Dedicated Mobile Action Tier */}
-      <div className="border-b border-[#252538] bg-[#111117] flex-shrink-0 z-20">
+      <div className="d4-header border-b border-[#252538] bg-[#111117] flex-shrink-0 z-20">
         {/* Tier 1: Main Bar (Back, Title, Status & Primary Actions: Guardar, Eliminar, Favorito) */}
         <div className="px-3 sm:px-6 py-2.5 flex items-center justify-between gap-2 min-h-[48px]">
           {/* Left: Back button & Title */}
@@ -1046,7 +1061,7 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
           {/* Right: Permanent Actions (Desktop displays all; Mobile guarantees Guardar + Eliminar + Favorito) */}
           <div className="flex items-center gap-1.5 flex-shrink-0">
             {/* Desktop-only: Selectors inline */}
-            <div className="hidden md:flex items-center gap-1.5">
+            <div className="d4-selectors hidden md:flex items-center gap-1.5">
               {/* Notebook Selector */}
               <div className="flex items-center gap-1.5 bg-[#181824] px-2 py-1 rounded-lg border border-[#2b2b3e]">
                 <Book className="w-3.5 h-3.5 text-blue-400" />
@@ -1153,7 +1168,7 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
         </div>
 
         {/* Tier 2: Mobile Metadata Bar (Cuaderno, Proyecto y Estado detallado en pantallas estrechas) */}
-        <div className="md:hidden px-3 py-1.5 bg-[#14141d] border-t border-[#1e1e2c] flex items-center justify-between gap-2 overflow-x-auto no-scrollbar text-xs">
+        <div className={`${desktop && showFormat ? 'flex' : 'md:hidden'} d4-metadata px-3 py-1.5 bg-[#14141d] border-t border-[#1e1e2c] flex items-center justify-between gap-2 overflow-x-auto no-scrollbar text-xs`}>
           {/* Mobile Notebook Selector */}
           <div className="flex items-center gap-1.5 bg-[#191925] px-2 py-1 rounded-md border border-[#2b2b3e] flex-1 min-w-[130px]">
             <Book className="w-3 h-3 text-blue-400 flex-shrink-0" />
@@ -1313,8 +1328,11 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
       )}
 
       {/* Zoho Notebook Style Rich Toolbar - Centered relative to document area */}
-      {editor && (
-        <div className="w-full border-b border-[#222232] bg-[#161622] sticky top-0 z-20">
+      {desktop && editor && <DesktopEditorToolbar editor={editor} focus={focus} wide={wide} expanded={showFormat}
+        toggleFocus={() => setFocus(current => !current)} toggleWide={() => setWide(current => !current)}
+        toggleExpanded={() => setShowFormat(current => !current)} />}
+      {editor && (!desktop || showFormat) && (
+        <div className="d4-format w-full border-b border-[#222232] bg-[#161622] sticky top-0 z-20">
           <div className="max-w-[840px] mx-auto px-2 sm:px-4 py-2 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
             {/* Formatting Tools - Centered, uniform spacing, wrapping without horizontal scroll */}
             <div className="w-full flex-1 flex items-center justify-center flex-wrap gap-1 sm:gap-1.5 py-0.5">
@@ -1612,7 +1630,7 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
           className="flex-1 overflow-y-auto px-4 sm:px-8 py-6 sm:py-10"
         >
           {/* Centered Document Column (840px max width) */}
-          <div className="max-w-[840px] mx-auto w-full space-y-6">
+          <div className="d4-page max-w-[840px] mx-auto w-full space-y-6">
             {/* Note Title and save indicator inside the document column */}
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-3 flex-wrap">
@@ -1684,9 +1702,14 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
               }}
               className="w-full min-h-[450px] text-gray-100 cursor-text pb-6"
             >
+              {desktop && editor && <DesktopEditorSelection editor={editor} />}
               <EditorContent editor={editor} className="outline-none" />
             </div>
 
+            {desktop && <button className="d4-details" aria-expanded={showDetails} onClick={() => setShowDetails(open => !open)}>
+              {showDetails ? 'Ocultar propiedades' : 'Propiedades y conexiones'}
+            </button>}
+            {(!desktop || showDetails) && <>
             {/* Backlinks and outgoing note references */}
             <section className="mb-4 rounded-2xl border border-[#2b2b3e] bg-[#14141f] p-3 sm:p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
@@ -1846,6 +1869,7 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
                 </div>
               </div>
             </div>
+            </>}
           </div>
         </div>
 
