@@ -100,15 +100,17 @@ function keepSelection(event: React.MouseEvent) {
   event.preventDefault();
 }
 
+type Heading = {text: string; position: number; level: number};
+
 type ToolbarProps = {
   editor: Editor; focus: boolean; wide: boolean; expanded: boolean;
   toggleFocus: () => void; toggleWide: () => void; toggleExpanded: () => void;
 };
 export function DesktopEditorToolbar(props: ToolbarProps) {
-  const [outline, setOutline] = useState<{text: string; position: number; level: number}[] | null>(null);
+  const [outline, setOutline] = useState<Heading[] | null>(null);
   function toggleOutline() {
     if (outline) { setOutline(null); return }
-    const headings: NonNullable<typeof outline> = [];
+    const headings: Heading[] = [];
     props.editor.state.doc.descendants((node, position) => {
       if (node.type.name === 'heading') headings.push({text: node.textContent || 'Sin título', position: position + 1, level: node.attrs.level});
     });
