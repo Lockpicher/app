@@ -1,3 +1,4 @@
+import { requestAI } from '../lib/aiHttp';
 import React, { useState, useEffect, useRef } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -229,7 +230,7 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
       historyPayload.push({ role: 'user', content: text });
 
       // 4. Send to server-side AI endpoint
-      const response = await fetch('/api/ai/chat', {
+      const resData = await requestAI('chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -240,12 +241,7 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
         })
       });
 
-      if (!response.ok) {
-        const errJson = await response.json().catch(() => ({}));
-        throw new Error(errJson.message || errJson.error || 'Error contactando al servidor de IA');
-      }
 
-      const resData = await response.json();
 
       // 5. Add Assistant Message
       const assistantMsg = await aiConversationService.addMessage({
@@ -333,7 +329,7 @@ ${!providerStatus?.configured ? '\n\n*Nota: Debes configurar tu GEMINI_API_KEY o
       setConfigError(null);
       setConfigSuccess(false);
 
-      const res = await fetch('/api/ai/config', {
+      await requestAI('config', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -343,11 +339,6 @@ ${!providerStatus?.configured ? '\n\n*Nota: Debes configurar tu GEMINI_API_KEY o
           baseUrl: configProvider === 'xiaomi_mimo' ? (configBaseUrl.trim() || 'https://api.xiaomimimo.com/v1') : undefined
         })
       });
-
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Error al validar la clave de API');
-      }
 
       setConfigSuccess(true);
       setConfigApiKey('');
@@ -625,7 +616,7 @@ ${!providerStatus?.configured ? '\n\n*Nota: Debes configurar tu GEMINI_API_KEY o
                   >
                     <option value="mimo-v2.6-flash">mimo-v2.6-flash (Predeterminado: ultra rápido, eficiente)</option>
                     <option value="mimo-v2.6-pro">mimo-v2.6-pro (Flagship: razonamiento profundo, código)</option>
-                    <option value="mimo-v2.5">mimo-v2.5 (Modelo omnimodal balanceado)</option>
+                    <option value="mimo-v2.5">mimo-v2.5 (si está disponible en tu cuenta)</option>
                   </select>
                 </div>
 
@@ -727,7 +718,7 @@ ${!providerStatus?.configured ? '\n\n*Nota: Debes configurar tu GEMINI_API_KEY o
             )}
 
             <p className="text-[10px] text-gray-500 mt-1">
-              Las claves se almacenan de forma segura exclusivamente en el servidor (archivo .env). Nunca se exponen al navegador.
+              En Docker, la clave que ingresas aquí se guarda para tu cuenta hasta que se reinicie el servidor. Para mantener la configuración general, usa las variables de entorno de Easypanel.
             </p>
 
             {configError && (

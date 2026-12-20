@@ -1,3 +1,4 @@
+import { requestAI } from '../lib/aiHttp';
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import { 
   AIMode, 
@@ -110,19 +111,7 @@ export const AIContextProvider: React.FC<AIProviderProps> = ({
   const reloadProviderStatus = useCallback(async () => {
     try {
       setIsLoadingStatus(true);
-      const res = await fetch('/api/ai/status');
-      if (res.ok) {
-        const data = await res.json();
-        setProviderStatus(data);
-      } else {
-        setProviderStatus({
-          configured: false,
-          provider: null,
-          model: '',
-          availableModels: [],
-          missingKey: 'GEMINI_API_KEY o OPENROUTER_API_KEY'
-        });
-      }
+      setProviderStatus(await requestAI('status'));
     } catch {
       setProviderStatus({
         configured: false,
