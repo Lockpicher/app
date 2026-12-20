@@ -18,7 +18,7 @@ type Props = {
   home: boolean;
   focusMode: boolean;
 };
-const noteKey = (id: string): TabKey => 'note:' + id;
+const noteKey = (id: string): TabKey => `note:${id}`;
 function readTabs(key: string): WorkspaceTab[] {
   try {
     const data = JSON.parse(localStorage.getItem(key) || '[]');
@@ -41,7 +41,7 @@ export function WorkspaceTabs(p: Props) {
   const list = useRef<HTMLDivElement>(null);
   const titles = new Map<TabKey, string>();
   p.notes.forEach((n) => titles.set(noteKey(n.id), n.title || 'Sin título'));
-  p.projects.forEach((pr) => titles.set('project:' + pr.id, pr.title));
+  p.projects.forEach((pr) => titles.set(`project:${pr.id}`, pr.title));
   const primary = p.active && titles.has(p.active) ? p.active : undefined;
   const side = p.secondary ? noteKey(p.secondary) : undefined;
   const active = side && p.secondary === p.focused ? side : primary;
