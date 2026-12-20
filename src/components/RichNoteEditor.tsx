@@ -967,7 +967,7 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDropFiles}
-      className={`flex-1 flex flex-col h-screen bg-[#14141c] overflow-hidden relative ${desktop ? 'writing-editor' : ''} ${wide ? 'writing-wide' : ''}`}
+      className={`konnect-note flex-1 flex flex-col h-full min-h-0 min-w-0 bg-[#14141c] overflow-hidden relative ${desktop ? 'writing-editor' : ''} ${wide ? 'writing-wide' : ''}`}
     >
       {/* Desktop Drag-and-Drop Overlay */}
       {isDraggingFile && (
@@ -1327,7 +1327,7 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
         <div className="writing-format w-full border-b border-[#222232] bg-[#161622] sticky top-0 z-20">
           <div className="max-w-[840px] mx-auto px-2 sm:px-4 py-2 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
             {/* Formatting Tools - Centered, uniform spacing, wrapping without horizontal scroll */}
-            <div className="w-full flex-1 flex items-center justify-center flex-wrap gap-1 sm:gap-1.5 py-0.5">
+            <div className="konnect-format-buttons w-full flex-1 flex items-center justify-center flex-wrap gap-1 sm:gap-1.5 py-0.5">
               {/* Undo / Redo */}
               <button
                 onClick={() => editor.chain().focus().undo().run()}
@@ -1570,7 +1570,7 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
             </div>
 
             {/* Right Toolbar Panels Toggle */}
-            <div className="flex items-center justify-center flex-wrap gap-1 sm:gap-1.5 pt-1 sm:pt-0 border-t sm:border-t-0 border-[#222232]/80 sm:border-l sm:border-[#2b2b3e] sm:pl-2 shrink-0">
+            <div className="konnect-note-panels flex items-center justify-center flex-wrap gap-1 sm:gap-1.5 pt-1 sm:pt-0 border-t sm:border-t-0 border-[#222232]/80 sm:border-l sm:border-[#2b2b3e] sm:pl-2 shrink-0">
               <button
                 onClick={() => setSidebarTab(sidebarTab === 'tasks' ? 'none' : 'tasks')}
                 className={`flex items-center gap-1 px-2 py-1 rounded transition text-[11px] ${
@@ -1609,7 +1609,7 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
       )}
 
       {/* Main Content Area + Collapsible Inspector Sidebar */}
-      <div className="flex-1 flex overflow-hidden relative">
+      <div className="flex-1 min-h-0 flex overflow-hidden relative">
         {/* Editor Body - Centered Document Layout (Notion / Craft style) */}
         <div 
           onClick={(e) => {

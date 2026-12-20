@@ -165,7 +165,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
       {/* Create Sheet / Menu Overlay for Mobile */}
       {isMenuOpen && (
         <div 
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex flex-col justify-end lg:hidden animate-in fade-in duration-150"
+          className="konnect-mobile-sheet fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex flex-col justify-end lg:hidden animate-in fade-in duration-150"
           role="dialog"
           aria-modal="true"
           aria-label="Menú de creación rápida"
@@ -225,10 +225,10 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
 
       {/* Fixed Bottom Navigation Bar (64px + safe-area, 48px touch targets, 56px elevated FAB) */}
       <nav 
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#141419]/95 backdrop-blur-md border-t border-[#23232c] flex items-center justify-between px-3 shadow-2xl select-none"
+        className="konnect-bottom-nav lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#141419]/95 backdrop-blur-md border-t border-[#23232c] flex items-center justify-between px-3 shadow-2xl select-none"
         style={{
           paddingBottom: 'env(safe-area-inset-bottom, 0px)',
-          height: 'calc(64px + env(safe-area-inset-bottom, 0px))'
+          height: 'var(--konnect-nav-space)'
         }}
         aria-label="Navegación inferior"
       >

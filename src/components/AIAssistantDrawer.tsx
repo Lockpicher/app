@@ -437,7 +437,7 @@ ${!providerStatus?.configured ? '\n\n*Nota: Debes configurar tu GEMINI_API_KEY o
     <div 
       aria-label="Asistente de Konnect"
       style={inLayout ? {width} : undefined}
-      className={`flex flex-col bg-[#14141f] text-gray-100 border-l border-[#272738] ${inLayout ? 'ai-dock' : 'fixed z-50 shadow-2xl transition-all duration-300'} ${
+      className={`flex flex-col bg-[#14141f] text-gray-100 border-l border-[#272738] ${inLayout ? 'ai-dock' : 'konnect-chat-overlay fixed z-50 shadow-2xl transition-all duration-300'} ${
         inLayout ? '' : isExpanded
           ? 'inset-y-0 right-0 w-full sm:w-[680px] lg:w-[840px]'
           : 'inset-y-0 right-0 w-full sm:w-[420px] md:w-[460px]'
@@ -461,7 +461,7 @@ ${!providerStatus?.configured ? '\n\n*Nota: Debes configurar tu GEMINI_API_KEY o
           resizePanel(event.currentTarget.parentElement!.clientWidth + (event.key === 'ArrowLeft' ? 24 : -24));
         }} />}
       {/* 1. HEADER */}
-      <div className="px-4 py-3 border-b border-[#252538] bg-[#12121b] flex items-center justify-between gap-2 shrink-0">
+      <div className="konnect-chat-header px-4 py-3 border-b border-[#252538] bg-[#12121b] flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2 min-w-0">
           <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-amber-500 to-purple-600 flex items-center justify-center text-white shadow-md shadow-amber-500/20 shrink-0">
             <Sparkles className="w-4 h-4" />
@@ -886,7 +886,7 @@ ${!providerStatus?.configured ? '\n\n*Nota: Debes configurar tu GEMINI_API_KEY o
       )}
 
       {/* 5. MESSAGES TIMELINE */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-4">
+      <div className="konnect-chat-messages flex-1 min-h-0 overflow-y-auto p-4 space-y-4">
         {messages.length === 0 ? (
           <div className="py-8 text-center space-y-4">
             <div className="w-14 h-14 mx-auto rounded-3xl bg-gradient-to-tr from-amber-500/20 via-purple-600/20 to-indigo-600/20 border border-[#3b3b55] flex items-center justify-center text-amber-400 shadow-xl">
@@ -1093,7 +1093,7 @@ ${!providerStatus?.configured ? '\n\n*Nota: Debes configurar tu GEMINI_API_KEY o
       </div>
 
       {/* 6. INPUT TEXTAREA & CONTROLS */}
-      <div className="p-3 border-t border-[#252538] bg-[#111119] shrink-0">
+      <div className="konnect-chat-compose p-3 border-t border-[#252538] bg-[#111119] shrink-0">
         {/* Suggestion Chips while typing */}
         {messages.length > 0 && (
           <div className="flex items-center gap-1.5 overflow-x-auto pb-2 scrollbar-none text-[11px]">
@@ -1117,7 +1117,7 @@ ${!providerStatus?.configured ? '\n\n*Nota: Debes configurar tu GEMINI_API_KEY o
             value={inputPrompt}
             onChange={handleTextareaInput}
             onKeyDown={e => {
-              if (e.key === 'Enter' && !e.shiftKey) {
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                 e.preventDefault();
                 handleSendMessage();
               }
@@ -1127,7 +1127,8 @@ ${!providerStatus?.configured ? '\n\n*Nota: Debes configurar tu GEMINI_API_KEY o
                 ? '¿Qué cambios o mejoras deseas realizar en este documento?...'
                 : 'Haz una pregunta sobre tus notas, tareas o conocimientos...'
             }
-            className="flex-1 bg-transparent text-xs sm:text-sm text-white placeholder-gray-500 outline-none resize-none max-h-36 py-1 px-1"
+            aria-label="Escribe al asistente"
+            className="flex-1 min-w-0 bg-transparent text-xs sm:text-sm text-white placeholder-gray-500 outline-none resize-none max-h-36 py-1 px-1"
           />
 
           <button

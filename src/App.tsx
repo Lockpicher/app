@@ -1,3 +1,5 @@
+import './components/mobileWeb.css';
+import { useMobileViewport } from './lib/useMobileViewport';
 import { WorkspaceTabs, type TabKey } from './components/WorkspaceTabs';
 import React, { useState, useEffect, useMemo, useRef, Suspense, lazy } from 'react';
 import { AppSkeletonScreen, EditorSkeleton } from './components/SkeletonLoader';
@@ -236,6 +238,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
     }
   });
   const desktop = React.useSyncExternalStore(subscribeDesktop, isWideScreen);
+  useMobileViewport(!desktop);
   const Navigation = desktop ? DesktopSidebar : Sidebar;
   const StartPage = desktop ? DesktopHome : HomeView;
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -1789,7 +1792,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
         if (target) await handleToggleFavorite(target);
       }}
     >
-      <div className={`flex flex-col lg:flex-row h-screen h-[100dvh] w-screen overflow-hidden bg-obsidian-bg ${concentrating ? "writing-zen" : ""}`}>
+      <div className={`konnect-shell flex flex-col lg:flex-row h-screen h-[100dvh] w-full overflow-hidden bg-obsidian-bg ${concentrating ? "writing-zen" : ""}`}>
 
 
 
@@ -1887,10 +1890,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
 
       {/* Main Content Workspace */}
       <main 
-        className="flex-1 flex flex-col overflow-hidden min-w-0 lg:pb-0 relative"
-        style={{
-          paddingBottom: desktop ? 0 : 'calc(64px + env(safe-area-inset-bottom, 0px))'
-        }}
+        className="konnect-main flex-1 flex flex-col overflow-hidden min-h-0 min-w-0 relative"
       >
         {desktop && <WorkspaceTabs account={currentUser.id} notes={publicNotes} projects={projects}
           active={isEditingNote && activeNote ? ('note:'+activeNote.id) as TabKey :
