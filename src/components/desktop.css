@@ -1,0 +1,843 @@
+.kd * {
+  box-sizing: border-box;
+}
+.kd {
+  --bg: #101115;
+  --side: #15161b;
+  --card: #191a20;
+  --high: #23242c;
+  --line: #2b2c35;
+  --text: #f5f4fa;
+  --muted: #a2a3b4;
+  --accent: #b8a3ff;
+  --soft: #30284c;
+  --purple: #7050da;
+  --green: #70d3b2;
+  --orange: #f8bc80;
+  --width: 244px;
+  --gap: 24px;
+  --row: 36px;
+  margin: 0;
+  color-scheme: dark;
+  background: var(--bg);
+  color: var(--text);
+  font:
+    14px/1.5 Inter,
+    'Segoe UI',
+    system-ui,
+    sans-serif;
+  letter-spacing: -0.15px;
+}
+html.light .kd {
+  --bg: #f8f8fc;
+  --side: #f1f1f7;
+  --card: white;
+  --high: #eaeaf2;
+  --line: #e2e2ec;
+  --text: #222330;
+  --muted: #646576;
+  --accent: #6943cb;
+  --soft: #e9e3fd;
+  --green: #0c785e;
+  --orange: #9d5017;
+  color-scheme: light;
+}
+.kd.dense {
+  --row: 30px;
+  --gap: 16px;
+}
+.kd button,
+.kd input,
+.kd textarea,
+.kd select {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  background: none;
+  letter-spacing: inherit;
+}
+.kd button,
+.kd select {
+  cursor: pointer;
+}
+.kd button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 8px;
+  padding: 7px 10px;
+  transition:
+    background 0.16s,
+    color 0.16s;
+}
+.kd button:hover {
+  background: var(--high);
+  color: var(--text);
+}
+.kd button:focus-visible,
+.kd input:focus-visible,
+.kd textarea:focus-visible,
+.kd select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.kd button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.kd svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  vertical-align: middle;
+}
+.kd h1,
+.kd h2,
+.kd h3,
+.kd p {
+  margin: 0;
+}
+.kd h1 {
+  font-weight: 630;
+  font-size: clamp(30px, 2.6vw, 42px);
+  line-height: 1.2;
+  letter-spacing: -1.45px;
+}
+.kd h2 {
+  font-size: 17px;
+  letter-spacing: -0.48px;
+  font-weight: 620;
+}
+.kd h3 {
+  font-size: 15px;
+}
+.kd small,
+.kd .muted {
+  font-size: 12px;
+  color: var(--muted);
+}
+.kd .inlineRow,
+.kd .between,
+.kd .row,
+.kd .title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.kd .between,
+.kd .title {
+  justify-content: space-between;
+}
+.kd .expand {
+  flex: 1;
+  min-width: 0;
+}
+.kd .tiny {
+  padding: 6px;
+  color: var(--muted);
+}
+.kd .primary {
+  background: var(--purple);
+  color: white;
+  font-weight: 550;
+}
+.kd .primary:hover {
+  background: #805ee6;
+  color: white;
+}
+.kd .outlined {
+  border: 1px solid var(--line);
+  background: var(--card);
+  font-size: 13px;
+}
+.kd .accent,
+.kd .on {
+  color: var(--accent);
+}
+.kd .on {
+  background: var(--soft);
+}
+.kd .ellipsize {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.kd .rail {
+  background: var(--side);
+  border-right: 1px solid var(--line);
+  position: relative;
+  height: 100%;
+  flex: none;
+  width: var(--width);
+  display: flex;
+  flex-direction: column;
+  z-index: 5;
+}
+.kd .logo {
+  height: 66px;
+  padding: 0 18px 0 22px;
+  flex: none;
+}
+.kd .logo b {
+  font-size: 21px;
+  font-weight: 660;
+  letter-spacing: -0.75px;
+}
+.kd .logo svg.mark {
+  height: 30px;
+  width: 30px;
+}
+.kd .sidebody {
+  padding: 6px 13px 16px;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+.kd .sidebody button {
+  width: 100%;
+  justify-content: flex-start;
+  height: var(--row);
+  font-size: 13.5px;
+  gap: 12px;
+  color: var(--muted);
+  text-align: left;
+}
+.kd .sidebody button:hover {
+  color: var(--text);
+}
+.kd .sidebody .active {
+  background: var(--soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+.kd .sidebody .label {
+  font-size: 10.5px;
+  letter-spacing: 1.2px;
+  font-weight: 650;
+  text-transform: uppercase;
+  justify-content: space-between;
+  margin-top: 13px;
+}
+.kd .label svg {
+  width: 13px;
+}
+.kd .counter {
+  font-size: 11px;
+  min-width: 19px;
+  text-align: center;
+  border-radius: 5px;
+  background: var(--high);
+  margin-left: auto;
+}
+.kd .profile {
+  border-top: 1px solid var(--line);
+  padding: 13px;
+  margin-top: auto;
+}
+.kd .profile button {
+  width: 100%;
+  text-align: left;
+  justify-content: flex-start;
+}
+.kd .avatar {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(140deg, #ccbaff, #8455e5);
+  color: #291655;
+  width: 32px;
+  height: 32px;
+  font-size: 12px;
+  font-weight: 700;
+  border-radius: 50%;
+  flex: none;
+}
+.kd #grip {
+  position: absolute;
+  right: -3px;
+  inset-block: 0;
+  width: 6px;
+  cursor: ew-resize;
+}
+.kd #grip:hover {
+  background: var(--purple);
+}
+.kd.narrow .rail {
+  width: 66px;
+}
+.kd.narrow .logo {
+  padding: 0;
+  justify-content: center;
+}
+.kd.narrow .logo b,
+.kd.narrow .rail span,
+.kd.narrow .logo .mark,
+.kd.narrow .label,
+.kd.narrow #grip,
+.kd.narrow .profile svg,
+.kd.narrow .counter {
+  display: none;
+}
+.kd.narrow .sidebody button,
+.kd.narrow .profile button {
+  justify-content: center;
+  padding: 0;
+}
+.kd.narrow .sidebody section {
+  border-top: 1px solid var(--line);
+  margin: 6px 0;
+  padding-top: 6px;
+}
+.kd header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: 65px;
+  border-bottom: 1px solid var(--line);
+  padding: 0 3.4%;
+  position: sticky;
+  top: 0;
+  background: var(--bg);
+  z-index: 4;
+}
+.kd header .search {
+  width: min(34vw, 430px);
+  background: var(--card);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 13px;
+  justify-content: flex-start;
+  padding: 7px 12px;
+}
+.kd kbd {
+  font: 11px inherit;
+  font-family: inherit;
+  font-size: 11px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 1px 6px;
+  color: var(--muted);
+  margin-left: auto;
+}
+.kd .workspace {
+  max-width: 1450px;
+  margin: auto;
+  padding: 0 4.1% 48px;
+}
+.kd .hero {
+  position: relative;
+  min-height: 146px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  isolation: isolate;
+  overflow: hidden;
+}
+.kd .hero .date {
+  font-size: 13px;
+  margin-bottom: 8px;
+  color: var(--muted);
+}
+.kd .hero .date::first-letter {
+  text-transform: uppercase;
+}
+.kd .hero .outlined {
+  margin-right: 2px;
+}
+.kd .hero > svg {
+  width: 65%;
+  height: 100%;
+  position: absolute;
+  right: 0;
+  top: 0;
+  z-index: -1;
+  mask-image: linear-gradient(90deg, transparent, #000 37%, #000 78%, transparent);
+}
+html.light .kd .hero > svg {
+  opacity: 0.76;
+}
+.kd .capture {
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--line));
+  padding: 15px 18px 13px;
+  background: linear-gradient(115deg, color-mix(in srgb, var(--soft) 30%, var(--card)), var(--card) 75%);
+  box-shadow: 0 5px 22px #00000009;
+}
+.kd .capture:focus-within {
+  border-color: var(--accent);
+}
+.kd .capture input {
+  width: 100%;
+  font-size: 16px;
+  outline: none !important;
+  padding: 5px 2px 12px;
+}
+.kd .capture input::placeholder {
+  color: var(--muted);
+}
+.kd .capture button {
+  font-size: 13px;
+}
+.kd .capture .between > .inlineRow {
+  gap: 3px;
+}
+.kd .capture .primary {
+  padding: 8px 15px;
+}
+.kd .capture .primary svg {
+  width: 15px;
+}
+.kd .columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(304px, 1fr);
+  gap: clamp(18px, 2vw, 32px);
+  align-items: start;
+  margin-top: calc(var(--gap) + 5px);
+}
+.kd .stack {
+  display: grid;
+  gap: var(--gap);
+  min-width: 0;
+}
+.kd .panel {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 19px 20px;
+  background: var(--card);
+  min-width: 0;
+}
+.kd .title {
+  margin-bottom: 15px;
+  min-height: 28px;
+}
+.kd .title button {
+  font-size: 12.5px;
+  color: var(--muted);
+  padding: 4px 6px;
+}
+.kd .title svg {
+  width: 15px;
+}
+.kd .recents .title {
+  margin-bottom: 12px;
+}
+.kd .covers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 13px;
+}
+.kd .cover {
+  padding: 0;
+  display: block;
+  text-align: left;
+  overflow: hidden;
+  border-radius: 13px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  transition: transform 0.18s;
+}
+.kd .cover:hover {
+  transform: translateY(-3px);
+}
+.kd .cover > svg {
+  display: block;
+  width: 100%;
+  height: clamp(78px, 7vw, 109px);
+}
+.kd .cover div {
+  padding: 13px 12px 14px;
+}
+.kd .cover b {
+  font-size: 13.5px;
+  line-height: 1.45;
+  font-weight: 590;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: 39px;
+}
+.kd .cover small {
+  display: block;
+  margin-top: 10px;
+  font-size: 11.5px;
+}
+.kd .row {
+  width: 100%;
+  text-align: left;
+  justify-content: flex-start;
+  padding: 10px 0;
+  min-height: calc(var(--row) + 14px);
+}
+.kd .row + .row {
+  border-top: 1px solid var(--line);
+}
+.kd .row > button.expand {
+  justify-content: flex-start;
+  text-align: left;
+  padding: 5px 2px;
+  display: block;
+  font-size: 13.5px;
+}
+.kd .tile {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  background: var(--soft);
+  color: var(--accent);
+  border-radius: 9px;
+  flex: none;
+}
+.kd .tile.t1 {
+  color: var(--green);
+  background: #36bc9420;
+}
+.kd .tile.t2 {
+  color: var(--orange);
+  background: #ffb9631a;
+}
+.kd .week {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  margin: 0 0 17px;
+}
+.kd .week button {
+  flex-direction: column;
+  padding: 7px 0;
+  gap: 5px;
+  font-weight: 600;
+  border-radius: 11px;
+}
+.kd .week small {
+  font-size: 11px;
+  font-weight: 500;
+}
+.kd .week .primary small {
+  color: white;
+}
+.kd .event {
+  display: flex;
+  align-items: stretch;
+  justify-content: flex-start;
+  text-align: left;
+  width: 100%;
+  gap: 13px;
+  padding: 9px 0;
+}
+.kd .event time {
+  width: 42px;
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  padding-top: 2px;
+}
+.kd .event span {
+  border-left: 3px solid var(--accent);
+  padding-left: 12px;
+  font-size: 13px;
+  font-weight: 550;
+}
+.kd .event small,
+.kd .row small {
+  display: block;
+  margin-top: 3px;
+  font-weight: 400;
+}
+.kd .event:nth-child(2) span {
+  border-color: var(--green);
+}
+.kd .event:nth-child(3) span {
+  border-color: var(--orange);
+}
+.kd .check {
+  width: 19px;
+  height: 19px;
+  border: 1.5px solid var(--muted);
+  border-radius: 6px;
+  padding: 0;
+  flex: none;
+}
+.kd .check.done {
+  background: var(--purple);
+  border-color: var(--purple);
+  color: white;
+}
+.kd .done + .expand {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.kd .bar {
+  height: 5px;
+  border-radius: 5px;
+  background: var(--high);
+  overflow: hidden;
+}
+.kd .bar i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.2s;
+}
+.kd .projects .bar {
+  margin-top: 8px;
+}
+.kd .empty {
+  padding: 16px 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.kd.dense .row {
+  padding: 5px 0;
+}
+.kd.dense .panel {
+  padding: 14px 16px;
+}
+.kd.dense .hero {
+  min-height: 116px;
+}
+.kd.dense .cover > svg {
+  height: 70px;
+}
+.kd dialog {
+  width: min(530px, 94vw);
+  padding: 23px;
+  border-radius: 19px;
+  max-height: 85vh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--text);
+  box-shadow: 0 26px 100px #0005;
+}
+.kd dialog::backdrop {
+  background: #08081197;
+  backdrop-filter: blur(5px);
+}
+.kd dialog input:not([type='checkbox']),
+.kd dialog textarea,
+.kd dialog select {
+  width: 100%;
+  padding: 11px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  margin-bottom: 12px;
+}
+.kd dialog textarea {
+  min-height: 185px;
+  resize: vertical;
+}
+.kd dialog input[type='checkbox'] {
+  accent-color: var(--purple);
+  width: 16px;
+  height: 16px;
+}
+.kd dialog .row {
+  padding: 7px 0;
+  min-height: 38px;
+}
+.kd dialog .row label {
+  cursor: pointer;
+}
+.kd dialog h3 {
+  margin: 18px 0 7px;
+}
+.kd .hint {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 10px 0;
+}
+.kd .dot {
+  height: 7px;
+  width: 7px;
+  border-radius: 100%;
+  background: var(--accent);
+  display: inline-block;
+  margin-left: 5px;
+}
+@media (max-width: 1150px) {
+  .kd .workspace {
+    padding-inline: 3%;
+  }
+  .kd .columns {
+    grid-template-columns: minmax(0, 1.45fr) minmax(282px, 1fr);
+  }
+  .kd .covers {
+    gap: 8px;
+  }
+  .kd .cover div {
+    padding: 10px;
+  }
+  .kd .panel {
+    padding: 15px;
+  }
+  .kd .crumb {
+    display: none;
+  }
+  .kd .hero > svg {
+    width: 55%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kd * {
+    transition: none !important;
+  }
+}
+
+.kd {
+  min-height: 0;
+  min-width: 0;
+  text-align: left;
+}
+.kd.railShell {
+  flex: none;
+  position: relative;
+  z-index: 12;
+}
+.kd.dashboard {
+  height: 100%;
+  overflow: auto;
+  scrollbar-color: var(--line) transparent;
+  container-type: inline-size;
+}
+.kd .sidebody {
+  flex: 1;
+}
+.kd .sidebody button {
+  flex-shrink: 0;
+}
+.kd .sidebody .quick {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 9px;
+}
+.kd .quick button {
+  justify-content: center;
+  font-size: 12px;
+  gap: 5px;
+}
+.kd .quick .primary {
+  color: white;
+}
+.kd.narrow .quick {
+  flex-direction: column;
+}
+.kd .sidebody .active svg {
+  color: var(--accent);
+}
+.kd .active {
+  background: var(--soft);
+}
+.kd dialog {
+  margin: auto;
+  min-width: 0;
+}
+.kd dialog button {
+  white-space: nowrap;
+}
+.kd .rail .profile {
+  flex: none;
+}
+.kd .profile .expand {
+  overflow: hidden;
+}
+.kd .capture input {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+.kd .check.done + .expand {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.kd .row .expand,
+.kd .event .expand {
+  overflow-wrap: anywhere;
+}
+.kd .event span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.kd .primary {
+  color: white;
+}
+.kd .logo b {
+  line-height: 1;
+}
+.kd .rail button {
+  text-transform: none;
+}
+.kd .rail button.label {
+  text-transform: uppercase;
+}
+.kd .week {
+  gap: 2px;
+}
+.kd .week button {
+  min-width: 0;
+}
+.kd .title h2 {
+  line-height: 1.3;
+}
+.kd .dayCaption::first-letter {
+  text-transform: uppercase;
+}
+.kd .starred svg {
+  fill: currentColor;
+}
+.kd .row .tiny {
+  opacity: 0.8;
+}
+.kd .panel .row:last-child {
+  padding-bottom: 2px;
+}
+.kd .sidebody .counter {
+  padding: 0 4px;
+}
+.kd .capture .between {
+  flex-wrap: wrap;
+}
+.kd .empty a {
+  color: var(--accent);
+}
+.kd .workspace {
+  padding-bottom: 90px;
+}
+.kd .hero .outlined {
+  margin-right: 4px;
+}
+@container (max-width:810px) {
+  .kd .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .kd .crumb {
+    display: none;
+  }
+  .kd .workspace {
+    padding-inline: 3%;
+  }
+  .kd h1 {
+    font-size: 28px;
+  }
+  .kd .hero {
+    min-height: 120px;
+  }
+}
+@container (max-width:735px) {
+  .kd .assistant span {
+    display: none;
+  }
+  .kd .capture button {
+    padding-inline: 7px;
+  }
+  .kd header .search {
+    flex: 1;
+  }
+  .kd .capture .inlineRow {
+    gap: 2px;
+  }
+}

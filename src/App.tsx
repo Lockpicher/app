@@ -18,6 +18,7 @@ const CanvasesView = lazy(() => import('./components/CanvasesView').then(m => ({
 const CanvasEditor = lazy(() => import('./components/CanvasEditor').then(m => ({ default: m.CanvasEditor })));
 const BookmarksView = lazy(() => import('./components/BookmarksView').then(m => ({ default: m.BookmarksView })));
 
+import { DesktopHome, DesktopSidebar, DesktopPreferences } from './components/Desktop';
 import { Sidebar } from './components/Sidebar';
 import { NotebooksView } from './components/NotebooksView';
 import { NotebookNotesGrid } from './components/NotebookNotesGrid';
@@ -106,6 +107,13 @@ import {
 import { apiCache } from './lib/apiCache';
 import { useNoteSync } from './lib/useNoteSync';
 import { eligible } from './lib/noteStore';
+
+const desktopQuery = window.matchMedia('(min-width: 1024px)');
+const isWideScreen = () => desktopQuery.matches;
+function subscribeDesktop(listener: () => void) {
+  desktopQuery.addEventListener('change', listener);
+  return () => desktopQuery.removeEventListener('change', listener);
+}
 
 export function App() {
   const [session, setSession] = useState<AuthUser | null>();
@@ -226,6 +234,9 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
       return false;
     }
   });
+  const desktop = React.useSyncExternalStore(subscribeDesktop, isWideScreen);
+  const Navigation = desktop ? DesktopSidebar : Sidebar;
+  const StartPage = desktop ? DesktopHome : HomeView;
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   // Global Drag & Drop state
@@ -1130,7 +1141,8 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
 
   const handleQuickCapture = async (
     type: 'note' | 'task' | 'project' | 'person' | 'resource', 
-    data: { title: string; content?: string }
+    data: { title: string; content?: string },
+    propagateFailure = false
   ) => {
     try {
       const rawContent = (data.content || '').trim();
@@ -1198,6 +1210,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
           tags: foundUrl ? ['inbox', 'compartido', 'enlace'] : ['inbox']
         });
 
+        if (!created && propagateFailure) throw new Error('No se pudo crear la nota');
         // Also create a bookmark if it's a URL
         if (foundUrl) {
           try {
@@ -1226,6 +1239,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
           para_category: 'inbox'
         });
         if (created) setTasks(prev => [created, ...prev]);
+        else if (propagateFailure) throw new Error('No se pudo crear la tarea');
       } else if (type === 'project') {
         const finalTitle = rawTitle || (rawContent ? rawContent.split('\n')[0].slice(0, 50) : 'Nuevo Proyecto');
         const created = await db.createProject({
@@ -1257,6 +1271,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
         if (created) setObjects(prev => [created, ...prev]);
       }
     } catch (err: any) {
+      if (propagateFailure) throw err;
       alert('Error en Captura Rápida: ' + err.message);
     }
   };
@@ -1679,7 +1694,9 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
     );
   }
 
+  const identity = {account: currentUser.id, displayName: currentUser.name?.trim() || currentUser.email.split('@')[0] || 'Usuario'};
   return (
+    <DesktopPreferences account={currentUser.id}>
     <AIContextProvider
       currentView={currentView}
       activeNote={isEditingNote && activeNote && publicNotes.includes(activeNote) ? activeNote : null}
@@ -1718,11 +1735,12 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
         </aside>
       )}
       {/* Left Sidebar (Desktop responsive / Mobile drawer) */}
-      <Sidebar
+      <Navigation {...identity}
         currentView={currentView}
         onSelectView={async (v) => {
             if (editorGuard.current && !await editorGuard.current()) return;
           setIsEditingNote(false);
+          setIsEditingCanvas(false);
           if (v === 'notebooks') setSelectedNotebookId(null);
           setCurrentView(v);
         }}
@@ -1766,7 +1784,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
           canvases: canvases.filter(c => !c.is_archived).length,
           favorites: notes.filter(n => n.is_favorite).length,
           reminders: reminders.filter(r => r.status === 'pending').length,
-          tasks: tasks.length,
+          tasks: tasks.filter(t => t.status !== 'completed' && t.status !== 'cancelled').length,
           projects: projects.filter(p => !p.is_archived && p.status !== 'completed').length,
           objects: objects.filter(o => o.para_category !== 'archive').length,
           habits: habits.filter(h => !h.is_archived).length,
@@ -1800,7 +1818,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
       <main 
         className="flex-1 flex flex-col overflow-hidden min-w-0 lg:pb-0 relative"
         style={{
-          paddingBottom: 'calc(64px + env(safe-area-inset-bottom, 0px))'
+          paddingBottom: desktop ? 0 : 'calc(64px + env(safe-area-inset-bottom, 0px))'
         }}
       >
         {/* If user is editing a note, display the RichNoteEditor */}
@@ -1842,7 +1860,12 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
           <>
             {/* Home / Inicio View */}
             {currentView === 'home' && (
-              <HomeView
+              <StartPage {...identity}
+                books={notebooks}
+                reminders={reminders}
+                openReminders={() => setCurrentView('reminders')}
+                openProject={(id: string) => { setTargetProjectId(id); setCurrentView('projects'); }}
+                voice={() => setIsGlobalVoiceModalOpen(true)}
                 tasks={tasks}
                 notes={notes}
                 projects={projects}
@@ -1860,7 +1883,9 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
                   setGlobalEditingTask(task);
                   setIsGlobalTaskModalOpen(true);
                 }}
-                onDeleteTask={handleDeleteTask}
+                onDeleteTask={desktop ? async (id: string) => {
+                  if (window.confirm('¿Eliminar esta tarea?')) await handleDeleteTask(id);
+                } : handleDeleteTask}
                 onOpenNote={handleOpenNote}
                 onDeleteNote={handleDeleteNote}
                 onToggleFavoriteNote={handleToggleFavorite}
@@ -1880,7 +1905,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
                   tasks.filter(t => t.status !== 'completed' && (!t.para_category || t.para_category === 'inbox') && !t.project_id && !t.area_id).length
                 }
                 onQuickCapture={async (type, data) => {
-                  await handleQuickCapture(type, data);
+                  await handleQuickCapture(type, data, desktop);
                 }}
               />
             )}
@@ -2491,7 +2516,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
 
       {/* Evernote-style Floating AI Assistant Button */}
       <PWAInstallPrompt />
-      <AIAssistantButton />
+      {(!desktop || currentView !== 'home' || isEditingNote || isEditingCanvas) && <AIAssistantButton />}
 
       {/* Contextual AI Assistant Side/Bottom Drawer */}
       <AIAssistantDrawer
@@ -2502,6 +2527,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
       />
     </div>
     </AIContextProvider>
+    </DesktopPreferences>
   );
 }
 
