@@ -23,6 +23,7 @@ import {
   Bookmark
 } from 'lucide-react';
 import { ViewMode } from '../lib/types';
+import { useLiveDictation } from '../lib/useLiveDictation';
 
 type CaptureKind = 'note' | 'task';
 type CreateSurface = CaptureKind | 'options' | null;
@@ -344,11 +345,23 @@ function MobileCapture({type, changeSurface, dismissRef, onSave}: MobileCaptureP
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const saving = useRef(false);
-  const canSave = Boolean(title.trim() || (type === 'note' && content.trim()));
+  const dictation = useLiveDictation();
+  const isDictating = dictation.status !== 'idle';
+  const titleTooLong = title.trim().length > 250;
+  const canSave = !isDictating && !titleTooLong && Boolean(title.trim() || (type === 'note' && content.trim()));
+
+  function record() {
+    if (isDictating) {
+      dictation.stop();
+      return;
+    }
+    const field = type === 'note' ? setContent : setTitle;
+    void dictation.start(text => field(previous => previous.trimEnd() ? previous.trimEnd() + ' ' + text : text));
+  }
 
   function leave(surface: CreateSurface) {
     if (saving.current) return;
-    if ((title.trim() || content.trim() || scheduledDate) && !window.confirm('¿Descartar esta captura sin guardar?')) return;
+    if ((title.trim() || content.trim() || scheduledDate || isDictating) && !window.confirm('¿Descartar esta captura sin guardar?')) return;
     changeSurface(surface);
   }
 
@@ -366,7 +379,7 @@ function MobileCapture({type, changeSurface, dismissRef, onSave}: MobileCaptureP
       if (dismissRef.current === dismiss) dismissRef.current = null;
       window.removeEventListener('keydown', handleEscape);
     };
-  }, [title, content, scheduledDate, dismissRef, changeSurface]);
+  }, [title, content, scheduledDate, isDictating, dismissRef, changeSurface]);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -406,7 +419,7 @@ function MobileCapture({type, changeSurface, dismissRef, onSave}: MobileCaptureP
         <div className="min-h-0 space-y-3 overflow-y-auto overscroll-contain px-4 py-3">
           <div className="flex gap-2" aria-label="Tipo de captura">
             {(['note', 'task'] as const).map(kind => (
-              <button key={kind} type="button" disabled={pending} aria-pressed={type === kind}
+              <button key={kind} type="button" disabled={pending || isDictating} aria-pressed={type === kind}
                 onClick={() => {setError(''); changeSurface(kind)}}
                 className={`min-h-11 rounded-xl px-4 text-sm font-medium ${kind === type ? 'bg-violet-600 text-white' : 'border border-[#34344a] text-gray-300'}`}>
                 {kind === 'note' ? 'Nota' : 'Tarea'}
@@ -432,6 +445,19 @@ function MobileCapture({type, changeSurface, dismissRef, onSave}: MobileCaptureP
                 onChange={event => setScheduledDate(event.target.value)} />
             </label>
           )}
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" disabled={pending || dictation.status === 'finishing'} onClick={record}
+              className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-3 text-sm font-semibold disabled:opacity-60 ${isDictating ? 'border-rose-600/70 text-rose-300' : 'border-[#34344a] text-violet-300'}`}>
+              <Mic className="size-4" />
+              {dictation.status === 'listening' ? 'Detener dictado'
+                : dictation.status === 'starting' ? 'Cancelar conexión'
+                : dictation.status === 'finishing' ? 'Terminando dictado…' : 'Dictar en vivo'}
+            </button>
+            {dictation.status === 'listening' && <span role="status" className="text-xs text-rose-300">Escuchando</span>}
+          </div>
+          {dictation.partial && <p className="break-words rounded-lg bg-[#12121a] p-3 text-sm text-gray-300">{dictation.partial}</p>}
+          {dictation.error && <p role="alert" className="text-xs text-red-300">{dictation.error}</p>}
+          {titleTooLong && <p role="alert" className="text-xs text-amber-300">Acorta el título a 250 caracteres para guardar.</p>}
           {error && <p role="alert" className="text-xs text-red-300">{error}</p>}
         </div>
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[#29293a] px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom,0px))]">

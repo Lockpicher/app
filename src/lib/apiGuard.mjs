@@ -40,7 +40,7 @@ export function applySecurityHeaders(res, req = null) {
     "font-src 'self' https://fonts.gstatic.com data:",
     "img-src 'self' data: blob: https: http:",
     "media-src 'self' data: blob: https: http:",
-    "connect-src 'self' https://insforge.kora.ovh https://generativelanguage.googleapis.com https://openrouter.ai https://api.xiaomimimo.com https://api.elevenlabs.io https://*.tile.openstreetmap.org https://nominatim.openstreetmap.org",
+    "connect-src 'self' https://insforge.kora.ovh https://generativelanguage.googleapis.com https://openrouter.ai https://api.xiaomimimo.com https://api.elevenlabs.io wss://api.elevenlabs.io https://*.tile.openstreetmap.org https://nominatim.openstreetmap.org",
     "frame-ancestors 'none'",
     "base-uri 'self'",
     "form-action 'self'",
