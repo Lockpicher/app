@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useEffect, useState, useMemo, useRef } from 'react';
 import { 
   ArrowLeft, 
   Plus, 
@@ -10,7 +10,9 @@ import {
   CheckSquare, 
   Paperclip, 
   Link2, 
-  MoreVertical, 
+  MoreVertical,
+  Play,
+  Pause, 
   Trash2, 
   Copy, 
   FolderInput, 
@@ -43,6 +45,39 @@ import { PasswordUnlockModal } from './PasswordUnlockModal';
 
 type SortOption = 'recent' | 'oldest' | 'title_asc' | 'title_desc';
 type ViewModeOption = 'grid' | 'list';
+
+const tileColors = [
+  'bg-[#dfd3f4]', 'bg-[#f4dea8]', 'bg-[#c2e6d5]', 'bg-[#f0c7b9]', 'bg-[#c9def4]', 'bg-[#dfe8b7]',
+];
+const waveBars = [16, 28, 21, 45, 62, 37, 73, 51, 83, 66, 42, 69, 53, 77, 36, 54, 25, 40, 18];
+const tileDate = new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'short', year: '2-digit' });
+
+function searchableText(value: string) {
+  return value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('es-CO');
+}
+
+function htmlText(value: string) {
+  return value.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/gi, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function previewUrl(note: AppNote) {
+  const source = note.properties?.source_url || note.properties?.url;
+  const raw = note.plain_text?.trim() || htmlText(note.content || '');
+  const candidate = (typeof source === 'string' && source) || raw.match(/^https?:\/\/\S+/i)?.[0]
+    || (note.note_type === 'link' ? note.content?.match(/href=["'](https?:\/\/[^"']+)["']/i)?.[1] : undefined);
+  try {
+    const url = candidate ? new URL(candidate) : null;
+    return url && (url.protocol === 'http:' || url.protocol === 'https:') ? url : null;
+  } catch {
+    return null;
+  }
+}
+
+function noteTileColor(id: string) {
+  let index = 0;
+  for (const character of id) index = (index * 31 + character.charCodeAt(0)) % tileColors.length;
+  return tileColors[index];
+}
 
 interface NotebookNotesGridProps {
   notebook: AppNotebook | null; // null if viewing "Todas las notas" or "Favoritos"
@@ -92,6 +127,47 @@ export const NotebookNotesGrid: React.FC<NotebookNotesGridProps> = ({
   const [unlockTargetNote, setUnlockTargetNote] = useState<AppNote | null>(null);
   const [activeMenuNoteId, setActiveMenuNoteId] = useState<string | null>(null);
   const [isMobileQuickMenuOpen, setIsMobileQuickMenuOpen] = useState(false);
+  const [playingNoteId, setPlayingNoteId] = useState<string | null>(null);
+  const [audioError, setAudioError] = useState('');
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  useEffect(() => () => {
+    const audio = audioRef.current;
+    audioRef.current = null;
+    audio?.pause();
+  }, []);
+
+  const toggleAudioPreview = async (note: AppNote) => {
+    if (note.is_locked || !note.audio_url) return;
+    audioRef.current?.pause();
+    audioRef.current = null;
+    setPlayingNoteId(null);
+    setAudioError('');
+    if (playingNoteId === note.id) return;
+
+    const audio = new Audio(note.audio_url);
+    audioRef.current = audio;
+    const resetPlayback = () => {
+      if (audioRef.current === audio) {
+        audioRef.current = null;
+        setPlayingNoteId(null);
+      }
+    };
+    audio.addEventListener('ended', resetPlayback, { once: true });
+    audio.addEventListener('error', () => {
+      if (audioRef.current !== audio) return;
+      setAudioError('No se pudo reproducir el audio.');
+      resetPlayback();
+    }, { once: true });
+    try {
+      await audio.play();
+      if (audioRef.current === audio) setPlayingNoteId(note.id);
+    } catch {
+      if (audioRef.current !== audio) return;
+      setAudioError('No se pudo reproducir el audio.');
+      resetPlayback();
+    }
+  };
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
@@ -151,6 +227,16 @@ export const NotebookNotesGrid: React.FC<NotebookNotesGridProps> = ({
     });
   }, [notes, notebook, isFavoritesView]);
 
+  const linkPreviews = useMemo(() => {
+    const urls = new Map<string, URL>();
+    for (const note of baseNotes) {
+      if (note.is_locked || note.note_type === 'file') continue;
+      const url = previewUrl(note);
+      if (url) urls.set(note.id, url);
+    }
+    return urls;
+  }, [baseNotes]);
+
   // Extract all distinct tags in current notebook notes
   const availableTags = useMemo(() => {
     const set = new Set<string>();
@@ -171,10 +257,13 @@ export const NotebookNotesGrid: React.FC<NotebookNotesGridProps> = ({
     audio: baseNotes.filter(n => n.note_type === 'audio' || Boolean(n.audio_url)).length,
     images: baseNotes.filter(n => n.note_type === 'image' || Boolean(n.thumbnail_url) || Boolean(n.content && n.content.includes('<img'))).length,
     tasks: baseNotes.filter(n => isTaskNote(n)).length,
-  }), [baseNotes]);
+    links: baseNotes.filter(n => n.note_type === 'link' || linkPreviews.has(n.id)).length,
+    files: baseNotes.filter(n => n.note_type === 'file').length,
+  }), [baseNotes, linkPreviews]);
 
   // Filtered & Sorted notes
   const processedNotes = useMemo(() => {
+    const terms = searchableText(searchQuery).trim().split(/\s+/).filter(Boolean);
     const list = baseNotes.filter(n => {
       if (filterType === 'favorites' && !n.is_favorite) return false;
       if (filterType === 'images') {
@@ -193,15 +282,16 @@ export const NotebookNotesGrid: React.FC<NotebookNotesGridProps> = ({
         if (!n.tags || !n.tags.includes(selectedTag)) return false;
       }
 
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        const matchTitle = (n.title || '').toLowerCase().includes(q);
-        const matchText = (n.plain_text || n.content || '').toLowerCase().includes(q);
-        const matchTag = (n.tags || []).some(t => t.toLowerCase().includes(q));
-        return matchTitle || matchText || matchTag;
-      }
+      if (filterType === 'links' && n.note_type !== 'link' && !linkPreviews.has(n.id)) return false;
+      if (filterType === 'files' && n.note_type !== 'file') return false;
 
-      return true;
+      if (!terms.length) return true;
+      const fields = [n.title, ...(n.tags || [])];
+      if (!n.is_locked) {
+        fields.push(n.plain_text || htmlText(n.content || ''), n.audio_transcription || '', linkPreviews.get(n.id)?.hostname || '');
+      }
+      const text = searchableText(fields.join(' '));
+      return terms.every(term => text.includes(term));
     });
 
     return list.sort((a, b) => {
@@ -217,10 +307,11 @@ export const NotebookNotesGrid: React.FC<NotebookNotesGridProps> = ({
       // default: recent
       return new Date(b.updated_at || b.created_at).getTime() - new Date(a.updated_at || a.created_at).getTime();
     });
-  }, [baseNotes, filterType, selectedTag, searchQuery, sortBy]);
+  }, [baseNotes, filterType, selectedTag, searchQuery, sortBy, linkPreviews]);
 
   const cleanExcerpt = (note: AppNote): string => {
-    if (note.plain_text) return note.plain_text.slice(0, 150);
+    if (note.is_locked) return '';
+    if (note.plain_text) return note.plain_text.slice(0, 180);
     const raw = note.content || '';
     const clean = raw.replace(/<[^>]+>/g, ' ').replace(/[#*`_\[\]]/g, ' ').trim();
     return clean.slice(0, 150);
@@ -450,11 +541,23 @@ export const NotebookNotesGrid: React.FC<NotebookNotesGridProps> = ({
           <div className="relative flex-1 sm:flex-initial">
             <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-2.5" />
             <input
-              type="text"
+              type="search"
+              aria-label="Buscar notas"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Buscar en este espacio..."
-              className="pl-9 pr-3 py-2.5 bg-[#1a1a28] border border-[#343449] rounded-xl text-sm text-white placeholder-gray-500 outline-none w-full sm:w-64 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 transition"
+              onKeyDown={event => {
+                if (event.nativeEvent.isComposing) return;
+                if (event.key === 'Escape' && searchQuery) {
+                  event.stopPropagation();
+                  setSearchQuery('');
+                }
+                if (event.key === 'Enter' && searchQuery.trim() && processedNotes[0]) {
+                  event.preventDefault();
+                  handleNoteCardClick(processedNotes[0]);
+                }
+              }}
+              placeholder="Buscar notas…"
+              className="pl-9 pr-8 py-2.5 bg-[#1a1a28] border border-[#343449] rounded-xl text-sm text-white placeholder-gray-500 outline-none w-full sm:w-64 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 transition"
             />
           </div>
 
@@ -562,6 +665,18 @@ export const NotebookNotesGrid: React.FC<NotebookNotesGridProps> = ({
             <span className="font-mono text-[10px] px-1.5 py-0.2 rounded-full bg-black/40 text-emerald-300">{counts.tasks}</span>
           </button>
 
+          {([
+            ['links', 'Enlaces', Link2, counts.links],
+            ['files', 'Archivos', Paperclip, counts.files],
+          ] as const).map(([type, label, Icon, count]) => (
+            <button key={type} type="button" onClick={() => { setFilterType(type); setSelectedTag(null); }}
+              aria-pressed={filterType === type}
+              className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 font-medium ${filterType === type ? 'bg-indigo-500/20 text-indigo-200' : 'text-gray-400 hover:text-white'}`}>
+              <Icon className="size-3" />{label}
+              <span className="rounded-full bg-black/40 px-1.5 text-[10px] text-gray-300">{count}</span>
+            </button>
+          ))}
+
           {/* Tags Chips if available */}
           {availableTags.length > 0 && (
             <div className="flex items-center gap-1 pl-2 border-l border-[#26263a]">
@@ -582,7 +697,7 @@ export const NotebookNotesGrid: React.FC<NotebookNotesGridProps> = ({
           )}
         </div>
 
-        <span className="text-gray-500 font-mono text-[11px] hidden md:inline ml-2 flex-shrink-0">
+        <span aria-live="polite" className="text-gray-400 text-[11px] ml-2 flex-shrink-0">
           {processedNotes.length} {processedNotes.length === 1 ? 'nota' : 'notas'}
         </span>
       </div>
@@ -769,8 +884,17 @@ export const NotebookNotesGrid: React.FC<NotebookNotesGridProps> = ({
         )}
 
         {/* CONTENT AREA: Grid or List */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 md:p-8">
-          {processedNotes.length === 0 ? (
+        <div className="flex-1 min-w-0 overflow-y-auto p-3 sm:p-5">
+          {audioError && <p role="alert" className="mb-3 text-sm text-red-300">{audioError}</p>}
+          {processedNotes.length === 0 && (searchQuery.trim() || filterType !== 'all' || selectedTag) ? (
+            <div className="mx-auto max-w-md py-12 text-center">
+              <p className="text-sm font-semibold text-gray-200">No se encontraron notas.</p>
+              <button type="button" className="mt-3 rounded-lg px-3 py-2 text-sm text-indigo-300 hover:bg-indigo-500/10"
+                onClick={() => { setSearchQuery(''); setFilterType('all'); setSelectedTag(null); }}>
+                Limpiar búsqueda y filtros
+              </button>
+            </div>
+          ) : processedNotes.length === 0 ? (
             <div className="text-center py-20 border border-dashed border-[#262638] rounded-2xl max-w-md mx-auto p-8 space-y-3">
               <div className="w-12 h-12 rounded-xl bg-[#1a1a26] text-blue-400 flex items-center justify-center mx-auto">
                 <FileText className="w-6 h-6" />
@@ -793,256 +917,176 @@ export const NotebookNotesGrid: React.FC<NotebookNotesGridProps> = ({
               )}
             </div>
           ) : viewMode === 'grid' ? (
-            /* 1. GRID VIEW */
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 sm:gap-5">
-              {processedNotes.map((noteItem) => {
-                const isVoice = noteItem.note_type === 'audio' || !!noteItem.audio_url;
-                const isTasks = isTaskNote(noteItem);
-                const taskData = isTasks ? extractTaskList(noteItem.content || '') : null;
-                const hasThumb = Boolean(noteItem.thumbnail_url) || Boolean(noteItem.content && noteItem.content.includes('<img'));
-                const isMixed = hasThumb && Boolean(noteItem.plain_text?.trim()) && !isTasks;
-                const excerpt = cleanExcerpt(noteItem);
-                const resolvedThumbUrl = noteItem.thumbnail_url || (noteItem.content ? (noteItem.content.match(/<img[^>]+src="([^">]+)"/)?.[1] || null) : null);
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] sm:gap-4">
+              {processedNotes.map(noteItem => {
+                const locked = Boolean(noteItem.is_locked);
+                const voice = !locked && (noteItem.note_type === 'audio' || Boolean(noteItem.audio_url));
+                const tasks = !locked && isTaskNote(noteItem) ? extractTaskList(noteItem.content || '') : null;
+                const url = locked ? undefined : linkPreviews.get(noteItem.id);
+                const link = !locked && (noteItem.note_type === 'link' || Boolean(url));
+                const file = !locked && noteItem.note_type === 'file';
+                const image = !locked && !voice && !tasks
+                  ? noteItem.thumbnail_url || noteItem.content?.match(/<img[^>]*\ssrc=["']([^"']+)["']/i)?.[1]
+                  : undefined;
+                const title = noteItem.title || 'Sin título';
+                const updated = new Date(noteItem.updated_at || noteItem.created_at);
+                const date = Number.isNaN(updated.getTime()) ? '' : tileDate.format(updated);
                 const isMenuOpen = activeMenuNoteId === noteItem.id;
+                const playing = playingNoteId === noteItem.id;
+                const excerpt = cleanExcerpt(noteItem);
+                const Icon = locked ? Lock : voice ? Volume2 : image ? ImageIcon : tasks ? CheckSquare : link ? Link2 : file ? Paperclip : FileText;
 
                 return (
-                  <div
-                    key={noteItem.id}
-                    onClick={() => handleNoteCardClick(noteItem)}
-                    className="bg-[#181824] rounded-2xl border border-[#2b2b3d] hover:border-blue-500/50 transition-all duration-200 p-4 flex flex-col justify-between group shadow-sm hover:shadow-xl cursor-pointer h-64 relative overflow-hidden select-none"
-                  >
-                    {/* Top Row: Type Pill, Favorite Star & Menu */}
-                    <div className="flex items-center justify-between gap-1 mb-2">
-                      <div className="flex items-center gap-1.5 overflow-hidden">
-                        {noteItem.is_locked ? (
-                          <span className="flex items-center gap-1 text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-amber-950/80 text-amber-300 border border-amber-800/40">
-                            <Lock className="w-2.5 h-2.5 text-amber-400" />
-                            Bloqueada
-                          </span>
-                        ) : isTasks ? (
-                          <span className="flex items-center gap-1 text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-emerald-950/80 text-emerald-300 border border-emerald-800/40">
-                            <CheckSquare className="w-2.5 h-2.5 text-emerald-400" />
-                            Tarea
-                          </span>
-                        ) : isVoice ? (
-                          <span className="flex items-center gap-1 text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-red-950/80 text-red-300 border border-red-800/40">
-                            <Volume2 className="w-2.5 h-2.5 text-red-400" />
-                            Audio
-                          </span>
-                        ) : isMixed ? (
-                          <span className="flex items-center gap-1 text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-indigo-950/80 text-indigo-300 border border-indigo-800/40">
-                            <Sparkles className="w-2.5 h-2.5 text-indigo-400" />
-                            Mixta
-                          </span>
-                        ) : hasThumb ? (
-                          <span className="flex items-center gap-1 text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-blue-950/80 text-blue-300 border border-blue-800/40">
-                            <ImageIcon className="w-2.5 h-2.5 text-blue-400" />
-                            Imagen
-                          </span>
-                        ) : (
-                          <span className="flex items-center gap-1 text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-purple-950/80 text-purple-300 border border-purple-800/40">
-                            <FileText className="w-2.5 h-2.5 text-purple-400" />
-                            Texto
-                          </span>
-                        )}
+                  <article key={noteItem.id}
+                    className={`group relative isolate aspect-square min-w-0 rounded-xl ${isMenuOpen ? 'z-30' : ''} ${locked ? 'bg-[#252539]' : noteTileColor(noteItem.id)}`}>
+                    <button type="button" aria-label={`Abrir nota: ${title}`} title={title}
+                      onClick={() => handleNoteCardClick(noteItem)}
+                      className={`absolute inset-0 flex w-full flex-col overflow-hidden rounded-xl border border-black/15 px-2.5 pb-2 pt-10 text-left shadow-sm ring-offset-2 ring-offset-[#14141e] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 group-hover:shadow-lg ${image || locked ? 'text-white' : 'text-[#242036]'}`}>
+                      {image && (
+                        <>
+                          <img src={image} alt="" loading="lazy" decoding="async" className="absolute inset-0 size-full object-cover"
+                            onError={event => { event.currentTarget.hidden = true; }} />
+                          <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-black via-black/10 to-black/40" />
+                        </>
+                      )}
+                      {image && <span className="flex-1" />}
+                      <span className="relative shrink-0 text-[13px] font-semibold leading-snug line-clamp-2">{title}</span>
+                      {locked ? (
+                        <span className="mt-2 text-xs text-gray-300">Nota protegida</span>
+                      ) : tasks?.items.length ? (
+                        <span className="mt-1 flex min-h-0 flex-col gap-1 overflow-hidden text-[11px]">
+                          {tasks.items.slice(0, 4).map((task, index) => (
+                            <span key={index} className={`flex items-center gap-1 truncate ${task.checked ? 'line-through opacity-65' : ''}`}>
+                              {task.checked ? <CheckSquare className="size-3 shrink-0" /> : <span aria-hidden="true" className="size-3 shrink-0 rounded-sm border border-current" />}
+                              <span className="truncate">{task.text}</span>
+                            </span>
+                          ))}
+                        </span>
+                      ) : !image && !voice && (link || file) ? (
+                        <span className="flex min-h-0 flex-1 flex-col items-center justify-center gap-1 overflow-hidden text-xs">
+                          <Icon aria-hidden="true" className="size-7 shrink-0 opacity-75" />
+                          <span className="w-full truncate text-center">{url?.hostname.replace(/^www\./, '') || (file ? 'Archivo' : 'Enlace')}</span>
+                        </span>
+                      ) : !image && !voice && excerpt ? (
+                        <span className="mt-1 min-h-0 whitespace-pre-line break-words text-xs leading-snug opacity-85 line-clamp-4">{excerpt}</span>
+                      ) : null}
+                      {voice && (
+                        <span aria-hidden="true" className="flex min-h-8 flex-1 items-center justify-center gap-0.5 overflow-hidden opacity-30">
+                          {waveBars.map((height, index) => (
+                            <span key={index} className="w-0.5 shrink-0 rounded-full bg-current" style={{ height: `${height}%`, maxHeight: 40 }} />
+                          ))}
+                        </span>
+                      )}
+                      <span className="relative mt-auto flex items-center justify-between gap-1 pt-1 text-[10px] opacity-85">
+                        <span className="truncate">{date}</span>
+                        {voice && noteItem.audio_duration ? <span className="shrink-0">{Math.round(noteItem.audio_duration)} s</span> : null}
+                      </span>
+                    </button>
+                    <div aria-hidden="true" className={`pointer-events-none absolute left-2.5 top-2.5 flex items-center gap-1 ${image || locked ? 'text-white' : 'text-[#3f3659]'}`}>
+                      <Icon className="size-4" />
+                      {noteItem.is_pinned && <Pin className="size-3 fill-current" />}
+                    </div>
+                    {voice && noteItem.audio_url && (
+                      <button type="button" aria-label={playing ? `Pausar ${title}` : `Reproducir ${title}`}
+                        onClick={() => void toggleAudioPreview(noteItem)}
+                        className="absolute bottom-6 left-1/2 grid size-10 -translate-x-1/2 place-items-center rounded-full bg-[#28223b] text-white shadow hover:bg-[#413658] focus-visible:ring-2 focus-visible:ring-violet-600">
+                        {playing ? <Pause className="size-4 fill-current" /> : <Play className="size-4 fill-current" />}
+                      </button>
+                    )}
+                    <div className="absolute right-1 top-1 flex rounded-lg bg-[#211b35]/85">
+                      {/* Favorite Button (Visible and interactive) */}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onToggleFavorite(noteItem);
+                        }}
+                        className={`grid size-8 place-items-center rounded-lg transition ${
+                          noteItem.is_favorite 
+                            ? 'text-amber-400' 
+                            : 'text-gray-200 hover:text-amber-300'
+                        }`}
+                        title={noteItem.is_favorite ? 'Quitar de favoritos' : 'Marcar como favorito'}
+                        aria-label={noteItem.is_favorite ? 'Quitar de favoritos' : 'Marcar como favorita'}
+                        aria-pressed={Boolean(noteItem.is_favorite)}
+                      >
+                        <Star className={`w-4 h-4 ${noteItem.is_favorite ? 'fill-amber-400' : ''}`} />
+                      </button>
 
-                        {noteItem.is_pinned && (
-                          <Pin className="w-3 h-3 text-amber-400 fill-amber-400 flex-shrink-0" />
-                        )}
-                      </div>
-
-                      {/* Right top action: STAR + MORE MENU */}
-                      <div className="flex items-center gap-1">
-                        {/* Favorite Button (Visible and interactive) */}
+                      {/* More Menu Dropdown */}
+                      <div className="relative">
                         <button
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
-                            onToggleFavorite(noteItem);
+                            setActiveMenuNoteId(isMenuOpen ? null : noteItem.id);
                           }}
-                          className={`p-1 rounded-lg transition ${
-                            noteItem.is_favorite 
-                              ? 'text-amber-400' 
-                              : 'text-gray-500 hover:text-amber-400'
-                          }`}
-                          title={noteItem.is_favorite ? 'Quitar de favoritos' : 'Marcar como favorito'}
-                          aria-label="Favorito"
+                          className="grid size-8 place-items-center rounded-lg text-gray-200 hover:text-white transition"
+                          aria-expanded={isMenuOpen}
+                          aria-label="Opciones de nota"
+                          title="Opciones de nota"
                         >
-                          <Star className={`w-4 h-4 ${noteItem.is_favorite ? 'fill-amber-400' : ''}`} />
+                          <MoreVertical className="w-3.5 h-3.5" />
                         </button>
 
-                        {/* More Menu Dropdown */}
-                        <div className="relative">
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setActiveMenuNoteId(isMenuOpen ? null : noteItem.id);
-                            }}
-                            className="p-1 text-gray-500 hover:text-white rounded-lg transition"
-                            title="Opciones de nota"
+                        {isMenuOpen && (
+                          <div 
+                            onClick={(e) => e.stopPropagation()}
+                            className="absolute right-0 top-full mt-1 w-40 bg-[#1a1a27] border border-[#2d2d42] rounded-xl shadow-2xl py-1 z-30 text-left text-xs text-gray-200 divide-y divide-[#252538] animate-in fade-in zoom-in-95 duration-100"
                           >
-                            <MoreVertical className="w-3.5 h-3.5" />
-                          </button>
-
-                          {isMenuOpen && (
-                            <div 
-                              onClick={(e) => e.stopPropagation()}
-                              className="absolute right-0 top-full mt-1 w-44 bg-[#1a1a27] border border-[#2d2d42] rounded-xl shadow-2xl py-1 z-30 text-left text-xs text-gray-200 divide-y divide-[#252538] animate-in fade-in zoom-in-95 duration-100"
-                            >
-                              <div className="py-1">
-                                <button
-                                  type="button"
-                                  onClick={() => handleNoteCardClick(noteItem)}
-                                  className="w-full px-3 py-1.5 hover:bg-blue-600 hover:text-white flex items-center gap-2 transition"
-                                >
-                                  <FileText className="w-3.5 h-3.5 text-blue-400" />
-                                  <span>Abrir nota</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setActiveMenuNoteId(null);
-                                    setMovingNote(noteItem);
-                                  }}
-                                  className="w-full px-3 py-1.5 hover:bg-blue-600 hover:text-white flex items-center gap-2 transition"
-                                >
-                                  <FolderInput className="w-3.5 h-3.5 text-purple-400" />
-                                  <span>Mover a cuaderno</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setActiveMenuNoteId(null);
-                                    onDuplicateNote(noteItem.id);
-                                  }}
-                                  className="w-full px-3 py-1.5 hover:bg-blue-600 hover:text-white flex items-center gap-2 transition"
-                                >
-                                  <Copy className="w-3.5 h-3.5 text-emerald-400" />
-                                  <span>Duplicar nota</span>
-                                </button>
-                              </div>
-
-                              <div className="py-1">
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setActiveMenuNoteId(null);
-                                    if (confirm(`¿Eliminar nota "${noteItem.title}"?`)) {
-                                      onDeleteNote(noteItem.id);
-                                    }
-                                  }}
-                                  className="w-full px-3 py-1.5 hover:bg-red-600 hover:text-white text-red-400 flex items-center gap-2 transition"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                  <span>Eliminar</span>
-                                </button>
-                              </div>
+                            <div className="py-1">
+                              <button
+                                type="button"
+                                onClick={() => handleNoteCardClick(noteItem)}
+                                className="w-full px-3 py-1.5 hover:bg-blue-600 hover:text-white flex items-center gap-2 transition"
+                              >
+                                <FileText className="w-3.5 h-3.5 text-blue-400" />
+                                <span>Abrir nota</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setActiveMenuNoteId(null);
+                                  setMovingNote(noteItem);
+                                }}
+                                className="w-full px-3 py-1.5 hover:bg-blue-600 hover:text-white flex items-center gap-2 transition"
+                              >
+                                <FolderInput className="w-3.5 h-3.5 text-purple-400" />
+                                <span>Mover a cuaderno</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setActiveMenuNoteId(null);
+                                  onDuplicateNote(noteItem.id);
+                                }}
+                                className="w-full px-3 py-1.5 hover:bg-blue-600 hover:text-white flex items-center gap-2 transition"
+                              >
+                                <Copy className="w-3.5 h-3.5 text-emerald-400" />
+                                <span>Duplicar nota</span>
+                              </button>
                             </div>
-                          )}
-                        </div>
-                      </div>
-                    </div>
 
-                    {/* Thumbnail / Body Preview */}
-                    <div className="flex-1 overflow-hidden my-1 flex flex-col justify-start">
-                      <h3 className="font-bold text-xs text-white line-clamp-1 mb-1.5 group-hover:text-blue-400 transition flex-shrink-0">
-                        {noteItem.title || 'Sin título'}
-                      </h3>
-
-                      {isTasks && taskData ? (
-                        <div className="flex-1 flex flex-col justify-between overflow-hidden space-y-1.5">
-                          <div className="flex items-center justify-between text-[10px] font-mono text-emerald-400 pb-1 border-b border-[#252538]">
-                            <span className="flex items-center gap-1">
-                              <CheckSquare className="w-3 h-3 text-emerald-400" />
-                              {taskData.completed} de {taskData.total}
-                            </span>
-                            <span className="text-gray-500">
-                              {taskData.total > 0 ? `${Math.round((taskData.completed / taskData.total) * 100)}%` : '0%'}
-                            </span>
+                            <div className="py-1">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setActiveMenuNoteId(null);
+                                  if (confirm(`¿Eliminar nota "${noteItem.title}"?`)) {
+                                    onDeleteNote(noteItem.id);
+                                  }
+                                }}
+                                className="w-full px-3 py-1.5 hover:bg-red-600 hover:text-white text-red-400 flex items-center gap-2 transition"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                <span>Eliminar</span>
+                              </button>
+                            </div>
                           </div>
-
-                          <div className="space-y-1.5 overflow-hidden">
-                            {taskData.items.slice(0, 3).map((t, idx) => (
-                              <div key={idx} className="flex items-center gap-2 text-[11px] leading-tight">
-                                <span 
-                                  className={`w-3.5 h-3.5 rounded flex items-center justify-center flex-shrink-0 border ${
-                                    t.checked 
-                                      ? 'bg-emerald-600 border-emerald-500 text-white' 
-                                      : 'border-[#4b5563] bg-[#1a1a26]'
-                                  }`}
-                                >
-                                  {t.checked && <Check className="w-2.5 h-2.5 stroke-[3]" />}
-                                </span>
-                                <span className={`truncate ${t.checked ? 'line-through text-gray-500' : 'text-gray-200'}`}>
-                                  {t.text}
-                                </span>
-                              </div>
-                            ))}
-                            {taskData.items.length > 3 && (
-                              <p className="text-[10px] text-gray-500 font-mono italic pl-5">
-                                +{taskData.items.length - 3} tareas más...
-                              </p>
-                            )}
-                          </div>
-                        </div>
-                      ) : resolvedThumbUrl ? (
-                        <div className="w-full flex-1 flex flex-col overflow-hidden">
-                          <div className="w-full aspect-[4/3] max-h-28 rounded-xl bg-[#111118] border border-[#20202e] overflow-hidden mb-1 relative flex-shrink-0">
-                            <img
-                              src={resolvedThumbUrl}
-                              alt={noteItem.title}
-                              className="w-full h-full object-cover transition duration-300 group-hover:scale-105"
-                              loading="lazy"
-                            />
-                          </div>
-                          {excerpt && (
-                            <p className="text-[10px] text-gray-400 line-clamp-1">
-                              {excerpt}
-                            </p>
-                          )}
-                        </div>
-                      ) : isVoice ? (
-                        <div className="p-2.5 rounded-lg bg-red-950/20 border border-red-900/30 text-xs text-red-200 space-y-1">
-                          <div className="flex items-center gap-1.5 text-[10px] font-mono text-red-400">
-                            <Clock className="w-3 h-3" />
-                            <span>{noteItem.audio_duration ? `${noteItem.audio_duration}s` : 'Audio'}</span>
-                            {noteItem.audio_transcription_status === 'completed' && (
-                              <span className="text-emerald-400 ml-auto">✓ Transcrito</span>
-                            )}
-                          </div>
-                          <p className="text-[11px] text-gray-300 line-clamp-2 leading-relaxed">
-                            {noteItem.audio_transcription || excerpt || 'Nota de voz guardada'}
-                          </p>
-                        </div>
-                      ) : noteItem.is_locked ? (
-                        <div className="flex-1 flex flex-col items-center justify-center p-3 text-center space-y-1 bg-[#14141e] rounded-xl border border-[#232332]">
-                          <Lock className="w-5 h-5 text-amber-400/80 mb-0.5" />
-                          <span className="text-xs font-semibold text-gray-200">Nota Protegida</span>
-                          <span className="text-[10px] text-gray-400">Clic para desbloquear con tu contraseña</span>
-                        </div>
-                      ) : (
-                        <p className="text-[11px] text-gray-400 line-clamp-4 leading-relaxed">
-                          {excerpt || 'Nota vacía...'}
-                        </p>
-                      )}
-                    </div>
-
-                    {/* Card Footer: Tags & Modified Date */}
-                    <div className="pt-2 border-t border-[#232334] flex items-center justify-between text-[10px] text-gray-400 font-mono mt-1">
-                      <div className="flex items-center gap-1 overflow-hidden max-w-[120px]">
-                        {(noteItem.tags || []).slice(0, 1).map((tag, idx) => (
-                          <span key={idx} className="bg-[#121218] px-1.5 py-0.5 rounded text-gray-400 truncate">
-                            #{tag}
-                          </span>
-                        ))}
-                        {(noteItem.tags || []).length > 1 && (
-                          <span>+{noteItem.tags!.length - 1}</span>
                         )}
                       </div>
-                      <span>{new Date(noteItem.updated_at || noteItem.created_at).toLocaleDateString()}</span>
                     </div>
-                  </div>
+                  </article>
                 );
               })}
             </div>
@@ -1101,7 +1145,7 @@ export const NotebookNotesGrid: React.FC<NotebookNotesGridProps> = ({
                           )}
                         </div>
                         <p className="text-xs text-gray-400 truncate mt-0.5">
-                          {excerpt || 'Nota vacía...'}
+                          {noteItem.is_locked ? 'Nota protegida' : excerpt || 'Nota vacía…'}
                         </p>
                       </div>
                     </div>
