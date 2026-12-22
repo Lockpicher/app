@@ -884,7 +884,7 @@ export const NotebookNotesGrid: React.FC<NotebookNotesGridProps> = ({
         )}
 
         {/* CONTENT AREA: Grid or List */}
-        <div className="flex-1 min-w-0 overflow-y-auto p-3 sm:p-5">
+        <div className="flex-1 min-w-0 overflow-y-auto p-3 sm:p-6 lg:p-8">
           {audioError && <p role="alert" className="mb-3 text-sm text-red-300">{audioError}</p>}
           {processedNotes.length === 0 && (searchQuery.trim() || filterType !== 'all' || selectedTag) ? (
             <div className="mx-auto max-w-md py-12 text-center">
@@ -917,7 +917,7 @@ export const NotebookNotesGrid: React.FC<NotebookNotesGridProps> = ({
               )}
             </div>
           ) : viewMode === 'grid' ? (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] sm:gap-4">
+            <div className="mx-auto grid max-w-[132rem] grid-cols-[repeat(auto-fill,minmax(min(100%,9.25rem),1fr))] gap-4 sm:grid-cols-[repeat(auto-fill,minmax(min(100%,12.5rem),1fr))] sm:gap-6 lg:grid-cols-[repeat(auto-fill,minmax(min(100%,13rem),1fr))] lg:gap-7">
               {processedNotes.map(noteItem => {
                 const locked = Boolean(noteItem.is_locked);
                 const voice = !locked && (noteItem.note_type === 'audio' || Boolean(noteItem.audio_url));
@@ -941,7 +941,7 @@ export const NotebookNotesGrid: React.FC<NotebookNotesGridProps> = ({
                     className={`group relative isolate aspect-square min-w-0 rounded-xl ${isMenuOpen ? 'z-30' : ''} ${locked ? 'bg-[#252539]' : noteTileColor(noteItem.id)}`}>
                     <button type="button" aria-label={`Abrir nota: ${title}`} title={title}
                       onClick={() => handleNoteCardClick(noteItem)}
-                      className={`absolute inset-0 flex w-full flex-col overflow-hidden rounded-xl border border-black/15 px-2.5 pb-2 pt-10 text-left shadow-sm ring-offset-2 ring-offset-[#14141e] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 group-hover:shadow-lg ${image || locked ? 'text-white' : 'text-[#242036]'}`}>
+                      className={`absolute inset-0 flex w-full flex-col overflow-hidden rounded-xl border border-black/15 px-2.5 pb-2 pt-10 text-left sm:px-3.5 sm:pb-3 sm:pt-12 shadow-sm ring-offset-2 ring-offset-[#14141e] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 group-hover:shadow-lg ${image || locked ? 'text-white' : 'text-[#242036]'}`}>
                       {image && (
                         <>
                           <img src={image} alt="" loading="lazy" decoding="async" className="absolute inset-0 size-full object-cover"
@@ -950,7 +950,7 @@ export const NotebookNotesGrid: React.FC<NotebookNotesGridProps> = ({
                         </>
                       )}
                       {image && <span className="flex-1" />}
-                      <span className="relative shrink-0 text-[13px] font-semibold leading-snug line-clamp-2">{title}</span>
+                      <span className="relative shrink-0 text-[13px] font-semibold leading-snug line-clamp-2 sm:text-[15px]">{title}</span>
                       {locked ? (
                         <span className="mt-2 text-xs text-gray-300">Nota protegida</span>
                       ) : tasks?.items.length ? (
@@ -968,7 +968,7 @@ export const NotebookNotesGrid: React.FC<NotebookNotesGridProps> = ({
                           <span className="w-full truncate text-center">{url?.hostname.replace(/^www\./, '') || (file ? 'Archivo' : 'Enlace')}</span>
                         </span>
                       ) : !image && !voice && excerpt ? (
-                        <span className="mt-1 min-h-0 whitespace-pre-line break-words text-xs leading-snug opacity-85 line-clamp-4">{excerpt}</span>
+                        <span className="mt-1 min-h-0 whitespace-pre-line break-words text-xs leading-snug opacity-85 line-clamp-4 sm:text-[13px] sm:line-clamp-5">{excerpt}</span>
                       ) : null}
                       {voice && (
                         <span aria-hidden="true" className="flex min-h-8 flex-1 items-center justify-center gap-0.5 overflow-hidden opacity-30">
@@ -977,7 +977,7 @@ export const NotebookNotesGrid: React.FC<NotebookNotesGridProps> = ({
                           ))}
                         </span>
                       )}
-                      <span className="relative mt-auto flex items-center justify-between gap-1 pt-1 text-[10px] opacity-85">
+                      <span className="relative mt-auto flex items-center justify-between gap-1 pt-1 text-[10px] opacity-85 sm:text-[11px]">
                         <span className="truncate">{date}</span>
                         {voice && noteItem.audio_duration ? <span className="shrink-0">{Math.round(noteItem.audio_duration)} s</span> : null}
                       </span>
