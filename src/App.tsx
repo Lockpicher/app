@@ -1,6 +1,7 @@
 import './components/mobileWeb.css';
 import { useMobileViewport } from './lib/useMobileViewport';
 import { WorkspaceTabs, type TabKey } from './components/WorkspaceTabs';
+import { transitionView } from './lib/viewMotion';
 import React, { useState, useEffect, useMemo, useRef, Suspense, lazy } from 'react';
 import { AppSkeletonScreen, EditorSkeleton } from './components/SkeletonLoader';
 
@@ -24,7 +25,7 @@ const BookmarksView = lazy(() => import('./components/BookmarksView').then(m => 
 import { DesktopHome, DesktopSidebar, DesktopPreferences } from './components/Desktop';
 import { Sidebar } from './components/Sidebar';
 import { NotebooksView } from './components/NotebooksView';
-import { NotebookNotesGrid } from './components/NotebookNotesGrid';
+import { NotebookNotesGrid, type GalleryPosition } from './components/NotebookNotesGrid';
 import { RichNoteEditor } from './components/RichNoteEditor';
 import { HomeView } from './components/HomeView';
 
@@ -195,6 +196,8 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
   const [selectedNotebookId, setSelectedNotebookId] = useState<string | null>(null);
   const [selectedNoteId, setSelectedNoteId] = useState<string | null>(null);
   const [isEditingNote, setIsEditingNote] = useState<boolean>(false);
+  const [sharedNoteId, setSharedNoteId] = useState<string | null>(null);
+  const galleryPositions = useRef(new Map<string, GalleryPosition>());
   const [selectedCanvasId, setSelectedCanvasId] = useState<string | null>(null);
   const [isEditingCanvas, setIsEditingCanvas] = useState<boolean>(false);
   const [isQuickSwitcherOpen, setIsQuickSwitcherOpen] = useState(false);
@@ -473,8 +476,12 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
       }
       if (selectedNoteId) {
         if (editorGuard.current && !await editorGuard.current()) return;
-        setSelectedNoteId(null);
-        setIsEditingNote(false);
+        const close = () => {
+          setSelectedNoteId(null);
+          setIsEditingNote(false);
+        };
+        if (sharedNoteId === selectedNoteId && isEditingNote) transitionView(close);
+        else close();
         return;
       }
       if (selectedCanvasId) {
@@ -517,7 +524,9 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
     isGlobalTaskModalOpen,
     isQuickSwitcherOpen,
     isUploadModalOpen,
-    currentView
+    currentView,
+    sharedNoteId,
+    isEditingNote
   ]);
 
   // Handle shared content from Android Native Share / Web Share Target
@@ -833,7 +842,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
   useEffect(()=>{
     if (currentView!=='projects' && currentView!=='para_projects') setTargetProjectId(null);
   },[currentView]);
-  const handleOpenNote = async (note: AppNote) => {
+  const handleOpenNote = async (note: AppNote, tile?: HTMLElement) => {
     if (editorGuard.current && !await editorGuard.current()) return;
     const book = notebooks.find(b => b.id === note.notebook_id);
     if (book?.is_locked && !isNotebookUnlocked(book.id)) {
@@ -851,16 +860,37 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
       return;
     }
     if (secondId === note.id) {setFocusedId(note.id);return}
-    setFocusedId(note.id);
-    setSelectedNoteId(note.id);
-    setIsEditingNote(true);
+    const shared = !isEditingNote && !secondId && tile?.isConnected && !note.is_locked;
+    const open = () => {
+      setSharedNoteId(shared ? note.id : null);
+      setFocusedId(note.id);
+      setSelectedNoteId(note.id);
+      setIsEditingNote(true);
+    };
+    if (tile?.isConnected) transitionView(open, shared ? tile : undefined);
+    else open();
   };
 
   const handleCloseEditor = () => {
     if (secondId) {
       setSelectedNoteId(secondId);
       setSecondId(undefined);
+    } else if (sharedNoteId === selectedNoteId && sharedNoteId) {
+      transitionView(() => setIsEditingNote(false));
     } else setIsEditingNote(false);
+  };
+
+  const navigateWorkspace = async (view: ViewMode) => {
+    if (editorGuard.current && !await editorGuard.current()) return;
+    const update = () => {
+      setSharedNoteId(null);
+      setIsEditingNote(false);
+      setIsEditingCanvas(false);
+      if (view === 'notebooks') setSelectedNotebookId(null);
+      setCurrentView(view);
+    };
+    if (view !== currentView || isEditingNote || isEditingCanvas) transitionView(update);
+    else update();
   };
 
   const handleSaveNote = async (noteId: string, updates: Partial<AppNote>) => {
@@ -1790,6 +1820,12 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
     );
   }
 
+  const galleryKey = JSON.stringify([currentUser.id, currentView, currentView === 'notebooks' ? selectedNotebookId : null]);
+  const galleryMotion = {
+    position: galleryPositions.current.get(galleryKey),
+    onRestorePoint: (position: GalleryPosition) => galleryPositions.current.set(galleryKey, position),
+    sharedNoteId,
+  };
   const identity = {account: currentUser.id, displayName: currentUser.name?.trim() || currentUser.email.split('@')[0] || 'Usuario'};
   return (
     <DesktopPreferences account={currentUser.id}>
@@ -1833,13 +1869,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
       {/* Left Sidebar (Desktop responsive / Mobile drawer) */}
       <Navigation {...identity}
         currentView={currentView}
-        onSelectView={async (v) => {
-            if (editorGuard.current && !await editorGuard.current()) return;
-          setIsEditingNote(false);
-          setIsEditingCanvas(false);
-          if (v === 'notebooks') setSelectedNotebookId(null);
-          setCurrentView(v);
-        }}
+        onSelectView={navigateWorkspace}
         notes={notes}
         selectedNoteId={selectedNoteId}
         onSelectNote={(id) => {
@@ -1913,6 +1943,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
           <div className={'writing-panes'+(second?' divided':'')} style={{'--pane-ratio':ratio+'%'} as React.CSSProperties}>
             {[activeNote,second].map((n,index)=>n && (
               <section key={n.id} className="writing-pane" data-focused={focusedNote?.id===n.id}
+                style={!second && sharedNoteId === n.id ? { viewTransitionName: 'konnect-note-shared' } : undefined}
                 onFocusCapture={()=>setFocusedId(n.id)} onPointerDownCapture={()=>setFocusedId(n.id)}>
                 <RichNoteEditor guard={index===0?leftGuard:rightGuard}
                   desktop={desktop} zen={concentrating} toggleZen={()=>setZen(value=>!value)}
@@ -2027,7 +2058,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
             {/* Cuadernos View */}
             {currentView === 'notebooks' && (
               selectedNotebookId && selectedNotebook ? (
-                <NotebookNotesGrid
+                <NotebookNotesGrid key={galleryKey} {...galleryMotion}
                   notebook={selectedNotebook}
                   notes={notes.filter(n => n.notebook_id === selectedNotebook.id)}
                   notebooks={notebooks}
@@ -2061,7 +2092,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
 
             {/* Todas las Notas View */}
             {(currentView === 'all_notes' || currentView === 'notes') && (
-              <NotebookNotesGrid
+              <NotebookNotesGrid key={galleryKey} {...galleryMotion}
                 notebook={null}
                 notes={notes}
                 notebooks={notebooks}
@@ -2085,7 +2116,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
 
             {/* Favoritos View */}
             {currentView === 'favorites' && (
-              <NotebookNotesGrid
+              <NotebookNotesGrid key={galleryKey} {...galleryMotion}
                 notebook={null}
                 isFavoritesView={true}
                 notes={notes.filter(n => n.is_favorite)}
@@ -2417,12 +2448,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
         {/* Capacities-inspired Mobile Bottom Navigation Bar (5 touch points + New element sheet) */}
         <MobileBottomNav
           currentView={currentView}
-          onSelectView={async (v) => {
-            if (editorGuard.current && !await editorGuard.current()) return;
-            setIsEditingNote(false);
-            if (v === 'notebooks') setSelectedNotebookId(null);
-            setCurrentView(v);
-          }}
+          onSelectView={navigateWorkspace}
           createSurface={mobileCreate}
           onChangeCreateSurface={setMobileCreate}
           captureDismissRef={dismissMobileCapture}
@@ -2447,12 +2473,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
         onClose={() => setIsMobileMenuOpen(false)}
         onOpenAuth={() => setIsAuthModalOpen(true)}
         currentView={currentView}
-        onSelectView={async (v) => {
-            if (editorGuard.current && !await editorGuard.current()) return;
-          setIsEditingNote(false);
-          if (v === 'notebooks') setSelectedNotebookId(null);
-          setCurrentView(v);
-        }}
+        onSelectView={navigateWorkspace}
         notes={notes}
         selectedNoteId={selectedNoteId}
         onSelectNote={(id) => {

@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo, useRef } from 'react';
+import React, { useEffect, useLayoutEffect, useState, useMemo, useRef } from 'react';
 import { 
   ArrowLeft, 
   Plus, 
@@ -81,13 +81,25 @@ function noteTileColor(id: string) {
   return tileColors[index];
 }
 
+export interface GalleryPosition {
+  searchQuery: string;
+  filterType: string;
+  selectedTag: string | null;
+  sortBy: SortOption;
+  viewMode: ViewModeOption;
+  scrollTop: number;
+}
+
 interface NotebookNotesGridProps {
+  position?: GalleryPosition;
+  onRestorePoint?: (position: GalleryPosition) => void;
+  sharedNoteId?: string | null;
   notebook: AppNotebook | null; // null if viewing "Todas las notas" or "Favoritos"
   isFavoritesView?: boolean;
   notes: AppNote[];
   notebooks: AppNotebook[];
   onBackToNotebooks: () => void;
-  onOpenNote: (note: AppNote) => void;
+  onOpenNote: (note: AppNote, tile?: HTMLElement) => void;
   onCreateNote: (initialData?: Partial<AppNote>) => Promise<void>;
   onDuplicateNote: (noteId: string) => Promise<void>;
   onDeleteNote: (noteId: string) => Promise<void>;
@@ -100,6 +112,9 @@ interface NotebookNotesGridProps {
 
 export const NotebookNotesGrid: React.FC<NotebookNotesGridProps> = ({
   notebook,
+  position,
+  onRestorePoint,
+  sharedNoteId,
   isFavoritesView = false,
   notes,
   notebooks,
@@ -114,11 +129,16 @@ export const NotebookNotesGrid: React.FC<NotebookNotesGridProps> = ({
   onNewTask,
   onNewCanvas
 }) => {
-  const [searchQuery, setSearchQuery] = useState('');
-  const [filterType, setFilterType] = useState<string>('all');
-  const [selectedTag, setSelectedTag] = useState<string | null>(null);
-  const [sortBy, setSortBy] = useState<SortOption>('recent');
-  const [viewMode, setViewMode] = useState<ViewModeOption>('grid');
+  const [searchQuery, setSearchQuery] = useState(position?.searchQuery ?? '');
+  const [filterType, setFilterType] = useState(position?.filterType ?? 'all');
+  const [selectedTag, setSelectedTag] = useState(position?.selectedTag ?? null);
+  const [sortBy, setSortBy] = useState<SortOption>(position?.sortBy ?? 'recent');
+  const [viewMode, setViewMode] = useState<ViewModeOption>(position?.viewMode ?? 'grid');
+  const galleryScroll = useRef<HTMLDivElement>(null);
+  const initialScroll = useRef(position?.scrollTop ?? 0);
+  useLayoutEffect(() => {
+    if (galleryScroll.current) galleryScroll.current.scrollTop = initialScroll.current;
+  }, []);
 
   // Modals
   const [isVoiceModalOpen, setIsVoiceModalOpen] = useState(false);
@@ -174,13 +194,14 @@ export const NotebookNotesGrid: React.FC<NotebookNotesGridProps> = ({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
 
-  const handleNoteCardClick = (noteItem: AppNote) => {
+  const handleNoteCardClick = (noteItem: AppNote, tile?: HTMLElement) => {
     setActiveMenuNoteId(null);
     if (noteItem.is_locked && noteItem.password_hash && !isNoteUnlocked(noteItem.id)) {
       setUnlockTargetNote(noteItem);
       return;
     }
-    onOpenNote(noteItem);
+    onRestorePoint?.({ searchQuery, filterType, selectedTag, sortBy, viewMode, scrollTop: galleryScroll.current?.scrollTop ?? 0 });
+    onOpenNote(noteItem, tile);
   };
 
   // Extract task items from note HTML content
@@ -873,7 +894,7 @@ export const NotebookNotesGrid: React.FC<NotebookNotesGridProps> = ({
         )}
 
         {/* CONTENT AREA: Grid or List */}
-        <div className="flex-1 min-w-0 overflow-y-auto p-3 sm:p-6 lg:p-8">
+        <div ref={galleryScroll} className="flex-1 min-w-0 overflow-y-auto p-3 sm:p-6 lg:p-8">
           {audioError && <p role="alert" className="mb-3 text-sm text-red-300">{audioError}</p>}
           {processedNotes.length === 0 && (searchQuery.trim() || filterType !== 'all' || selectedTag) ? (
             <div className="mx-auto max-w-md py-12 text-center">
@@ -930,9 +951,12 @@ export const NotebookNotesGrid: React.FC<NotebookNotesGridProps> = ({
                 return (
                   <article key={noteItem.id}
                     className={`group relative isolate aspect-square min-w-0 rounded-xl ${isMenuOpen ? 'z-30' : ''} ${locked ? 'bg-[#252539]' : color ? '' : noteTileColor(noteItem.id)}`}
-                    style={color ? { backgroundColor: color } : undefined}>
+                    style={{
+                      backgroundColor: color ?? undefined,
+                      viewTransitionName: sharedNoteId === noteItem.id ? 'konnect-note-shared' : undefined,
+                    }}>
                     <button type="button" aria-label={`Abrir nota: ${title}`} title={title}
-                      onClick={() => handleNoteCardClick(noteItem)}
+                      onClick={event => handleNoteCardClick(noteItem, event.currentTarget.closest('article') ?? undefined)}
                       style={color ? { borderColor: color, color: image ? undefined : customText } : undefined}
                       className={`absolute inset-0 flex w-full flex-col overflow-hidden rounded-xl border border-black/15 px-2.5 pb-2 pt-10 text-left sm:px-3.5 sm:pb-3 sm:pt-12 shadow-sm ring-offset-2 ring-offset-[#14141e] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 group-hover:shadow-lg ${image || locked ? 'text-white' : 'text-[#242036]'}`}>
                       {image && (

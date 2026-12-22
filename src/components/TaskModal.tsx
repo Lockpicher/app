@@ -569,7 +569,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 
   return (
     <div 
-      className="fixed inset-x-0 z-50 grid place-items-center overflow-hidden bg-black/60 backdrop-blur-sm"
+      className="fixed inset-x-0 z-50 grid place-items-center overflow-hidden bg-black/60 konnect-soft-overlay"
       style={{
         top: 'var(--konnect-visible-top, 0px)',
         height: 'var(--konnect-visible-height, 100dvh)',

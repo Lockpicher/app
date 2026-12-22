@@ -102,6 +102,7 @@ import { TableToolbar } from './TableToolbar';
 import { AudioNode } from './tiptap/AudioNode';
 import { AudioInsertModal } from './AudioInsertModal';
 import { useAI } from '../context/AIContext';
+import { ImageMagnifier } from './ImageMagnifier';
 import { getNoteColor, noteColors } from '../lib/noteColors';
 import { repairLegacyTaskNote } from '../lib/taskNote';
 
@@ -219,6 +220,17 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
   const [isDraggingFile, setIsDraggingFile] = useState(false);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
   const [lightboxImgUrl, setLightboxImgUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (!lightboxImgUrl) return;
+    const closeImage = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setLightboxImgUrl(null);
+      }
+    };
+    window.addEventListener('keydown', closeImage);
+    return () => window.removeEventListener('keydown', closeImage);
+  }, [lightboxImgUrl]);
   const fileUploadInputRef = useRef<HTMLInputElement>(null);
   const lastSelectionRef = useRef<{ from: number; to: number } | null>(null);
 
@@ -1141,7 +1153,7 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
                 {noteColor && <span aria-hidden="true" className="absolute bottom-0.5 right-0.5 size-2 rounded-full ring-1 ring-[#14141c]" style={{ backgroundColor: noteColor }} />}
               </button>
               {colorOpen && (
-                <div role="group" aria-label="Color de la nota" className="absolute right-3 top-full z-40 mt-2 w-56 rounded-xl border border-[#36364b] bg-[#202031] p-3 shadow-2xl">
+                <div role="group" aria-label="Color de la nota" className="absolute right-3 top-full z-40 mt-2 w-56 rounded-xl border border-[#36364b] bg-[#202031]/95 p-3 shadow-2xl konnect-soft-overlay">
                   <div className="grid grid-cols-5 gap-1.5">
                     {noteColors.map(({name, value}) => (
                       <button key={value} type="button" title={name} aria-label={name} aria-pressed={noteColor === value}
@@ -2199,37 +2211,19 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
         }}
       />
 
-      {/* Lightbox Modal for Embedded Images */}
       {lightboxImgUrl && (
-        <div 
+        <div role="dialog" aria-modal="true" aria-label="Vista previa de imagen"
           onClick={() => setLightboxImgUrl(null)}
-          className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-4 animate-fadeIn cursor-zoom-out"
-        >
-          <div className="relative max-w-5xl max-h-[90vh] flex flex-col items-center">
-            <button
-              onClick={() => setLightboxImgUrl(null)}
-              className="absolute -top-10 right-0 text-white/80 hover:text-white p-1 rounded-lg bg-black/50"
-            >
-              ✕ Cerrar
-            </button>
-            <img loading="lazy" decoding="async" src={lightboxImgUrl} 
-              alt="Vista previa" 
-              className="max-w-full max-h-[85vh] object-contain rounded-xl shadow-2xl border border-white/10"
-              onClick={(e) => e.stopPropagation()} 
-            />
-            <div className="mt-3 flex items-center gap-3">
-              <a
-                href={lightboxImgUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={(e) => e.stopPropagation()}
-                className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-medium flex items-center gap-1.5 transition"
-              >
-                <ExternalLink className="w-3.5 h-3.5" />
-                Ver tamaño completo
-              </a>
-            </div>
+          className="konnect-soft-overlay fixed inset-0 z-50 flex flex-col items-center bg-black/80 p-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-6">
+          <div className="flex w-full max-w-5xl justify-end gap-2 pb-2">
+            <a href={lightboxImgUrl} target="_blank" rel="noopener noreferrer" onClick={event => event.stopPropagation()}
+              className="inline-flex min-h-10 items-center gap-2 rounded-lg px-3 text-sm text-white hover:bg-white/10">
+              <ExternalLink className="size-4" />Abrir original
+            </a>
+            <button type="button" autoFocus onClick={() => setLightboxImgUrl(null)}
+              className="min-h-10 rounded-lg px-3 text-sm text-white hover:bg-white/10">Cerrar</button>
           </div>
+          <ImageMagnifier key={lightboxImgUrl} src={lightboxImgUrl} alt="Imagen de la nota" />
         </div>
       )}
 

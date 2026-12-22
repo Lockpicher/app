@@ -676,3 +676,28 @@ html.light .markdown-body h3 {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Shared motion for the web app and the Android WebView. */
+::view-transition-group(root),
+::view-transition-group(konnect-note-shared) {
+  animation-duration: 210ms;
+  animation-timing-function: cubic-bezier(0.2, 0.75, 0.3, 1);
+}
+
+::view-transition-old(root),
+::view-transition-new(root),
+::view-transition-old(konnect-note-shared),
+::view-transition-new(konnect-note-shared) {
+  animation-duration: 210ms;
+}
+
+.konnect-soft-overlay {
+  -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
+  animation: konnect-overlay-in 160ms ease-out both;
+}
+
+@keyframes konnect-overlay-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
