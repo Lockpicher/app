@@ -95,8 +95,9 @@ export const TasksView: React.FC<TasksViewProps> = ({
   const [folders, setFolders] = useState<KubbonetFolder[]>([]);
   const [lists, setLists] = useState<KubbonetList[]>([]);
   const [selectedScope, setSelectedScope] = useState<HierarchyScope>({ type: 'all' });
-  const [viewMode, setViewMode] = useState<'board' | 'list' | 'eisenhower'>('board');
+  const [viewMode, setViewMode] = useState<'board' | 'list' | 'eisenhower'>(() => window.innerWidth < 768 ? 'list' : 'board');
   const [isClickUpSidebarOpen, setIsClickUpSidebarOpen] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
 
   // Expanded subtasks in List View
   const [expandedTaskIds, setExpandedTaskIds] = useState<Record<string, boolean>>({});
@@ -109,7 +110,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
   const [filterPriority, setFilterPriority] = useState<string>('all');
   const [filterEisenhower, setFilterEisenhower] = useState<string>('all');
   const [filterCategory, setFilterCategory] = useState<string>('all');
-  const [filterDateScope, setFilterDateScope] = useState<'all' | 'inbox' | 'today' | 'tomorrow' | 'week' | 'month' | 'pending'>('all');
+  const [filterDateScope, setFilterDateScope] = useState<'all' | 'inbox' | 'today' | 'tomorrow' | 'week' | 'month' | 'pending'>(() => window.innerWidth < 768 ? 'today' : 'all');
   const [filterOnlyOverdue, setFilterOnlyOverdue] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
 
@@ -212,6 +213,37 @@ export const TasksView: React.FC<TasksViewProps> = ({
     return 3; // Default Inbox
   };
 
+  const dayKey = (date: Date) => [
+    date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')
+  ].join('-');
+  const today = new Date();
+  const shiftDay = (offset: number) => new Date(today.getFullYear(), today.getMonth(), today.getDate() + offset);
+  const todayKey = dayKey(today);
+  const tomorrowKey = dayKey(shiftDay(1));
+  const weekOffset = (today.getDay() + 6) % 7;
+  const weekStart = dayKey(shiftDay(-weekOffset));
+  const weekEnd = dayKey(shiftDay(7 - weekOffset));
+  const taskDay = (task: AppTask) => {
+    const value = task.due_date || '';
+    if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+    const date = new Date(value);
+    return Number.isFinite(date.getTime()) ? dayKey(date) : '';
+  };
+  const dueLabel = (task: AppTask) => {
+    const date = taskDay(task);
+    return date ? new Date(date + 'T12:00:00').toLocaleDateString('es', {day: 'numeric', month: 'short'}) : 'Sin fecha';
+  };
+  const isOpenTask = (task: AppTask) => task.status !== 'completed' && task.status !== 'cancelled';
+  const isPastDue = (task: AppTask) => {
+    const date = taskDay(task);
+    return Boolean(date && date < todayKey && isOpenTask(task));
+  };
+  const activeFilters = [filterProject, filterPriority, filterEisenhower, filterCategory].filter(value => value !== 'all').length + Number(filterOnlyOverdue);
+  const dateOptions = [
+    ['today', 'Hoy'], ['inbox', 'Bandeja'], ['all', 'Todas'], ['tomorrow', 'Mañana'],
+    ['week', 'Esta semana'], ['month', 'Este mes'], ['pending', 'Pendientes']
+  ] as const;
+
   // Filter Tasks based on ClickUp Hierarchy Scope & filters
   const filteredTasks = tasks.filter(t => {
     // Top level tasks only (subtasks rendered under their parent)
@@ -234,56 +266,14 @@ export const TasksView: React.FC<TasksViewProps> = ({
     if (filterEisenhower !== 'all' && t.eisenhower !== filterEisenhower) return false;
     if (filterCategory !== 'all' && String(t.category_id || '') !== filterCategory) return false;
     
-    // Date Scope Filter (Inbox, Hoy, Mañana, Esta semana, Este mes, Pendiente)
-    if (filterDateScope !== 'all') {
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      const tomorrow = new Date(today);
-      tomorrow.setDate(tomorrow.getDate() + 1);
-      const dayAfterTomorrow = new Date(tomorrow);
-      dayAfterTomorrow.setDate(dayAfterTomorrow.getDate() + 1);
-
-      // Start of week (Monday) and end of week (Sunday)
-      const currentDay = today.getDay(); // 0 is Sun
-      const distanceToMonday = (currentDay + 6) % 7;
-      const startOfWeek = new Date(today);
-      startOfWeek.setDate(today.getDate() - distanceToMonday);
-      const endOfWeek = new Date(startOfWeek);
-      endOfWeek.setDate(startOfWeek.getDate() + 7);
-
-      // Start of month & end of month
-      const startOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
-      const endOfMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0, 23, 59, 59, 999);
-
-      if (filterDateScope === 'inbox') {
-        // Inbox: sin fecha asignada o en lista inbox
-        if (t.due_date) return false;
-      } else if (filterDateScope === 'today') {
-        if (!t.due_date) return false;
-        const taskDate = new Date(t.due_date);
-        if (taskDate < today || taskDate >= tomorrow) return false;
-      } else if (filterDateScope === 'tomorrow') {
-        if (!t.due_date) return false;
-        const taskDate = new Date(t.due_date);
-        if (taskDate < tomorrow || taskDate >= dayAfterTomorrow) return false;
-      } else if (filterDateScope === 'week') {
-        if (!t.due_date) return false;
-        const taskDate = new Date(t.due_date);
-        if (taskDate < startOfWeek || taskDate >= endOfWeek) return false;
-      } else if (filterDateScope === 'month') {
-        if (!t.due_date) return false;
-        const taskDate = new Date(t.due_date);
-        if (taskDate < startOfMonth || taskDate > endOfMonth) return false;
-      } else if (filterDateScope === 'pending') {
-        if (t.status === 'completed') return false;
-      }
-    }
-
-    // Only Overdue filter
-    if (filterOnlyOverdue) {
-      if (!t.due_date || t.status === 'completed') return false;
-      if (new Date(t.due_date).getTime() >= Date.now()) return false;
-    }
+    const date = taskDay(t);
+    if (filterDateScope === 'today' && (!date || date > todayKey || !isOpenTask(t))) return false;
+    if (filterDateScope === 'inbox' && (date || !isOpenTask(t))) return false;
+    if (filterDateScope === 'tomorrow' && date !== tomorrowKey) return false;
+    if (filterDateScope === 'week' && (!date || date < weekStart || date >= weekEnd)) return false;
+    if (filterDateScope === 'month' && !date.startsWith(todayKey.slice(0, 7))) return false;
+    if (filterDateScope === 'pending' && !isOpenTask(t)) return false;
+    if (filterOnlyOverdue && !isPastDue(t)) return false;
 
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
@@ -293,6 +283,9 @@ export const TasksView: React.FC<TasksViewProps> = ({
     }
     return true;
   });
+  const dayTasks = filterDateScope === 'today'
+    ? [...filteredTasks].sort((a, b) => taskDay(a).localeCompare(taskDay(b)))
+    : filteredTasks;
 
   // Drag & Drop handlers (Kanban)
   const handleDragStart = (e: React.DragEvent, taskId: string) => {
@@ -344,10 +337,49 @@ export const TasksView: React.FC<TasksViewProps> = ({
       title,
       status,
       priority: 'medium',
-      lista_id: getActiveListIdForNewTask()
+      lista_id: getActiveListIdForNewTask(),
+      ...(filterDateScope === 'today' ? { due_date: todayKey } : {})
     });
     setQuickTitleByStatus(prev => ({ ...prev, [status]: '' }));
   };
+
+  const [updatingTasks, setUpdatingTasks] = useState<Record<string, boolean>>({});
+  const [quickError, setQuickError] = useState('');
+  async function updateQuickTask(task: AppTask, changes: Partial<AppTask>) {
+    setUpdatingTasks(previous => ({...previous, [task.id]: true}));
+    setQuickError('');
+    try {
+      await onUpdateTask(task.id, changes);
+    } catch {
+      setQuickError('No se pudo actualizar la tarea. Inténtalo de nuevo.');
+    } finally {
+      setUpdatingTasks(previous => {
+        const next = {...previous};
+        delete next[task.id];
+        return next;
+      });
+    }
+  }
+
+  function renderQuickActions(task: AppTask) {
+    const disabled = !!updatingTasks[task.id];
+    return <div className="mt-2 flex flex-wrap items-center gap-2" onClick={event => event.stopPropagation()}
+      onDragStart={event => { event.preventDefault(); event.stopPropagation(); }}>
+      <select aria-label={'Estado de ' + task.title} value={task.status} disabled={disabled}
+        className="min-h-9 max-w-full rounded-lg border border-[#2b2b3e] bg-[#181822] px-2 text-xs text-gray-200"
+        onChange={event => {
+          const status = event.currentTarget.value as TaskStatus;
+          void updateQuickTask(task, {status, completed_at: status === 'completed' ? new Date().toISOString() : null});
+        }}>
+        {columns.map(column => <option key={column.id} value={column.id}>{column.title}</option>)}
+        {task.status === 'cancelled' && <option value="cancelled">Cancelada</option>}
+      </select>
+      {isOpenTask(task) && taskDay(task) !== tomorrowKey && <button type="button" disabled={disabled}
+        className="min-h-9 rounded-lg px-2 text-xs font-medium text-sky-300 hover:bg-[#252538]"
+        aria-label={'Mover a mañana: ' + task.title}
+        onClick={() => void updateQuickTask(task, {due_date: tomorrowKey})}>A mañana</button>}
+    </div>;
+  }
 
   // Subtasks helper
   const getSubtasksForTask = (taskId: string) => tasks.filter(t => t.parent_task_id === taskId);
@@ -397,9 +429,9 @@ export const TasksView: React.FC<TasksViewProps> = ({
   const scopeInfo = getScopeBreadcrumb();
 
   return (
-    <div className="flex-1 flex h-full bg-[#14141c] overflow-hidden select-none">
+    <div className="flex-1 flex h-full bg-[#14141c] overflow-hidden">
       {/* ClickUp Hierarchy Left Sidebar */}
-      <ClickUpSidebar
+      {isClickUpSidebarOpen && <ClickUpSidebar
         workspace={workspace}
         spaces={spaces}
         folders={folders}
@@ -421,7 +453,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
         onDeleteList={handleDeleteList}
         isMobileOpen={isClickUpSidebarOpen}
         onCloseMobile={() => setIsClickUpSidebarOpen(false)}
-      />
+      />}
 
       {/* Main Tasks Workspace */}
       <div className="flex-1 flex flex-col h-full overflow-hidden min-w-0">
@@ -431,7 +463,8 @@ export const TasksView: React.FC<TasksViewProps> = ({
             <div className="flex items-center gap-2">
               <button
                 onClick={() => setIsClickUpSidebarOpen(!isClickUpSidebarOpen)}
-                className="md:hidden p-1.5 -ml-1 text-gray-400 hover:text-white rounded-lg bg-[#1a1a24] border border-[#2b2b3a] flex-shrink-0"
+                aria-expanded={isClickUpSidebarOpen}
+                className="p-2 -ml-1 text-gray-400 hover:text-white rounded-lg bg-[#1a1a24] border border-[#2b2b3a] flex-shrink-0"
                 title="Abrir jerarquía de espacios"
                 aria-label="Abrir jerarquía"
               >
@@ -444,7 +477,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 {scopeInfo.path.map((segment, idx) => (
                   <React.Fragment key={idx}>
                     {idx > 0 && <span className="text-gray-600">/</span>}
-                    <span className={idx === scopeInfo.path.length - 1 ? 'text-blue-300 font-semibold truncate' : 'text-gray-400 truncate'}>
+                    <span className={idx === scopeInfo.path.length - 1 ? 'text-blue-300 font-semibold truncate' : 'hidden sm:inline text-gray-400 truncate'}>
                       {segment}
                     </span>
                   </React.Fragment>
@@ -454,7 +487,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
 
             <div className="flex items-center gap-2">
               <h2 className="text-base sm:text-lg font-bold text-white tracking-wide flex items-center gap-2 truncate">
-                {scopeInfo.title}
+                {selectedScope.type === 'all' ? 'Tareas' : scopeInfo.title}
                 <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-[#202030] text-gray-400 border border-[#2b2b40]">
                   {filteredTasks.length} {filteredTasks.length === 1 ? 'tarea' : 'tareas'}
                 </span>
@@ -464,45 +497,13 @@ export const TasksView: React.FC<TasksViewProps> = ({
 
           {/* Right Header Controls: 1. View Switcher (Kanban, Lista, Eisenhower) & 2. New Task Button */}
           <div className="flex items-center gap-2 flex-wrap">
-            {/* View Mode Toggle: Kanban vs Lista vs Eisenhower */}
-            <div className="flex items-center bg-[#181824] p-0.5 rounded-lg border border-[#2b2b3e]">
-              <button
-                onClick={() => setViewMode('board')}
-                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition ${
-                  viewMode === 'board'
-                    ? 'bg-blue-600 text-white shadow-sm'
-                    : 'text-gray-400 hover:text-white'
-                }`}
-                title="Vista Tablero Kanban"
-              >
-                <Kanban className="w-3.5 h-3.5" />
-                <span>Kanban</span>
-              </button>
-              <button
-                onClick={() => setViewMode('list')}
-                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition ${
-                  viewMode === 'list'
-                    ? 'bg-blue-600 text-white shadow-sm'
-                    : 'text-gray-400 hover:text-white'
-                }`}
-                title="Vista Lista compacta"
-              >
-                <LayoutList className="w-3.5 h-3.5" />
-                <span>Lista</span>
-              </button>
-              <button
-                onClick={() => setViewMode('eisenhower')}
-                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition ${
-                  viewMode === 'eisenhower'
-                    ? 'bg-blue-600 text-white shadow-sm'
-                    : 'text-gray-400 hover:text-white'
-                }`}
-                title="Matriz de Eisenhower"
-              >
-                <Grid3X3 className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Eisenhower</span>
-              </button>
-            </div>
+            <select aria-label="Vista de tareas" value={viewMode}
+              onChange={event => setViewMode(event.target.value as typeof viewMode)}
+              className="min-h-10 rounded-lg border border-[#2b2b3e] bg-[#181824] px-2.5 text-sm text-gray-200">
+              <option value="board">Kanban</option>
+              <option value="list">Lista</option>
+              <option value="eisenhower">Eisenhower</option>
+            </select>
 
             {/* Create Task Button */}
             <button
@@ -514,116 +515,27 @@ export const TasksView: React.FC<TasksViewProps> = ({
               className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-semibold shadow-md shadow-blue-900/30 transition flex-shrink-0"
             >
               <Plus className="w-4 h-4" />
-              <span className="hidden xs:inline">Nueva Tarea</span>
+              <span>Tarea</span>
             </button>
-          </div>
-        </div>
-
-        {/* 2. Quick Date Access Bar (Inbox, Hoy, Mañana, Esta semana, Este mes, Pendiente, Todas) */}
-        <div className="px-3 sm:px-6 py-2 bg-[#161622] border-b border-[#20202e] flex items-center gap-1.5 overflow-x-auto no-scrollbar flex-shrink-0 text-xs">
-          {(() => {
-            const today = new Date();
-            today.setHours(0, 0, 0, 0);
-            const tomorrow = new Date(today);
-            tomorrow.setDate(tomorrow.getDate() + 1);
-            const dayAfterTomorrow = new Date(tomorrow);
-            dayAfterTomorrow.setDate(dayAfterTomorrow.getDate() + 1);
-
-            const currentDay = today.getDay();
-            const distanceToMonday = (currentDay + 6) % 7;
-            const startOfWeek = new Date(today);
-            startOfWeek.setDate(today.getDate() - distanceToMonday);
-            const endOfWeek = new Date(startOfWeek);
-            endOfWeek.setDate(startOfWeek.getDate() + 7);
-
-            const startOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
-            const endOfMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0, 23, 59, 59, 999);
-
-            const countInbox = tasks.filter(t => !t.parent_task_id && !t.due_date).length;
-            const countToday = tasks.filter(t => !t.parent_task_id && t.due_date && new Date(t.due_date) >= today && new Date(t.due_date) < tomorrow).length;
-            const countTomorrow = tasks.filter(t => !t.parent_task_id && t.due_date && new Date(t.due_date) >= tomorrow && new Date(t.due_date) < dayAfterTomorrow).length;
-            const countWeek = tasks.filter(t => !t.parent_task_id && t.due_date && new Date(t.due_date) >= startOfWeek && new Date(t.due_date) < endOfWeek).length;
-            const countMonth = tasks.filter(t => !t.parent_task_id && t.due_date && new Date(t.due_date) >= startOfMonth && new Date(t.due_date) <= endOfMonth).length;
-            const countPending = tasks.filter(t => !t.parent_task_id && t.status !== 'completed').length;
-            const countAll = tasks.filter(t => !t.parent_task_id).length;
-
-            const dateOptions: { id: typeof filterDateScope; label: string; icon: React.ReactNode; count: number }[] = [
-              { id: 'inbox', label: 'Inbox', icon: <Inbox className="w-3.5 h-3.5 text-indigo-400" />, count: countInbox },
-              { id: 'today', label: 'Hoy', icon: <Sun className="w-3.5 h-3.5 text-amber-400" />, count: countToday },
-              { id: 'tomorrow', label: 'Mañana', icon: <CalendarDays className="w-3.5 h-3.5 text-sky-400" />, count: countTomorrow },
-              { id: 'week', label: 'Esta semana', icon: <Calendar className="w-3.5 h-3.5 text-emerald-400" />, count: countWeek },
-              { id: 'month', label: 'Este mes', icon: <Clock className="w-3.5 h-3.5 text-purple-400" />, count: countMonth },
-              { id: 'pending', label: 'Pendiente', icon: <AlertTriangle className="w-3.5 h-3.5 text-orange-400" />, count: countPending },
-              { id: 'all', label: 'Todas', icon: <CheckSquare className="w-3.5 h-3.5 text-gray-400" />, count: countAll }
-            ];
-
-            return dateOptions.map((opt) => {
-              const isActive = filterDateScope === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  onClick={() => setFilterDateScope(opt.id)}
-                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-medium whitespace-nowrap transition flex-shrink-0 text-xs ${
-                    isActive
-                      ? 'bg-blue-600/90 text-white shadow-sm ring-1 ring-blue-400/30'
-                      : 'bg-[#1b1b26] text-gray-300 hover:text-white hover:bg-[#232332] border border-[#272738]'
-                  }`}
-                >
-                  {opt.icon}
-                  <span>{opt.label}</span>
-                  <span className={`text-[10px] font-mono px-1.5 py-0.2 rounded-full ${
-                    isActive ? 'bg-white/20 text-white' : 'bg-[#13131c] text-gray-400'
-                  }`}>
-                    {opt.count}
-                  </span>
-                </button>
-              );
-            });
-          })()}
-        </div>
-
-        {/* 3. Date & Timezone Indicator + Compact Controls */}
-        <div className="px-3 sm:px-6 py-2 bg-[#121218] border-b border-[#20202c] flex items-center justify-between flex-wrap gap-2 text-xs flex-shrink-0">
-          {/* Current Date & Timezone */}
-          <div className="flex items-center gap-2 text-[11px] text-gray-400">
-            <CalendarClock className="w-3.5 h-3.5 text-blue-400 flex-shrink-0" />
-            <span className="capitalize">
-              {new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
-            </span>
-            <span className="text-gray-600">•</span>
-            <span className="text-gray-400 font-mono text-[10px]">
-              {Intl.DateTimeFormat().resolvedOptions().timeZone}
-            </span>
-          </div>
-
-          {/* 5. Summary Flow Metrics */}
-          <div className="flex items-center gap-3 text-[11px]">
-            <div className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-amber-400" />
-              <span className="text-gray-400">Por hacer:</span>
-              <span className="font-mono font-semibold text-white">
-                {filteredTasks.filter(t => t.status === 'todo').length}
-              </span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-blue-400" />
-              <span className="text-gray-400">En progreso:</span>
-              <span className="font-mono font-semibold text-white">
-                {filteredTasks.filter(t => t.status === 'in_progress').length}
-              </span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-emerald-400" />
-              <span className="text-gray-400">Completadas:</span>
-              <span className="font-mono font-semibold text-emerald-400">
-                {filteredTasks.filter(t => t.status === 'completed').length}
-              </span>
-            </div>
           </div>
         </div>
 
         {/* 4. Compact Search and Filters Bar */}
         <div className="px-3 sm:px-6 py-2 bg-[#14141c] border-b border-[#20202c] flex items-center justify-between flex-wrap gap-2 text-xs flex-shrink-0">
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5" aria-label="Fecha">
+            {dateOptions.slice(0, 3).map(([id, label]) => <button type="button" key={id}
+              aria-pressed={filterDateScope === id} onClick={() => setFilterDateScope(id)}
+              className={`min-h-10 rounded-lg px-2.5 text-xs ${filterDateScope === id ? 'bg-blue-600 text-white' : 'text-gray-300 hover:bg-[#20202e]'}`}>
+              {label}
+            </button>)}
+            <select aria-label="Más fechas de tareas"
+              value={dateOptions.slice(3).some(([id]) => id === filterDateScope) ? filterDateScope : ''}
+              onChange={event => setFilterDateScope((event.target.value || 'all') as typeof filterDateScope)}
+              className="min-h-10 max-w-32 rounded-lg border border-[#2b2b3e] bg-[#181824] px-2 text-xs text-gray-300">
+              <option value="">Más fechas</option>
+              {dateOptions.slice(3).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+            </select>
+          </div>
           {/* Search Box */}
           <div className="relative flex-1 min-w-[160px] max-w-sm">
             <Search className="w-3.5 h-3.5 text-gray-500 absolute left-3 top-2.5" />
@@ -631,6 +543,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
+              aria-label="Buscar tareas"
               placeholder="Buscar tareas..."
               className="w-full pl-8 pr-7 py-1.5 bg-[#181822] border border-[#282838] focus:border-blue-500 rounded-lg text-xs text-white placeholder-gray-500 outline-none transition"
             />
@@ -644,10 +557,14 @@ export const TasksView: React.FC<TasksViewProps> = ({
             )}
           </div>
 
-          {/* Compact Dropdown Filters */}
-          <div className="flex items-center gap-1.5 flex-wrap">
+          <button type="button" aria-expanded={showFilters} aria-controls="task-advanced-filters" onClick={() => setShowFilters(!showFilters)}
+            className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#2b2b3e] px-3 text-xs text-gray-200">
+            <Filter className="h-4 w-4" /> Filtros{activeFilters > 0 ? ` (${activeFilters})` : ''}
+          </button>
+          {showFilters && <div id="task-advanced-filters" className="flex w-full flex-wrap items-center gap-2 pt-2">
             {/* Project Filter */}
             <select
+              aria-label="Proyecto"
               value={filterProject}
               onChange={(e) => setFilterProject(e.target.value)}
               className="px-2 py-1.5 bg-[#181822] border border-[#282838] rounded-lg text-xs text-gray-300 outline-none cursor-pointer max-w-[130px] sm:max-w-[150px] truncate"
@@ -662,6 +579,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
 
             {/* Category Filter */}
             <select
+              aria-label="Categoría"
               value={filterCategory}
               onChange={(e) => setFilterCategory(e.target.value)}
               className="px-2 py-1.5 bg-[#181822] border border-[#282838] rounded-lg text-xs text-gray-300 outline-none cursor-pointer max-w-[120px] sm:max-w-[140px] truncate"
@@ -676,6 +594,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
 
             {/* Priority Filter */}
             <select
+              aria-label="Prioridad"
               value={filterPriority}
               onChange={(e) => setFilterPriority(e.target.value)}
               className="px-2 py-1.5 bg-[#181822] border border-[#282838] rounded-lg text-xs text-gray-300 outline-none cursor-pointer"
@@ -689,6 +608,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
 
             {/* Eisenhower Filter */}
             <select
+              aria-label="Eisenhower"
               value={filterEisenhower}
               onChange={(e) => setFilterEisenhower(e.target.value)}
               className="px-2 py-1.5 bg-[#181822] border border-[#282838] rounded-lg text-xs text-gray-300 outline-none cursor-pointer max-w-[140px] truncate"
@@ -711,9 +631,14 @@ export const TasksView: React.FC<TasksViewProps> = ({
               title="Filtrar solo tareas vencidas"
             >
               <AlertTriangle className={`w-3.5 h-3.5 ${filterOnlyOverdue ? 'text-red-400' : 'text-gray-400'}`} />
-              <span className="hidden sm:inline">Vencidas</span>
+              <span>Vencidas</span>
             </button>
-          </div>
+            {activeFilters > 0 && <button type="button" className="p-2 text-xs text-sky-300" onClick={() => {
+              setFilterProject('all'); setFilterCategory('all'); setFilterPriority('all');
+              setFilterEisenhower('all'); setFilterOnlyOverdue(false);
+            }}>Limpiar filtros</button>}
+          </div>}
+          {quickError && <p role="alert" className="w-full text-red-300">{quickError}</p>}
         </div>
 
         {/* Content View: Board or List or Eisenhower */}
@@ -775,7 +700,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                           const subtasks = getSubtasksForTask(t.id);
                           const completedSubs = subtasks.filter(s => s.status === 'completed').length;
                           const taskList = lists.find(l => l.id === t.lista_id);
-                          const isOverdue = t.due_date && new Date(t.due_date).getTime() < Date.now() && t.status !== 'completed';
+                          const isOverdue = isPastDue(t);
 
                           return (
                             <div
@@ -894,6 +819,8 @@ export const TasksView: React.FC<TasksViewProps> = ({
                                 </div>
                               )}
 
+                              {renderQuickActions(t)}
+
                               {/* Footer Metadata */}
                               <div className="flex items-center justify-between text-[11px] text-gray-400 pt-2 border-t border-[#232332]">
                                 {/* Subtasks Counter Pill */}
@@ -912,7 +839,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                                     isOverdue ? 'text-red-400 font-semibold' : 'text-gray-400'
                                   }`}>
                                     <Calendar className="w-3 h-3" />
-                                    {new Date(t.due_date).toLocaleDateString('es', { day: 'numeric', month: 'short' })}
+                                    {dueLabel(t)}
                                   </span>
                                 )}
                               </div>
@@ -930,8 +857,8 @@ export const TasksView: React.FC<TasksViewProps> = ({
             /* VISTA LISTA (CLICKUP STATUS-GROUPED COMPACT TABLE)  */
             /* ==================================================== */
             <div className="space-y-6">
-              {columns.map((col) => {
-                const colTasks = filteredTasks.filter(t => t.status === col.id);
+              {(filterDateScope === 'today' ? [{...columns[0], title: 'Hoy y vencidas'}] : columns).map((col) => {
+                const colTasks = filterDateScope === 'today' ? dayTasks : filteredTasks.filter(t => t.status === col.id);
 
                 return (
                   <div key={col.id} className="bg-[#151520] rounded-xl border border-[#232332] overflow-hidden shadow-sm">
@@ -951,7 +878,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                     {/* Tasks Table */}
                     {colTasks.length === 0 ? (
                       <div className="p-4 text-center text-xs text-gray-500">
-                        No hay tareas en este estado.
+                        {filterDateScope === 'today' ? 'No hay tareas de hoy ni vencidas con estos filtros.' : 'No hay tareas en este estado.'}
                       </div>
                     ) : (
                       <div className="divide-y divide-[#20202e]">
@@ -959,12 +886,12 @@ export const TasksView: React.FC<TasksViewProps> = ({
                           const subtasks = getSubtasksForTask(t.id);
                           const isExpanded = !!expandedTaskIds[t.id];
                           const taskList = lists.find(l => l.id === t.lista_id);
-                          const isOverdue = t.due_date && new Date(t.due_date).getTime() < Date.now() && t.status !== 'completed';
+                          const isOverdue = isPastDue(t);
 
                           return (
                             <div key={t.id} className="group hover:bg-[#1a1a28] transition">
                               {/* Main Task Row */}
-                              <div className="flex items-center justify-between px-4 py-2.5 gap-3">
+                              <div className="flex flex-col gap-2 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between">
                                 {/* Left: Expand toggle, Complete checkbox & Title */}
                                 <div className="flex items-center gap-2.5 flex-1 min-w-0">
                                   {subtasks.length > 0 ? (
@@ -1060,7 +987,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                                 </div>
 
                                 {/* Right Meta Columns */}
-                                <div className="flex items-center gap-3 flex-shrink-0 text-xs">
+                                <div className="flex flex-wrap items-center gap-2 text-xs">
                                   {/* Project pill */}
                                   {(() => {
                                     const proj = projects.find(p => p.id === t.project_id);
@@ -1113,7 +1040,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                                       isOverdue ? 'text-red-400 font-bold' : 'text-gray-400'
                                     }`}>
                                       <Calendar className="w-3 h-3" />
-                                      {new Date(t.due_date).toLocaleDateString('es', { day: 'numeric', month: 'short' })}
+                                      {dueLabel(t)}
                                     </span>
                                   ) : (
                                     <span className="text-[10px] text-gray-600 font-mono">Sin fecha</span>
@@ -1132,6 +1059,8 @@ export const TasksView: React.FC<TasksViewProps> = ({
                                   </button>
                                 </div>
                               </div>
+
+                              <div className="px-3 pb-2">{renderQuickActions(t)}</div>
 
                               {/* Expanded Inline Subtasks Table */}
                               {isExpanded && subtasks.length > 0 && (
@@ -1289,7 +1218,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                             </div>
                             {t.due_date && (
                               <span className="text-[10px] font-mono text-gray-400 flex-shrink-0">
-                                {new Date(t.due_date).toLocaleDateString('es', { day: 'numeric', month: 'short' })}
+                                {dueLabel(t)}
                               </span>
                             )}
                           </div>
