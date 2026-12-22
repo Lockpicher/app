@@ -67,7 +67,8 @@ interface TaskModalProps {
   lists?: KubbonetList[];
   initialListId?: number | null;
   initialStatus?: TaskStatus;
-  onSave: (taskData: Partial<AppTask>) => Promise<void>;
+  onSave: (taskData: Partial<AppTask>) => Promise<AppTask | void | null>;
+  onCreated?: (task: AppTask) => void;
   onDelete?: (taskId: string) => Promise<void>;
 }
 
@@ -93,12 +94,14 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   initialListId,
   initialStatus = 'todo',
   onSave,
+  onCreated,
   onDelete
 }) => {
   const isEditing = !!task?.id;
   const [activeTab, setActiveTab] = useState<'details' | 'subtasks' | 'attachments'>('details');
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const submitting = useRef(false);
   const [validationError, setValidationError] = useState<string | null>(null);
 
   // Form Fields
@@ -110,7 +113,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   const [categoryId, setCategoryId] = useState<string>('');
   const [projectId, setProjectId] = useState<string>('');
   const [noteId, setNoteId] = useState<string>('');
-  const [listaId, setListaId] = useState<number | null>(task?.lista_id || initialListId || (lists[0]?.id || 3));
+  const [listaId, setListaId] = useState<number | null>(task ? task.lista_id ?? null : initialListId ?? null);
   const [scheduledDate, setScheduledDate] = useState<string>('');
   const [dueDate, setDueDate] = useState<string>('');
   const [taskUrl, setTaskUrl] = useState<string>('');
@@ -143,7 +146,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
         setCategoryId(task.category_id ? String(task.category_id) : '');
         setProjectId(task.project_id || '');
         setNoteId(task.note_id || '');
-        setListaId(task.lista_id || initialListId || (lists[0]?.id || 3));
+        setListaId(task.lista_id ?? null);
         setScheduledDate(task.scheduled_date ? task.scheduled_date.slice(0, 10) : '');
         setDueDate(toLocalDeadline(task.due_date));
         setTaskUrl(task.url || '');
@@ -163,7 +166,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
         setCategoryId('');
         setProjectId('');
         setNoteId('');
-        setListaId(initialListId || (lists[0]?.id || 3));
+        setListaId(initialListId ?? null);
         setScheduledDate('');
         setDueDate('');
         setTaskUrl('');
@@ -441,6 +444,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   // Main Form Submit
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting.current) return;
 
     // Validation
     const cleanTitle = title.trim();
@@ -455,6 +459,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
     }
 
     setValidationError(null);
+    submitting.current = true;
     setIsSubmitting(true);
 
     try {
@@ -489,7 +494,10 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       };
 
       const savedTask = await onSave(taskData);
-      const finalTaskId = task?.id || (savedTask as any)?.id;
+      if (!task && !savedTask?.id) {
+        throw new Error('La creación no se confirmó. El formulario sigue abierto.');
+      }
+      const finalTaskId = task?.id || savedTask?.id;
 
       // Si la tarea era nueva, persistir subtareas y adjuntos pendientes
       if (finalTaskId) {
@@ -528,9 +536,11 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 
       setHasUnsavedChanges(false);
       onClose();
+      if (!task && savedTask) onCreated?.(savedTask);
     } catch (err: any) {
-      setValidationError('Error guardando tarea en InsForge: ' + err.message);
+      setValidationError(err?.message || 'No se pudo guardar la tarea.');
     } finally {
+      submitting.current = false;
       setIsSubmitting(false);
     }
   };

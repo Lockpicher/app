@@ -211,6 +211,11 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
   // Global Task Modal state (for HomeView and quick creation)
   const [isGlobalTaskModalOpen, setIsGlobalTaskModalOpen] = useState(false);
   const [globalEditingTask, setGlobalEditingTask] = useState<AppTask | null>(null);
+  const [createdTaskId, setCreatedTaskId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (currentView !== 'tasks') setCreatedTaskId(null);
+  }, [currentView]);
   const [targetProjectId, setTargetProjectId] = useState<string | null>(null);
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
   const [uploadAcceptFilter, setUploadAcceptFilter] = useState<string>('*/*');
@@ -2175,6 +2180,8 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
             {currentView === 'tasks' && (
               <TasksView
                 tasks={tasks}
+                createdTaskId={createdTaskId}
+                onDismissCreatedTask={() => setCreatedTaskId(null)}
                 projects={projects}
                 notes={notes}
                 categories={categories}
@@ -2525,11 +2532,14 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
             // The global editor does not receive the workspace list options.
             const { lista_id: _listId, ...changes } = taskData;
             await handleUpdateTask(globalEditingTask.id, changes);
-          } else {
-            await handleCreateTask(taskData);
+            return globalEditingTask;
           }
-          setIsGlobalTaskModalOpen(false);
-          setGlobalEditingTask(null);
+          return handleCreateTask(taskData);
+        }}
+        onCreated={task => {
+          setCreatedTaskId(task.id);
+          setIsEditingNote(false);
+          setCurrentView('tasks');
         }}
         onDelete={async (taskId) => {
           await handleDeleteTask(taskId);

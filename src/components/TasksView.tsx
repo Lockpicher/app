@@ -59,10 +59,12 @@ import { db } from '../lib/insforge';
 
 interface TasksViewProps {
   tasks: AppTask[];
+  createdTaskId?: string | null;
+  onDismissCreatedTask?: () => void;
   projects: AppProject[];
   notes: AppNote[];
   categories: TaskCategory[];
-  onCreateTask: (task: Partial<AppTask>) => Promise<AppTask | null | void>;
+  onCreateTask: (task: Partial<AppTask>) => Promise<AppTask | null>;
   onUpdateTask: (id: string, updates: Partial<AppTask>) => Promise<void>;
   onDeleteTask: (id: string) => Promise<void>;
   onNavigateToNote: (noteId: string) => void;
@@ -71,6 +73,8 @@ interface TasksViewProps {
 
 export const TasksView: React.FC<TasksViewProps> = ({
   tasks,
+  createdTaskId,
+  onDismissCreatedTask,
   projects,
   notes,
   categories,
@@ -122,6 +126,20 @@ export const TasksView: React.FC<TasksViewProps> = ({
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalTask, setModalTask] = useState<AppTask | null>(null);
   const [modalInitialStatus, setModalInitialStatus] = useState<TaskStatus>('todo');
+
+  const createdTask = tasks.find(task => task.id === createdTaskId);
+  useEffect(() => {
+    if (!createdTaskId) return;
+    setSelectedScope({ type: 'all' });
+    setFilterDateScope('all');
+    setFilterProject('all');
+    setFilterPriority('all');
+    setFilterEisenhower('all');
+    setFilterCategory('all');
+    setFilterOnlyOverdue(false);
+    setSearchQuery('');
+    setViewMode(mode => mode === 'eisenhower' ? 'list' : mode);
+  }, [createdTaskId]);
 
   // Load Hierarchy from InsForge
   const loadHierarchy = async () => {
@@ -200,7 +218,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
   };
 
   // Determine active list ID for new task creation
-  const getActiveListIdForNewTask = (): number => {
+  const getActiveListIdForNewTask = (): number | null => {
     if (selectedScope.type === 'list') return selectedScope.listId;
     if (selectedScope.type === 'folder') {
       const folderList = lists.find(l => l.carpeta_id === selectedScope.folderId);
@@ -210,7 +228,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
       const spaceList = lists.find(l => l.espacio_id === selectedScope.spaceId);
       if (spaceList) return spaceList.id;
     }
-    return 3; // Default Inbox
+    return lists.find(list => list.nombre.trim().toLowerCase() === 'inbox')?.id ?? null;
   };
 
   const dayKey = (date: Date) => [
@@ -658,6 +676,22 @@ export const TasksView: React.FC<TasksViewProps> = ({
           </div>}
           {quickError && <p role="alert" className="w-full text-red-300">{quickError}</p>}
         </div>
+
+        {createdTask && (
+          <div className="flex flex-wrap items-center gap-2 border-b border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-sm sm:px-6">
+            <p role="status" className="min-w-0 flex-1 break-words text-emerald-200">
+              Tarea creada · <strong>{createdTask.title}</strong>
+            </p>
+            <button type="button" className="rounded-lg px-2 py-1.5 text-emerald-200 hover:bg-emerald-500/20"
+              onClick={() => {
+                setModalTask(createdTask);
+                setIsModalOpen(true);
+                onDismissCreatedTask?.();
+              }}>Ver tarea</button>
+            <button type="button" aria-label="Cerrar confirmación" className="rounded-lg p-1.5 text-gray-300 hover:bg-white/10"
+              onClick={onDismissCreatedTask}><X className="size-4" /></button>
+          </div>
+        )}
 
         {/* Content View: Board or List or Eisenhower */}
         <div className="flex-1 overflow-x-hidden overflow-y-auto p-3 sm:p-6 min-h-0">
@@ -1269,10 +1303,8 @@ export const TasksView: React.FC<TasksViewProps> = ({
           if (modalTask) {
             await onUpdateTask(modalTask.id, taskData);
             return modalTask;
-          } else {
-            const created = await onCreateTask(taskData);
-            return (created as any) || undefined;
           }
+          return onCreateTask(taskData);
         }}
         onDelete={async (id) => {
           await onDeleteTask(id);
