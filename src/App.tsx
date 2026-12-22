@@ -242,6 +242,8 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
   const Navigation = desktop ? DesktopSidebar : Sidebar;
   const StartPage = desktop ? DesktopHome : HomeView;
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [mobileCreate, setMobileCreate] = useState<'note' | 'task' | 'options' | null>(null);
+  const dismissMobileCapture = useRef<(() => void) | null>(null);
 
   // Global Drag & Drop state
   const [isGlobalDragging, setIsGlobalDragging] = useState(false);
@@ -452,6 +454,15 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
     } catch {}
 
     const backListener = CapacitorApp.addListener('backButton', async () => {
+      if (mobileCreate) {
+        if (dismissMobileCapture.current) dismissMobileCapture.current();
+        else setMobileCreate(null);
+        return;
+      }
+      if (isMobileMenuOpen) {
+        setIsMobileMenuOpen(false);
+        return;
+      }
       if (selectedNoteId) {
         if (editorGuard.current && !await editorGuard.current()) return;
         setSelectedNoteId(null);
@@ -490,6 +501,8 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
       backListener.then(l => l.remove());
     };
   }, [
+    mobileCreate,
+    isMobileMenuOpen,
     selectedNoteId,
     selectedCanvasId,
     isNotebookModalOpen,
@@ -1180,7 +1193,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
 
   const handleQuickCapture = async (
     type: 'note' | 'task' | 'project' | 'person' | 'resource', 
-    data: { title: string; content?: string },
+    data: { title: string; content?: string; scheduledDate?: string },
     propagateFailure = false
   ) => {
     try {
@@ -1222,14 +1235,15 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
           }
         }
 
+        const escapeHtml = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
         let contentHtml = '';
         if (foundUrl) {
-          contentHtml = `<p><a href="${foundUrl}" target="_blank" rel="noopener noreferrer"><strong>${finalTitle}</strong></a></p><p><a href="${foundUrl}">${foundUrl}</a></p>`;
+          contentHtml = `<p><a href="${escapeHtml(foundUrl)}" target="_blank" rel="noopener noreferrer"><strong>${escapeHtml(finalTitle)}</strong></a></p><p><a href="${escapeHtml(foundUrl)}">${escapeHtml(foundUrl)}</a></p>`;
           if (surroundingText && surroundingText !== finalTitle) {
-            contentHtml += `<blockquote style="border-left: 3px solid #3b82f6; padding-left: 8px; color: #9ca3af; margin: 8px 0;">${surroundingText.replace(/\n/g, '<br/>')}</blockquote>`;
+            contentHtml += `<blockquote style="border-left: 3px solid #3b82f6; padding-left: 8px; color: #9ca3af; margin: 8px 0;">${escapeHtml(surroundingText).replace(/\n/g, '<br/>')}</blockquote>`;
           }
         } else if (rawContent) {
-          contentHtml = `<p>${rawContent.replace(/\n/g, '<br/>')}</p>`;
+          contentHtml = `<p>${escapeHtml(rawContent).replace(/\n/g, '<br/>')}</p>`;
         }
 
         const targetNotebookId =
@@ -1270,15 +1284,15 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
         }
       } else if (type === 'task') {
         const finalTitle = rawTitle || (rawContent ? rawContent.split('\n')[0].slice(0, 50) : 'Nueva Tarea');
-        const created = await db.createTask({
+        const created = await handleCreateTask({
           title: finalTitle,
           description: rawContent && rawContent !== finalTitle ? rawContent : undefined,
+          scheduled_date: data.scheduledDate || undefined,
           status: 'todo',
           priority: 'medium',
           para_category: 'inbox'
         });
-        if (created) setTasks(prev => [created, ...prev]);
-        else if (propagateFailure) throw new Error('No se pudo crear la tarea');
+        if (!created && propagateFailure) throw new Error('No se pudo crear la tarea');
       } else if (type === 'project') {
         const finalTitle = rawTitle || (rawContent ? rawContent.split('\n')[0].slice(0, 50) : 'Nuevo Proyecto');
         const created = await db.createProject({
@@ -1471,20 +1485,10 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
       setCurrentView('bookmarks');
       return;
     }
-    if (type === 'note') {
-      await handleNewNote({ note_type: 'text', title: 'Nueva Nota' });
+    if (type === 'note' || type === 'task') {
+      setMobileCreate(type);
     } else if (type === 'voice') {
       setIsGlobalVoiceModalOpen(true);
-    } else if (type === 'task') {
-      const created = await handleCreateTask({
-        title: 'Nueva Tarea',
-        status: 'todo',
-        priority: 'medium'
-      });
-      if (created) {
-        setIsEditingNote(false);
-        setCurrentView('tasks');
-      }
     } else if (type === 'notebook') {
       setEditingNotebook(null);
       setIsNotebookModalOpen(true);
@@ -2396,6 +2400,16 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
             setIsEditingNote(false);
             if (v === 'notebooks') setSelectedNotebookId(null);
             setCurrentView(v);
+          }}
+          createSurface={mobileCreate}
+          onChangeCreateSurface={setMobileCreate}
+          captureDismissRef={dismissMobileCapture}
+          onCapture={async (type, data) => {
+            await handleQuickCapture(type, data, true);
+            if (type === 'task') {
+              setShareToast({ title: data.title });
+              setTimeout(() => setShareToast(null), 4000);
+            }
           }}
           onOpenQuickCreate={handleMobileQuickCreate}
           onOpenSearch={() => setIsQuickSwitcherOpen(true)}
