@@ -38,6 +38,7 @@ import {
 } from 'lucide-react';
 import { AppNote, AppNotebook, NoteType, AppTask } from '../lib/types';
 import { getCoverById } from '../lib/covers';
+import { getNoteColor, noteColorText } from '../lib/noteColors';
 import { isNoteUnlocked, unlockNoteSession, verifyPassword } from '../lib/security';
 import { r2Storage } from '../lib/r2Client';
 import { AudioRecorderModal } from './AudioRecorderModal';
@@ -920,6 +921,8 @@ export const NotebookNotesGrid: React.FC<NotebookNotesGridProps> = ({
             <div className="mx-auto grid max-w-[132rem] grid-cols-[repeat(auto-fill,minmax(min(100%,9.25rem),1fr))] gap-4 sm:grid-cols-[repeat(auto-fill,minmax(min(100%,12.5rem),1fr))] sm:gap-6 lg:grid-cols-[repeat(auto-fill,minmax(min(100%,13rem),1fr))] lg:gap-7">
               {processedNotes.map(noteItem => {
                 const locked = Boolean(noteItem.is_locked);
+                const color = locked ? null : getNoteColor(noteItem);
+                const customText = color ? noteColorText(color) : undefined;
                 const voice = !locked && (noteItem.note_type === 'audio' || Boolean(noteItem.audio_url));
                 const tasks = !locked && isTaskNote(noteItem) ? extractTaskList(noteItem.content || '') : null;
                 const url = locked ? undefined : linkPreviews.get(noteItem.id);
@@ -938,9 +941,11 @@ export const NotebookNotesGrid: React.FC<NotebookNotesGridProps> = ({
 
                 return (
                   <article key={noteItem.id}
-                    className={`group relative isolate aspect-square min-w-0 rounded-xl ${isMenuOpen ? 'z-30' : ''} ${locked ? 'bg-[#252539]' : noteTileColor(noteItem.id)}`}>
+                    className={`group relative isolate aspect-square min-w-0 rounded-xl ${isMenuOpen ? 'z-30' : ''} ${locked ? 'bg-[#252539]' : color ? '' : noteTileColor(noteItem.id)}`}
+                    style={color ? { backgroundColor: color } : undefined}>
                     <button type="button" aria-label={`Abrir nota: ${title}`} title={title}
                       onClick={() => handleNoteCardClick(noteItem)}
+                      style={color ? { borderColor: color, color: image ? undefined : customText } : undefined}
                       className={`absolute inset-0 flex w-full flex-col overflow-hidden rounded-xl border border-black/15 px-2.5 pb-2 pt-10 text-left sm:px-3.5 sm:pb-3 sm:pt-12 shadow-sm ring-offset-2 ring-offset-[#14141e] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 group-hover:shadow-lg ${image || locked ? 'text-white' : 'text-[#242036]'}`}>
                       {image && (
                         <>
@@ -982,7 +987,8 @@ export const NotebookNotesGrid: React.FC<NotebookNotesGridProps> = ({
                         {voice && noteItem.audio_duration ? <span className="shrink-0">{Math.round(noteItem.audio_duration)} s</span> : null}
                       </span>
                     </button>
-                    <div aria-hidden="true" className={`pointer-events-none absolute left-2.5 top-2.5 flex items-center gap-1 ${image || locked ? 'text-white' : 'text-[#3f3659]'}`}>
+                    <div aria-hidden="true" className={`pointer-events-none absolute left-2.5 top-2.5 flex items-center gap-1 ${image || locked ? 'text-white' : 'text-[#3f3659]'}`}
+                      style={color && !image ? { color: customText } : undefined}>
                       <Icon className="size-4" />
                       {noteItem.is_pinned && <Pin className="size-3 fill-current" />}
                     </div>

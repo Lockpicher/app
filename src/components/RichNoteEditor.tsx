@@ -102,6 +102,7 @@ import { TableToolbar } from './TableToolbar';
 import { AudioNode } from './tiptap/AudioNode';
 import { AudioInsertModal } from './AudioInsertModal';
 import { useAI } from '../context/AIContext';
+import { getNoteColor, noteColors } from '../lib/noteColors';
 
 interface RichNoteEditorProps {
   note: AppNote;
@@ -143,6 +144,19 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
   const [wide, setWide] = useState(false);
   const [details, setDetails] = useState(false);
   const [title, setTitle] = useState(note.title);
+  const [noteColor, setNoteColor] = useState(() => getNoteColor(note));
+  const [colorOpen, setColorOpen] = useState(false);
+  const [customNoteColor, setCustomNoteColor] = useState('#dfd3f4');
+  const colorTrigger = useRef<HTMLButtonElement>(null);
+  const colorPicker = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!colorOpen) return;
+    function dismissColorPicker(event: PointerEvent) {
+      if (event.target instanceof Node && !colorPicker.current?.contains(event.target)) setColorOpen(false);
+    }
+    document.addEventListener('pointerdown', dismissColorPicker);
+    return () => document.removeEventListener('pointerdown', dismissColorPicker);
+  }, [colorOpen]);
   const [notebookId, setNotebookId] = useState(note.notebook_id || '');
   const [projectId, setProjectId] = useState(note.project_id || '');
   const [paraCategory, setParaCategory] = useState(note.para_category || 'inbox');
@@ -168,6 +182,14 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
     changeStatus(status);
   };
   const [saveErrorMessage, setSaveErrorMessage] = useState<string | null>(null);
+  const chooseNoteColor = (color: string | null) => {
+    if (color !== noteColor) {
+      setNoteColor(color);
+      setSaveStatus('dirty');
+    }
+    setColorOpen(false);
+    colorTrigger.current?.focus();
+  };
 
   // Universal Link Selector state & Trigger
   const [isUniversalLinkModalOpen, setIsUniversalLinkModalOpen] = useState(false);
@@ -447,8 +469,8 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
 
       // Determine dynamic note_type
       let calculatedType: AppNote['note_type'] = note.note_type || 'text';
-      if (note.note_type === 'audio') {
-        calculatedType = 'audio';
+      if (note.note_type === 'audio' || note.note_type === 'file' || note.note_type === 'link') {
+        calculatedType = note.note_type;
       } else if (hasTaskList) {
         calculatedType = 'tasks';
       } else if (hasImages && !hasText) {
@@ -482,6 +504,7 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
         para_category: paraCategory as AppNote['para_category'],
         properties: {
           ...(note.properties || {}),
+          note_color: noteColor,
           knowledge_type: knowledgeType,
           knowledge_status: knowledgeStatus,
           knowledge_source: knowledgeSource.trim()
@@ -556,7 +579,7 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
       }
     }, delay);
     return () => clearTimeout(timer);
-  }, [saveStatus, title, notebookId, projectId, paraCategory, knowledgeType, knowledgeStatus, knowledgeSource, isFavorite, isPinned, isLocked, passwordInput, tagsInput, showPasswordBox]);
+  }, [saveStatus, title, noteColor, notebookId, projectId, paraCategory, knowledgeType, knowledgeStatus, knowledgeSource, isFavorite, isPinned, isLocked, passwordInput, tagsInput, showPasswordBox]);
 
   // Close table dropdown menu when clicking outside
   useEffect(() => {
@@ -981,7 +1004,7 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
       {/* Top Header & Metadata Bar - Fully Responsive with Dedicated Mobile Action Tier */}
       <div className="writing-header border-b border-[#252538] bg-[#111117] flex-shrink-0 z-20">
         {/* Tier 1: Main Bar (Back, Title, Status & Primary Actions: Guardar, Eliminar, Favorito) */}
-        <div className="px-3 sm:px-6 py-2.5 flex items-center justify-between gap-2 min-h-[48px]">
+        <div className="relative px-3 sm:px-6 py-2.5 flex items-center justify-between gap-2 min-h-[48px]">
           {/* Left: Back button & Title */}
           <div className="flex items-center gap-2 min-w-0 flex-1">
             <button
@@ -1092,6 +1115,48 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
                   ))}
                 </select>
               </div>
+            </div>
+
+            <div ref={colorPicker} onKeyDown={event => {
+              if (event.key !== 'Escape' || !colorOpen) return;
+              event.stopPropagation();
+              setColorOpen(false);
+              colorTrigger.current?.focus();
+            }}>
+              <button type="button" ref={colorTrigger} aria-label="Color de la nota" title="Color de la nota"
+                aria-expanded={colorOpen} onClick={() => {
+                  if (!colorOpen) setCustomNoteColor(noteColor || '#dfd3f4');
+                  setColorOpen(!colorOpen);
+                }}
+                className="relative grid size-8 place-items-center rounded-lg text-gray-300 hover:bg-[#272738] hover:text-white">
+                <Palette className="size-4" />
+                {noteColor && <span aria-hidden="true" className="absolute bottom-0.5 right-0.5 size-2 rounded-full ring-1 ring-[#14141c]" style={{ backgroundColor: noteColor }} />}
+              </button>
+              {colorOpen && (
+                <div role="group" aria-label="Color de la nota" className="absolute right-3 top-full z-40 mt-2 w-56 rounded-xl border border-[#36364b] bg-[#202031] p-3 shadow-2xl">
+                  <div className="grid grid-cols-5 gap-1.5">
+                    {noteColors.map(({name, value}) => (
+                      <button key={value} type="button" title={name} aria-label={name} aria-pressed={noteColor === value}
+                        onClick={() => chooseNoteColor(value)}
+                        className="grid size-8 place-items-center rounded-full text-[#242036] ring-violet-400 hover:ring-2 focus-visible:ring-2"
+                        style={{ backgroundColor: value }}>
+                        {noteColor === value && <Check aria-hidden="true" className="size-4" />}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="mt-3 flex items-center gap-2">
+                    <label className="flex min-w-0 flex-1 items-center gap-2 text-xs text-gray-200">
+                      <input type="color" aria-label="Color personalizado" value={customNoteColor}
+                        onChange={event => setCustomNoteColor(event.target.value)} className="h-8 w-8 shrink-0 cursor-pointer bg-transparent" />
+                      Personalizado
+                    </label>
+                    <button type="button" onClick={() => chooseNoteColor(customNoteColor)}
+                      className="rounded-lg bg-violet-700 px-2 py-2 text-xs font-semibold text-white hover:bg-violet-600">Aplicar</button>
+                  </div>
+                  <button type="button" onClick={() => chooseNoteColor(null)}
+                    className="mt-2 min-h-9 w-full rounded-lg text-xs text-gray-300 hover:bg-[#2e2e43]">Restablecer color</button>
+                </div>
+              )}
             </div>
 
             {/* Password Lock Toggle */}
@@ -1620,6 +1685,7 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
             }
           }}
           className="writing-scroll flex-1 overflow-y-auto px-4 sm:px-8 py-6 sm:py-10"
+          style={noteColor ? { backgroundColor: `color-mix(in srgb, ${noteColor} 22%, #14141c)` } : undefined}
         >
           {/* Centered Document Column (840px max width) */}
           <div className="writing-page max-w-[840px] mx-auto w-full space-y-6">
