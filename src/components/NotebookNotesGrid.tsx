@@ -39,6 +39,7 @@ import {
 import { AppNote, AppNotebook, NoteType, AppTask } from '../lib/types';
 import { getCoverById } from '../lib/covers';
 import { getNoteColor, noteColorText } from '../lib/noteColors';
+import { newTaskNote } from '../lib/taskNote';
 import { isNoteUnlocked, unlockNoteSession, verifyPassword } from '../lib/security';
 import { r2Storage } from '../lib/r2Client';
 import { AudioRecorderModal } from './AudioRecorderModal';
@@ -193,7 +194,7 @@ export const NotebookNotesGrid: React.FC<NotebookNotesGridProps> = ({
       const checked = match[1] === 'true';
       const innerHtml = match[2];
       const text = innerHtml.replace(/<label[\s\S]*?<\/label>/gi, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-      items.push({ text: text || 'Tarea sin texto', checked });
+      if (text || checked) items.push({ text: text || 'Tarea sin texto', checked });
     }
 
     if (items.length === 0 && (html.includes('type="checkbox"') || html.includes('data-checked='))) {
@@ -202,7 +203,7 @@ export const NotebookNotesGrid: React.FC<NotebookNotesGridProps> = ({
       while ((fbMatch = fallbackRegex.exec(html)) !== null) {
         const isChecked = fbMatch[1].includes('checked');
         const text = fbMatch[2].replace(/<[^>]+>/g, ' ').trim();
-        items.push({ text: text || 'Tarea', checked: isChecked });
+        if (text || isChecked) items.push({ text: text || 'Tarea', checked: isChecked });
       }
     }
 
@@ -328,20 +329,7 @@ export const NotebookNotesGrid: React.FC<NotebookNotesGridProps> = ({
   };
 
   const handleCreateTaskListNote = () => {
-    const defaultTaskListHtml = `
-      <ul data-type="taskList">
-        <li data-type="taskItem" data-checked="false"><label><input type="checkbox"></label><div>Primera tarea</div></li>
-        <li data-type="taskItem" data-checked="false"><label><input type="checkbox"></label><div>Segunda tarea</div></li>
-        <li data-type="taskItem" data-checked="false"><label><input type="checkbox"></label><div>Nueva tarea...</div></li>
-      </ul>
-    `.trim();
-    onCreateNote({
-      title: 'Lista de Tareas',
-      note_type: 'tasks',
-      content: defaultTaskListHtml,
-      plain_text: 'Primera tarea\nSegunda tarea\nNueva tarea...',
-      notebook_id: notebook?.id || null
-    });
+    onCreateNote({ ...newTaskNote, notebook_id: notebook?.id || null });
   };
 
   const handleUploadImageNote = async (file: File) => {

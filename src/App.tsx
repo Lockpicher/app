@@ -88,6 +88,7 @@ import {
   AppBookmark,
   AppBookmarkCollection
 } from './lib/types';
+import { newTaskNote } from './lib/taskNote';
 import { 
   Loader2, 
   Menu, 
@@ -1848,21 +1849,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
         onNewNote={() => handleNewNote({ note_type: 'text', title: 'Nueva Nota' })}
         onNewVoiceNote={() => setIsGlobalVoiceModalOpen(true)}
         onNewCanvas={handleCreateCanvas}
-        onNewTaskNote={() => {
-          const defaultTaskListHtml = `
-            <ul data-type="taskList">
-              <li data-type="taskItem" data-checked="false"><label><input type="checkbox"></label><div>Primera tarea</div></li>
-              <li data-type="taskItem" data-checked="false"><label><input type="checkbox"></label><div>Segunda tarea</div></li>
-              <li data-type="taskItem" data-checked="false"><label><input type="checkbox"></label><div>Nueva tarea...</div></li>
-            </ul>
-          `.trim();
-          handleNewNote({
-            title: 'Lista de Tareas',
-            note_type: 'tasks',
-            content: defaultTaskListHtml,
-            plain_text: 'Primera tarea\nSegunda tarea\nNueva tarea...'
-          });
-        }}
+        onNewTaskNote={() => handleNewNote(newTaskNote)}
         onNewNotebook={() => {
           setEditingNotebook(null);
           setIsNotebookModalOpen(true);

@@ -103,6 +103,7 @@ import { AudioNode } from './tiptap/AudioNode';
 import { AudioInsertModal } from './AudioInsertModal';
 import { useAI } from '../context/AIContext';
 import { getNoteColor, noteColors } from '../lib/noteColors';
+import { repairLegacyTaskNote } from '../lib/taskNote';
 
 interface RichNoteEditorProps {
   note: AppNote;
@@ -316,8 +317,7 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
           trimmed.includes('<h3>') || 
           trimmed.includes('<img') || 
           trimmed.includes('<br') ||
-          trimmed.includes('<ul>') ||
-          trimmed.includes('<ol>')
+          /^<(?:ul|ol)(?:\s|>)/i.test(trimmed)
         ) {
           return trimmed;
         }
@@ -334,6 +334,14 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
     onSelectionUpdate: ({ editor: currentEditor }) => {
       const { from, to } = currentEditor.state.selection;
       lastSelectionRef.current = { from, to };
+    },
+    onCreate: ({ editor: currentEditor }) => {
+      if (note.note_type !== 'tasks') return;
+      const repaired = repairLegacyTaskNote(currentEditor.getJSON());
+      if (repaired) {
+        currentEditor.commands.setContent(repaired, { emitUpdate: false });
+        setSaveStatus('dirty');
+      }
     },
     onUpdate: ({ editor: currentEditor }) => {
       setSaveStatus('dirty');
