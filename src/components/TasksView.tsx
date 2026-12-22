@@ -223,12 +223,14 @@ export const TasksView: React.FC<TasksViewProps> = ({
   const weekOffset = (today.getDay() + 6) % 7;
   const weekStart = dayKey(shiftDay(-weekOffset));
   const weekEnd = dayKey(shiftDay(7 - weekOffset));
-  const taskDay = (task: AppTask) => {
-    const value = task.due_date || '';
+  const calendarDay = (value: string) => {
     if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
     const date = new Date(value);
     return Number.isFinite(date.getTime()) ? dayKey(date) : '';
   };
+  const taskDay = (task: AppTask) => calendarDay(task.due_date || '');
+  const scheduledDay = (task: AppTask) => calendarDay(task.scheduled_date || '');
+  const planDay = (task: AppTask) => scheduledDay(task) || taskDay(task);
   const dueLabel = (task: AppTask) => {
     const date = taskDay(task);
     return date ? new Date(date + 'T12:00:00').toLocaleDateString('es', {day: 'numeric', month: 'short'}) : 'Sin fecha';
@@ -266,8 +268,9 @@ export const TasksView: React.FC<TasksViewProps> = ({
     if (filterEisenhower !== 'all' && t.eisenhower !== filterEisenhower) return false;
     if (filterCategory !== 'all' && String(t.category_id || '') !== filterCategory) return false;
     
-    const date = taskDay(t);
-    if (filterDateScope === 'today' && (!date || date > todayKey || !isOpenTask(t))) return false;
+    const date = planDay(t);
+    if (filterDateScope === 'today' && (!isOpenTask(t) ||
+      !(isPastDue(t) || date === todayKey || taskDay(t) === todayKey))) return false;
     if (filterDateScope === 'inbox' && (date || !isOpenTask(t))) return false;
     if (filterDateScope === 'tomorrow' && date !== tomorrowKey) return false;
     if (filterDateScope === 'week' && (!date || date < weekStart || date >= weekEnd)) return false;
@@ -283,9 +286,18 @@ export const TasksView: React.FC<TasksViewProps> = ({
     }
     return true;
   });
-  const dayTasks = filterDateScope === 'today'
-    ? [...filteredTasks].sort((a, b) => taskDay(a).localeCompare(taskDay(b)))
-    : filteredTasks;
+  const priorityRank: Record<AppTask['priority'], number> = {urgent: 0, high: 1, medium: 2, low: 3};
+  const listGroups = filterDateScope === 'today'
+    ? [
+        { key: 'overdue', title: 'Vencidas', color: 'text-red-300', dot: 'bg-red-400',
+          status: null, quickCreate: false,
+          tasks: filteredTasks.filter(isPastDue).sort((a, b) => taskDay(a).localeCompare(taskDay(b))) },
+        { key: 'today', title: 'Para hoy', color: 'text-sky-300', dot: 'bg-sky-400',
+          status: 'todo' as TaskStatus, quickCreate: true,
+          tasks: filteredTasks.filter(task => !isPastDue(task)).sort((a, b) => priorityRank[a.priority] - priorityRank[b.priority]) },
+      ]
+    : columns.map(column => ({ key: column.id, title: column.title, color: column.color, dot: column.dot,
+        status: column.id, quickCreate: true, tasks: filteredTasks.filter(task => task.status === column.id) }));
 
   // Drag & Drop handlers (Kanban)
   const handleDragStart = (e: React.DragEvent, taskId: string) => {
@@ -338,7 +350,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
       status,
       priority: 'medium',
       lista_id: getActiveListIdForNewTask(),
-      ...(filterDateScope === 'today' ? { due_date: todayKey } : {})
+      ...(filterDateScope === 'today' ? { scheduled_date: todayKey } : {})
     });
     setQuickTitleByStatus(prev => ({ ...prev, [status]: '' }));
   };
@@ -374,10 +386,13 @@ export const TasksView: React.FC<TasksViewProps> = ({
         {columns.map(column => <option key={column.id} value={column.id}>{column.title}</option>)}
         {task.status === 'cancelled' && <option value="cancelled">Cancelada</option>}
       </select>
-      {isOpenTask(task) && taskDay(task) !== tomorrowKey && <button type="button" disabled={disabled}
+      {scheduledDay(task) && <span className="text-xs text-sky-300">
+        Plan: {new Date(scheduledDay(task) + 'T12:00:00').toLocaleDateString('es', {day: 'numeric', month: 'short'})}
+      </span>}
+      {isOpenTask(task) && scheduledDay(task) !== tomorrowKey && <button type="button" disabled={disabled}
         className="min-h-9 rounded-lg px-2 text-xs font-medium text-sky-300 hover:bg-[#252538]"
-        aria-label={'Mover a mañana: ' + task.title}
-        onClick={() => void updateQuickTask(task, {due_date: tomorrowKey})}>A mañana</button>}
+        aria-label={'Planificar para mañana: ' + task.title}
+        onClick={() => void updateQuickTask(task, {scheduled_date: tomorrowKey})}>Planificar mañana</button>}
     </div>;
   }
 
@@ -524,7 +539,10 @@ export const TasksView: React.FC<TasksViewProps> = ({
         <div className="px-3 sm:px-6 py-2 bg-[#14141c] border-b border-[#20202c] flex items-center justify-between flex-wrap gap-2 text-xs flex-shrink-0">
           <div className="flex min-w-0 flex-wrap items-center gap-1.5" aria-label="Fecha">
             {dateOptions.slice(0, 3).map(([id, label]) => <button type="button" key={id}
-              aria-pressed={filterDateScope === id} onClick={() => setFilterDateScope(id)}
+              aria-pressed={filterDateScope === id} onClick={() => {
+                setFilterDateScope(id);
+                if (id === 'today') setViewMode('list');
+              }}
               className={`min-h-10 rounded-lg px-2.5 text-xs ${filterDateScope === id ? 'bg-blue-600 text-white' : 'text-gray-300 hover:bg-[#20202e]'}`}>
               {label}
             </button>)}
@@ -857,11 +875,12 @@ export const TasksView: React.FC<TasksViewProps> = ({
             /* VISTA LISTA (CLICKUP STATUS-GROUPED COMPACT TABLE)  */
             /* ==================================================== */
             <div className="space-y-6">
-              {(filterDateScope === 'today' ? [{...columns[0], title: 'Hoy y vencidas'}] : columns).map((col) => {
-                const colTasks = filterDateScope === 'today' ? dayTasks : filteredTasks.filter(t => t.status === col.id);
+              {listGroups.map((col) => {
+                const colTasks = col.tasks;
+                const createStatus = col.status || 'todo';
 
                 return (
-                  <div key={col.id} className="bg-[#151520] rounded-xl border border-[#232332] overflow-hidden shadow-sm">
+                  <div key={col.key} className="bg-[#151520] rounded-xl border border-[#232332] overflow-hidden shadow-sm">
                     {/* Status Header */}
                     <div className="px-4 py-2.5 bg-[#191926] border-b border-[#252536] flex items-center justify-between">
                       <div className="flex items-center gap-2">
@@ -878,7 +897,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                     {/* Tasks Table */}
                     {colTasks.length === 0 ? (
                       <div className="p-4 text-center text-xs text-gray-500">
-                        {filterDateScope === 'today' ? 'No hay tareas de hoy ni vencidas con estos filtros.' : 'No hay tareas en este estado.'}
+                        {col.key === 'overdue' ? 'No hay tareas vencidas.' : col.key === 'today' ? 'No hay tareas para hoy con estos filtros.' : 'No hay tareas en este estado.'}
                       </div>
                     ) : (
                       <div className="divide-y divide-[#20202e]">
@@ -1096,27 +1115,27 @@ export const TasksView: React.FC<TasksViewProps> = ({
                     )}
 
                     {/* Quick Inline Add Task Footer */}
-                    <div className="p-2.5 bg-[#161622] border-t border-[#222232] flex items-center gap-2">
+                    {col.quickCreate && <div className="p-2.5 bg-[#161622] border-t border-[#222232] flex items-center gap-2">
                       <Plus className="w-3.5 h-3.5 text-gray-400 ml-2" />
                       <input
                         type="text"
-                        value={quickTitleByStatus[col.id] || ''}
-                        onChange={(e) => setQuickTitleByStatus(prev => ({ ...prev, [col.id]: e.target.value }))}
+                        value={quickTitleByStatus[createStatus] || ''}
+                        onChange={(e) => setQuickTitleByStatus(prev => ({ ...prev, [createStatus]: e.target.value }))}
                         onKeyDown={(e) => {
-                          if (e.key === 'Enter') handleQuickCreateTask(col.id);
+                          if (e.key === 'Enter') handleQuickCreateTask(createStatus);
                         }}
                         placeholder={`Añadir tarea rápida en ${col.title}... (Presiona Enter)`}
                         className="flex-1 bg-transparent text-xs text-white placeholder-gray-500 outline-none"
                       />
-                      {quickTitleByStatus[col.id] && (
+                      {quickTitleByStatus[createStatus] && (
                         <button
-                          onClick={() => handleQuickCreateTask(col.id)}
+                          onClick={() => handleQuickCreateTask(createStatus)}
                           className="px-2.5 py-1 bg-blue-600 hover:bg-blue-500 text-white rounded text-xs font-semibold"
                         >
                           Guardar
                         </button>
                       )}
-                    </div>
+                    </div>}
                   </div>
                 );
               })}
