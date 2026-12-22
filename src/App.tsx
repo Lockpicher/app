@@ -242,6 +242,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
   const Navigation = desktop ? DesktopSidebar : Sidebar;
   const StartPage = desktop ? DesktopHome : HomeView;
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [mobileCalendarDate, setMobileCalendarDate] = useState<string | null>(null);
   const [mobileCreate, setMobileCreate] = useState<'note' | 'task' | 'options' | null>(null);
   const dismissMobileCapture = useRef<(() => void) | null>(null);
 
@@ -781,7 +782,8 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
         audio_duration: initialData?.audio_duration || null,
         audio_transcription: initialData?.audio_transcription || null,
         thumbnail_url: initialData?.thumbnail_url || null,
-        para_category: initialData?.para_category || 'inbox'
+        para_category: initialData?.para_category || 'inbox',
+        properties: initialData?.properties
       });
 
       if (created) {
@@ -2132,6 +2134,20 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
             {/* Calendario Central Integrado */}
             {currentView === 'calendar' && (
               <CalendarView
+                mobileDate={mobileCalendarDate}
+                onMobileDateChange={setMobileCalendarDate}
+                dailyNotes={new Set(allNotes.flatMap(note =>
+                  !note.is_archived && typeof note.properties?.daily_date === 'string' ? [note.properties.daily_date as string] : []
+                ))}
+                onOpenDailyNote={async date => {
+                  const existing = allNotes.find(note => !note.is_archived && note.properties?.daily_date === date);
+                  if (existing) {
+                    await handleOpenNote(existing);
+                    return;
+                  }
+                  const label = new Date(date + 'T12:00:00').toLocaleDateString('es-CO', {dateStyle: 'long'});
+                  await handleNewNote({ title: label, category: 'Diario', properties: { daily_date: date } });
+                }}
                 tasks={tasks}
                 notes={notes}
                 projects={projects}

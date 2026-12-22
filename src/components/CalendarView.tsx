@@ -24,6 +24,18 @@ import {
 import { AppTask, AppNote, AppProject, AppReminder, AppObject, AppHabit, AppHabitLog, TaskPriority, TaskStatus, HabitLogStatus } from '../lib/types';
 import { calculateAge } from '../lib/birthdays';
 import { db } from '../lib/insforge';
+import { MobileCalendar } from './MobileCalendar';
+
+function localDay(date: Date) {
+  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+}
+
+function dayOf(value?: string | null) {
+  if (!value) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) ? localDay(date) : null;
+}
 
 type CalendarViewType = 'month' | 'week' | 'day' | 'agenda';
 
@@ -53,6 +65,10 @@ interface CalendarViewProps {
   onUpdateTask: (id: string, updates: Partial<AppTask>) => Promise<void>;
   onCreateTask: (task: Partial<AppTask>) => Promise<AppTask | null>;
   onEditTask: (task: AppTask) => void;
+  mobileDate: string | null;
+  onMobileDateChange: (date: string) => void;
+  dailyNotes: ReadonlySet<string>;
+  onOpenDailyNote: (date: string) => Promise<void>;
   onOpenNote?: (id: string) => void;
   onCreateNote?: (note: Partial<AppNote>) => Promise<void>;
   onOpenPerson?: (person: AppObject) => void;
@@ -70,11 +86,15 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   onUpdateTask,
   onCreateTask,
   onEditTask,
+  mobileDate,
+  onMobileDateChange,
+  dailyNotes,
+  onOpenDailyNote,
   onOpenNote,
   onCreateNote,
   onOpenPerson
 }) => {
-  const [currentDate, setCurrentDate] = useState(new Date());
+  const [currentDate, setCurrentDate] = useState(() => mobileDate ? new Date(mobileDate + 'T12:00:00') : new Date());
   const [viewType, setViewType] = useState<CalendarViewType>('month');
   
   // Mobile Tray Drawer State
@@ -93,7 +113,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
   // Quick creation modal
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-  const [createInitialDate, setCreateInitialDate] = useState<string>(new Date().toISOString().split('T')[0]);
+  const [createInitialDate, setCreateInitialDate] = useState<string>(localDay(new Date()));
   const [createType, setCreateType] = useState<'task' | 'reminder' | 'note'>('task');
   const [createTitle, setCreateTitle] = useState('');
   const [createDescription, setCreateDescription] = useState('');
@@ -160,7 +180,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
     if (showTasks) {
       tasks.forEach(t => {
-        const d = t.scheduled_date || (t.due_date ? t.due_date.split('T')[0] : null);
+        const d = dayOf(t.scheduled_date) || dayOf(t.due_date);
         if (d) {
           getBucket(d).tasks.push(t);
         }
@@ -169,28 +189,22 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
     if (showReminders) {
       reminders.forEach(r => {
-        if (r.remind_at) {
-          const d = r.remind_at.split('T')[0];
-          getBucket(d).reminders.push(r);
-        }
+        const d = dayOf(r.remind_at);
+        if (d) getBucket(d).reminders.push(r);
       });
     }
 
     if (showNotes) {
       notes.forEach(n => {
-        if (n.reminder_at) {
-          const d = n.reminder_at.split('T')[0];
-          getBucket(d).notes.push(n);
-        }
+        const d = dayOf(n.reminder_at);
+        if (d) getBucket(d).notes.push(n);
       });
     }
 
     if (showProjects) {
       projects.forEach(p => {
-        if (p.due_date) {
-          const d = p.due_date.split('T')[0];
-          getBucket(d).projects.push(p);
-        }
+        const d = dayOf(p.due_date);
+        if (d) getBucket(d).projects.push(p);
       });
     }
 
@@ -269,7 +283,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
   // Unscheduled tasks (Bandeja de pendientes sin fecha)
   const unscheduledTasks = useMemo(() => {
-    return tasks.filter(t => !t.scheduled_date && !t.due_date && t.status !== 'completed');
+    return tasks.filter(t => !t.scheduled_date && !t.due_date && t.status !== 'completed' && t.status !== 'cancelled');
   }, [tasks]);
 
   // Month grid generation (standard Monday to Sunday)
@@ -293,7 +307,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
       const prevDate = new Date(year, month - 1, d);
       days.push({
         date: prevDate,
-        dateString: prevDate.toISOString().split('T')[0],
+        dateString: localDay(prevDate),
         isCurrentMonth: false,
         dayNumber: d
       });
@@ -304,7 +318,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
       const thisDate = new Date(year, month, d);
       days.push({
         date: thisDate,
-        dateString: thisDate.toISOString().split('T')[0],
+        dateString: localDay(thisDate),
         isCurrentMonth: true,
         dayNumber: d
       });
@@ -316,7 +330,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
       const nextDate = new Date(year, month + 1, d);
       days.push({
         date: nextDate,
-        dateString: nextDate.toISOString().split('T')[0],
+        dateString: localDay(nextDate),
         isCurrentMonth: false,
         dayNumber: d
       });
@@ -340,7 +354,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
       d.setDate(startOfWeek.getDate() + i);
       days.push({
         date: d,
-        dateString: d.toISOString().split('T')[0],
+        dateString: localDay(d),
         dayNumber: d.getDate(),
         dayName: d.toLocaleDateString('es-ES', { weekday: 'short' })
       });
@@ -350,7 +364,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
   // Check if date is today
   const isToday = (dateString: string) => {
-    const today = new Date().toISOString().split('T')[0];
+    const today = localDay(new Date());
     return dateString === today;
   };
 
@@ -407,7 +421,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     try {
       setIsSubmitting(true);
       if (createType === 'task') {
-        await onCreateTask({
+        const task = await onCreateTask({
           title: createTitle.trim(),
           description: createDescription.trim() || undefined,
           scheduled_date: createInitialDate,
@@ -415,6 +429,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           status: 'todo',
           project_id: createProjectId || null
         });
+        if (!task) throw new Error('No se pudo crear la tarea.');
         showToast('Tarea creada y programada con éxito');
       } else if (createType === 'reminder') {
         const timePart = createTime || '09:00';
@@ -445,8 +460,86 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     }
   };
 
+  const todayKey = localDay(new Date());
+  const selectedMobileDay = mobileDate || todayKey;
+  function selectMobileDate(date: Date, key: string) {
+    setCurrentDate(date);
+    onMobileDateChange(key);
+  }
+
   return (
-    <div className="flex-1 flex flex-col h-full bg-[#14141c] text-gray-200 select-none overflow-hidden">
+    <div className="flex-1 flex flex-col h-full bg-[#14141c] text-gray-200 overflow-hidden">
+      <MobileCalendar month={monthYearLabel} days={monthGridDays} today={todayKey} selected={selectedMobileDay}
+        itemsByDate={itemsByDate} dailyNotes={dailyNotes} unscheduledCount={unscheduledTasks.length}
+        pick={selectMobileDate}
+        moveMonth={offset => {
+          const date = new Date(currentDate.getFullYear(), currentDate.getMonth() + offset, 1);
+          selectMobileDate(date, localDay(date));
+        }}
+        goToday={() => selectMobileDate(new Date(), todayKey)}
+        openUnscheduled={() => setIsMobileTrayOpen(true)}
+        openDailyNote={() => onOpenDailyNote(selectedMobileDay)}
+        addTask={() => {
+          setCreateType('task');
+          setCreateInitialDate(selectedMobileDay);
+          setIsCreateModalOpen(true);
+        }}
+        editTask={onEditTask} openNote={onOpenNote} toggleHabit={onToggleHabitLog} openPerson={onOpenPerson}
+      />
+        {/* Mobile Tray Modal/Drawer */}
+        {isMobileTrayOpen && (
+          <div className="konnect-mobile-sheet lg:hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex flex-col justify-end p-2">
+            <div className="bg-[#181824] border border-[#2c2c3e] rounded-t-2xl max-h-full min-h-0 flex flex-col p-4 shadow-2xl">
+              <div className="flex items-center justify-between pb-3 border-b border-[#252538]">
+                <span className="text-sm font-bold text-white flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 text-amber-400" />
+                  Tareas sin Fecha ({unscheduledTasks.length})
+                </span>
+                <button
+                  onClick={() => setIsMobileTrayOpen(false)}
+                  className="p-1 rounded-lg text-gray-400 hover:text-white"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="min-h-0 flex-1 overflow-y-auto py-3 space-y-2">
+                {unscheduledTasks.length === 0 ? (
+                  <p className="text-xs text-gray-400 text-center py-6">
+                    Todas las tareas están fechadas.
+                  </p>
+                ) : (
+                  unscheduledTasks.map(task => (
+                    <div
+                      key={task.id}
+                      className="p-3 bg-[#13131c] rounded-xl border border-[#252538] flex items-center justify-between gap-3 text-xs"
+                    >
+                      <button type="button" className="min-w-0 flex-1 rounded-md text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400"
+                        aria-label={'Editar tarea: ' + task.title}
+                        onClick={() => { setIsMobileTrayOpen(false); onEditTask(task); }}>
+                        <span className="block truncate font-semibold text-gray-200">{task.title}</span>
+                        <span className="text-[10px] text-sky-300">Editar</span>
+                        <span className="ml-2 text-[10px] uppercase text-gray-400">{task.priority}</span>
+                      </button>
+                      <button
+                        onClick={async () => {
+                          const todayStr = localDay(new Date());
+                          await onUpdateTask(task.id, { scheduled_date: todayStr });
+                          showToast(`Tarea programada para hoy`);
+                        }}
+                        className="px-2.5 py-1 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-[11px] font-semibold flex-shrink-0"
+                      >
+                        Agendar Hoy
+                      </button>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+
       {/* Toast Notification */}
       {toastMessage && (
         <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-2.5 bg-blue-600 text-white rounded-xl shadow-xl shadow-blue-900/40 border border-blue-400 text-xs font-semibold animate-fadeIn">
@@ -456,7 +549,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
       )}
 
       {/* Calendar Top Control Header */}
-      <header className="px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top,0px))] bg-[#171722] border-b border-[#252535] flex flex-wrap items-center justify-between gap-3 flex-shrink-0">
+      <header className="px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top,0px))] bg-[#171722] border-b border-[#252535] hidden lg:flex flex-wrap items-center justify-between gap-3 flex-shrink-0">
         {/* Navigation & Month Title */}
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-1 bg-[#1c1c28] p-1 rounded-xl border border-[#2c2c3e]">
@@ -584,7 +677,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           {/* Quick Create Button */}
           <button
             onClick={() => {
-              setCreateInitialDate(new Date().toISOString().split('T')[0]);
+              setCreateInitialDate(localDay(new Date()));
               setIsCreateModalOpen(true);
             }}
             className="flex items-center gap-1.5 px-3.5 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-semibold shadow-md shadow-blue-900/30 transition"
@@ -596,60 +689,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
       </header>
 
       {/* Main Calendar Body */}
-      <div className="flex-1 flex overflow-hidden relative">
-        {/* Mobile Tray Modal/Drawer */}
-        {isMobileTrayOpen && (
-          <div className="lg:hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex flex-col justify-end p-2">
-            <div className="bg-[#181824] border border-[#2c2c3e] rounded-t-2xl max-h-[75vh] flex flex-col p-4 shadow-2xl">
-              <div className="flex items-center justify-between pb-3 border-b border-[#252538]">
-                <span className="text-sm font-bold text-white flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 text-amber-400" />
-                  Tareas sin Fecha ({unscheduledTasks.length})
-                </span>
-                <button
-                  onClick={() => setIsMobileTrayOpen(false)}
-                  className="p-1 rounded-lg text-gray-400 hover:text-white"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-
-              <div className="flex-1 overflow-y-auto py-3 space-y-2">
-                {unscheduledTasks.length === 0 ? (
-                  <p className="text-xs text-gray-400 text-center py-6">
-                    Todas las tareas están fechadas.
-                  </p>
-                ) : (
-                  unscheduledTasks.map(task => (
-                    <div
-                      key={task.id}
-                      className="p-3 bg-[#13131c] rounded-xl border border-[#252538] flex items-center justify-between gap-3 text-xs"
-                    >
-                      <button type="button" className="min-w-0 flex-1 rounded-md text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400"
-                        aria-label={'Editar tarea: ' + task.title}
-                        onClick={() => { setIsMobileTrayOpen(false); onEditTask(task); }}>
-                        <span className="block truncate font-semibold text-gray-200">{task.title}</span>
-                        <span className="text-[10px] text-sky-300">Editar</span>
-                        <span className="ml-2 text-[10px] uppercase text-gray-400">{task.priority}</span>
-                      </button>
-                      <button
-                        onClick={async () => {
-                          const todayStr = new Date().toISOString().split('T')[0];
-                          await onUpdateTask(task.id, { scheduled_date: todayStr });
-                          showToast(`Tarea programada para hoy`);
-                        }}
-                        className="px-2.5 py-1 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-[11px] font-semibold flex-shrink-0"
-                      >
-                        Agendar Hoy
-                      </button>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-          </div>
-        )}
-
+      <div className="hidden lg:flex flex-1 overflow-hidden relative">
         {/* Left Desktop Pending Unscheduled Tray */}
         <div className="hidden lg:flex w-64 bg-[#121218] border-r border-[#222230] flex-col overflow-hidden">
           <div className="p-3 border-b border-[#222230] flex items-center justify-between">
@@ -1144,7 +1184,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   Plan del Día — {currentDate.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}
                 </h3>
                 <div className="space-y-2">
-                  {(itemsByDate.get(currentDate.toISOString().split('T')[0])?.tasks || []).map(t => (
+                  {(itemsByDate.get(localDay(currentDate))?.tasks || []).map(t => (
                     <div key={t.id} className="p-3 bg-[#13131c] rounded-xl border border-[#262638] flex items-center justify-between">
                       <span className="text-sm font-medium text-gray-200">{t.title}</span>
                       <span className="text-xs font-mono text-gray-400 uppercase">{t.priority}</span>
@@ -1159,8 +1199,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
       {/* Quick Item Creation Modal */}
       {isCreateModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
-          <div className="bg-[#171722] border border-[#2c2c3e] rounded-2xl w-full max-w-md p-4 sm:p-5 shadow-2xl animate-scaleIn">
+        <div className="konnect-mobile-sheet fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+          <div className="bg-[#171722] border border-[#2c2c3e] rounded-2xl w-full max-w-md max-h-full overflow-y-auto p-4 sm:p-5 shadow-2xl animate-scaleIn">
             <div className="flex items-center justify-between mb-4 border-b border-[#252538] pb-3">
               <div className="flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-blue-400" />
