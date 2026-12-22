@@ -52,6 +52,7 @@ interface CalendarViewProps {
   onToggleHabitLog?: (habitId: string, date: string, status?: HabitLogStatus) => Promise<void>;
   onUpdateTask: (id: string, updates: Partial<AppTask>) => Promise<void>;
   onCreateTask: (task: Partial<AppTask>) => Promise<AppTask | null>;
+  onEditTask: (task: AppTask) => void;
   onOpenNote?: (id: string) => void;
   onCreateNote?: (note: Partial<AppNote>) => Promise<void>;
   onOpenPerson?: (person: AppObject) => void;
@@ -68,6 +69,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   onToggleHabitLog,
   onUpdateTask,
   onCreateTask,
+  onEditTask,
   onOpenNote,
   onCreateNote,
   onOpenPerson
@@ -623,10 +625,13 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                       key={task.id}
                       className="p-3 bg-[#13131c] rounded-xl border border-[#252538] flex items-center justify-between gap-3 text-xs"
                     >
-                      <div className="overflow-hidden">
-                        <p className="font-semibold text-gray-200 truncate">{task.title}</p>
-                        <span className="text-[10px] text-gray-400 uppercase font-mono">{task.priority}</span>
-                      </div>
+                      <button type="button" className="min-w-0 flex-1 rounded-md text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400"
+                        aria-label={'Editar tarea: ' + task.title}
+                        onClick={() => { setIsMobileTrayOpen(false); onEditTask(task); }}>
+                        <span className="block truncate font-semibold text-gray-200">{task.title}</span>
+                        <span className="text-[10px] text-sky-300">Editar</span>
+                        <span className="ml-2 text-[10px] uppercase text-gray-400">{task.priority}</span>
+                      </button>
                       <button
                         onClick={async () => {
                           const todayStr = new Date().toISOString().split('T')[0];
@@ -661,18 +666,23 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               </p>
             ) : (
               unscheduledTasks.map(task => (
-                <div
+                <button
                   key={task.id}
+                  type="button"
                   draggable
+                  aria-label={'Editar tarea: ' + task.title}
+                  onClick={() => onEditTask(task)}
                   onDragStart={(e) => handleDragStart(e, task.id, 'task')}
-                  className="p-2.5 bg-[#181824] hover:bg-[#202030] rounded-xl border border-[#29293a] cursor-grab active:cursor-grabbing transition shadow-sm text-xs"
+                  onDragEnd={() => { setDraggedItem(null); setDragOverDay(null); }}
+                  className="block w-full p-2.5 text-left bg-[#181824] hover:bg-[#202030] rounded-xl border border-[#29293a] cursor-grab active:cursor-grabbing transition shadow-sm text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400"
                 >
-                  <p className="font-semibold text-gray-200 truncate">{task.title}</p>
-                  <div className="flex items-center justify-between mt-1.5 text-[10px] text-gray-400 font-mono">
+                  <span className="block truncate font-semibold text-gray-200">{task.title}</span>
+                  <span className="mt-1.5 flex flex-wrap items-center justify-between gap-1 text-[10px]">
                     <span className="text-amber-400">Arrastra al calendario</span>
-                    <span className="uppercase">{task.priority}</span>
-                  </div>
-                </div>
+                    <span className="text-sky-300">Editar</span>
+                  </span>
+                  <span className="text-[10px] uppercase text-gray-400">{task.priority}</span>
+                </button>
               ))
             )}
           </div>

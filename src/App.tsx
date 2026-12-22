@@ -2138,6 +2138,10 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
                 onToggleHabitLog={handleToggleHabitLog}
                 onUpdateTask={handleUpdateTask}
                 onCreateTask={handleCreateTask}
+                onEditTask={task => {
+                  setGlobalEditingTask(task);
+                  setIsGlobalTaskModalOpen(true);
+                }}
                 onOpenNote={(id: string) => {
                   const note = notes.find(n => n.id === id);
                   if (note) handleOpenNote(note);
@@ -2489,7 +2493,9 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
         categories={categories}
         onSave={async (taskData) => {
           if (globalEditingTask?.id) {
-            await handleUpdateTask(globalEditingTask.id, taskData);
+            // The global editor does not receive the workspace list options.
+            const { lista_id: _listId, ...changes } = taskData;
+            await handleUpdateTask(globalEditingTask.id, changes);
           } else {
             await handleCreateTask(taskData);
           }
