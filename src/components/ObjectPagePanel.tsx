@@ -149,6 +149,14 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
   const [isLoadingLinks, setIsLoadingLinks] = useState(false);
   const [isLinkSelectorOpen, setIsLinkSelectorOpen] = useState(false);
   const [linkInitialQuery, setLinkInitialQuery] = useState('');
+  const pageLinkRange = useRef<{ from: number; to: number } | null>(null);
+  const pageRevision = useRef(0);
+  const isPage = object.object_type === 'page';
+
+  const updatePageSaveStatus = (status: 'saved' | 'saving' | 'dirty') => {
+    if (status === 'dirty') pageRevision.current += 1;
+    setSaveStatus(status);
+  };
   const [isAudioModalOpen, setIsAudioModalOpen] = useState(false);
 
   // Interactions (timeline)
@@ -260,7 +268,7 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
   // TipTap Note Content Editor inside Object
   const editor = useEditor({
     extensions: [
-      StarterKit.configure({ heading: { levels: [1, 2, 3] } }),
+      StarterKit.configure({ heading: { levels: [1, 2, 3] }, link: false, underline: false }),
       Underline,
       Highlight.configure({ multicolor: true }),
       Table.configure({ resizable: true }),
@@ -341,6 +349,19 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
       }
     },
     onUpdate: ({ editor: curEditor }) => {
+      if (isPage) {
+        updatePageSaveStatus('dirty');
+        const { $from, from, empty } = curEditor.state.selection;
+        if (!empty || !$from.parent.isTextblock || curEditor.isActive('link')) return;
+        const before = $from.parent.textBetween(0, $from.parentOffset, '', '\uFFFC');
+        const trigger = before.match(/(?:^|\s)(\[\[([^\]\n]{0,24})|@([^\s@]{0,19}))$/);
+        if (trigger) {
+          pageLinkRange.current = { from: from - trigger[1].length, to: from };
+          setLinkInitialQuery((trigger[2] ?? trigger[3]).trim());
+          setIsLinkSelectorOpen(true);
+        }
+        return;
+      }
       setSaveStatus('dirty');
 
       // Trigger universal link on [[ or @
@@ -387,7 +408,7 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
     }
     if (editor && object?.content !== undefined) {
       if (editor.getHTML() !== object.content) {
-        editor.commands.setContent(object.content || '');
+        editor.commands.setContent(object.content || '', { emitUpdate: false });
       }
     }
   }, [object.id]);
@@ -436,7 +457,8 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
   }, [saveStatus, title, description, properties, thumbnailUrl]);
 
   const handleSave = async () => {
-    if (isSaving) return;
+    if (isSaving) return false;
+    const revision = pageRevision.current;
     try {
       setIsSaving(true);
       setSaveStatus('saving');
@@ -452,7 +474,7 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
         } : {})
       };
 
-      const updated = await onUpdate(object.id, {
+      await onUpdate(object.id, {
         title: title.trim() || 'Objeto sin título',
         description: description.trim() || undefined,
         content: htmlContent,
@@ -472,19 +494,62 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
         }
       }
 
-      setSaveStatus('saved');
+      const saved = revision === pageRevision.current;
+      setSaveStatus(saved ? 'saved' : 'dirty');
+      return saved;
     } catch (err: any) {
       console.error('Error saving object:', err);
       setSaveStatus('dirty');
+      return false;
     } finally {
       setIsSaving(false);
     }
   };
 
+  const openPageLinkSelector = () => {
+    if (!editor) return;
+    const { from, to } = editor.state.selection;
+    pageLinkRange.current = { from, to };
+    setLinkInitialQuery('');
+    setIsLinkSelectorOpen(true);
+  };
+
+  const closePanel = async () => {
+    if (isPage && saveStatus !== 'saved' && !await handleSave()) return;
+    onClose();
+  };
+
+  const followPageLink = async (id: string, type: string) => {
+    const target = type === 'object' ? allObjects.find(item => item.id === id) : undefined;
+    if (!target && !onNavigateToEntity) return;
+    if (saveStatus !== 'saved' && !await handleSave()) return;
+    if (target && onNavigateToObject) {
+      onNavigateToObject(target);
+      return;
+    }
+    onClose();
+    onNavigateToEntity?.(id, type);
+  };
+
   // Link selector callback
   const handleSelectLink = async (item: UniversalLinkItem, relationLabel = 'related') => {
     try {
-      await db.createUniversalLink(object.id, 'object', item.id, item.type, relationLabel);
+      const link = await db.createUniversalLink(object.id, 'object', item.id, item.type, relationLabel);
+      if (isPage) {
+        if (!link) throw new Error('No se pudo crear el vínculo.');
+        const range = pageLinkRange.current;
+        pageLinkRange.current = null;
+        if (editor && range) {
+          const label = editor.state.doc.textBetween(range.from, range.to);
+          const text = label && !label.startsWith('[[') && !label.startsWith('@') ? label : item.title;
+          editor.chain().focus().insertContentAt(range, [
+            { type: 'text', text, marks: [{ type: 'link', attrs: { href: `#entity/${item.type}/${item.id}` } }] },
+            { type: 'text', text: ' ' }
+          ]).run();
+        }
+        await loadLinks();
+        return;
+      }
       await loadLinks();
 
       // If TipTap has an open cursor, insert chip if user was typing [[
@@ -506,6 +571,7 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
       }
     } catch (err) {
       console.error('Error creating link:', err);
+      if (isPage) alert('No se pudo crear el vínculo. Inténtalo de nuevo.');
     }
   };
 
@@ -665,13 +731,14 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
       aria-label={`Página de ${title}`}
     >
       {/* Backdrop */}
-      <div className="hidden lg:block absolute inset-0 cursor-pointer" onClick={onClose} />
+      <div className="hidden lg:block absolute inset-0 cursor-pointer" onClick={closePanel} />
 
       {/* Main Panel Container: Fullscreen on mobile, 85vw/90vw split on desktop */}
       <div 
         className="relative w-full lg:w-[85vw] xl:w-[75vw] 2xl:w-[70vw] h-full bg-[#121217] border-l border-[#242436] flex flex-col shadow-2xl overflow-hidden select-none"
         style={{
-          paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 8px)'
+          paddingTop: isPage ? 'var(--safe-area-inset-top, env(safe-area-inset-top, 0px))' : undefined,
+          paddingBottom: 'calc(var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)) + 8px)'
         }}
       >
         {/* Top Sticky Bar: Back, Status, and Delete */}
@@ -679,7 +746,7 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
-              onClick={onClose}
+              onClick={closePanel}
               className="p-1.5 rounded-lg text-gray-400 hover:text-white bg-[#1e1e2c] transition"
               title="Volver"
               aria-label="Cerrar panel"
@@ -705,7 +772,7 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
 
           <div className="flex items-center gap-2 flex-shrink-0">
             {/* Auto-save status */}
-            <span className="text-xs text-gray-400 font-mono hidden sm:inline">
+            <span className="text-xs text-gray-400 font-mono">
               {saveStatus === 'saved' && <span className="text-emerald-400">Guardado</span>}
               {saveStatus === 'saving' && <span className="text-blue-400 animate-pulse">Guardando...</span>}
               {saveStatus === 'dirty' && <span className="text-amber-400">Pendiente</span>}
@@ -735,7 +802,7 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
 
             <button
               type="button"
-              onClick={onClose}
+              onClick={closePanel}
               className="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-[#20202e] transition"
               title="Cerrar"
             >
@@ -949,28 +1016,28 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
               />
             </div>
           ) : object.object_type === 'page' ? (
-            <div className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-6xl mx-auto">
+            <div className="p-3 sm:p-6 lg:p-8 space-y-6 max-w-6xl mx-auto">
               <PageDocumentView
                 object={object}
                 properties={properties}
                 onPropertyChange={(key, val) => {
                   setProperties(prev => ({ ...prev, [key]: val }));
-                  setSaveStatus('dirty');
+                  updatePageSaveStatus('dirty');
                 }}
                 title={title}
                 onTitleChange={(newTitle) => {
                   setTitle(newTitle);
-                  setSaveStatus('dirty');
+                  updatePageSaveStatus('dirty');
                 }}
                 description={description}
                 onDescriptionChange={(newDesc) => {
                   setDescription(newDesc);
-                  setSaveStatus('dirty');
+                  updatePageSaveStatus('dirty');
                 }}
                 thumbnailUrl={thumbnailUrl}
                 onThumbnailUrlChange={(newUrl) => {
                   setThumbnailUrl(newUrl);
-                  setSaveStatus('dirty');
+                  updatePageSaveStatus('dirty');
                 }}
                 editor={editor}
                 editorImageInputRef={editorImageInputRef}
@@ -985,10 +1052,12 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
                 outgoingLinks={outgoingLinks}
                 incomingLinks={incomingLinks}
                 onOpenLinkSelector={() => setIsLinkSelectorOpen(true)}
+                onInsertObjectLink={openPageLinkSelector}
+                onFollowObjectLink={followPageLink}
                 onOpenNote={onOpenNote}
                 onNavigateToObject={onNavigateToObject}
                 onNavigateToEntity={onNavigateToEntity}
-                onSaveStatusChange={setSaveStatus}
+                onSaveStatusChange={updatePageSaveStatus}
                 onOpenAudioModal={() => setIsAudioModalOpen(true)}
               />
             </div>
@@ -1904,7 +1973,11 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
       {/* Universal Link Selector Modal */}
       <UniversalLinkSelectorModal
         isOpen={isLinkSelectorOpen}
-        onClose={() => setIsLinkSelectorOpen(false)}
+        onClose={() => {
+          pageLinkRange.current = null;
+          setLinkInitialQuery('');
+          setIsLinkSelectorOpen(false);
+        }}
         initialQuery={linkInitialQuery}
         onSelect={handleSelectLink}
         notes={notes}

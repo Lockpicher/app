@@ -66,6 +66,8 @@ interface ObjectsViewProps {
   onOpenNote?: (note: AppNote) => void;
   onNavigateToEntity?: (id: string, type: string) => void;
   activeType?: string;
+  openObjectId?: string | null;
+  onOpenObjectHandled?: () => void;
   onSelectType?: (typeId: string) => void;
   customTypes?: ObjectTypeDefinition[];
   onCustomTypesChange?: (types: ObjectTypeDefinition[]) => void;
@@ -87,6 +89,8 @@ export const ObjectsView: React.FC<ObjectsViewProps> = ({
   onOpenNote,
   onNavigateToEntity,
   activeType,
+  openObjectId,
+  onOpenObjectHandled,
   onSelectType,
   customTypes: externalCustomTypes,
   onCustomTypesChange
@@ -120,6 +124,14 @@ export const ObjectsView: React.FC<ObjectsViewProps> = ({
   const [isCreatingObject, setIsCreatingObject] = useState(false);
   const [isTypeBuilderOpen, setIsTypeBuilderOpen] = useState(false);
   const [selectedDetailObject, setSelectedDetailObject] = useState<AppObject | null>(null);
+
+  useEffect(() => {
+    if (!openObjectId) return;
+    const object = objects.find(item => item.id === openObjectId);
+    if (!object) return;
+    setSelectedDetailObject(object);
+    onOpenObjectHandled?.();
+  }, [openObjectId, objects, onOpenObjectHandled]);
 
   // Custom object types from InsForge
   const [internalCustomTypes, setInternalCustomTypes] = useState<ObjectTypeDefinition[]>([]);
@@ -214,10 +226,7 @@ export const ObjectsView: React.FC<ObjectsViewProps> = ({
     try {
       setIsUploadingNewFiles(true);
 
-      // Default rich starter content for pages
-      const defaultContent = newType === 'page' 
-        ? `<h1>${newTitle.trim()}</h1><p>${newDescription.trim() || 'Comienza a escribir tu contenido enriquecido...'}</p>`
-        : undefined;
+      const defaultContent = newType === 'page' ? '<p></p>' : undefined;
 
       const payload: Partial<AppObject> = {
         title: newTitle.trim(),

@@ -86,6 +86,8 @@ export interface PageDocumentViewProps {
   outgoingLinks: AppLink[];
   incomingLinks: AppLink[];
   onOpenLinkSelector: () => void;
+  onInsertObjectLink: () => void;
+  onFollowObjectLink: (id: string, type: string) => void;
   onOpenNote?: (note: AppNote) => void;
   onNavigateToObject?: (object: AppObject) => void;
   onNavigateToEntity?: (id: string, type: string) => void;
@@ -127,6 +129,8 @@ export const PageDocumentView: React.FC<PageDocumentViewProps> = ({
   outgoingLinks,
   incomingLinks,
   onOpenLinkSelector,
+  onInsertObjectLink,
+  onFollowObjectLink,
   onOpenNote,
   onNavigateToObject,
   onNavigateToEntity,
@@ -161,8 +165,6 @@ export const PageDocumentView: React.FC<PageDocumentViewProps> = ({
 
   // Editor Display mode
   const [isFullWidth, setIsFullWidth] = useState(false);
-  const [isTableMenuOpen, setIsTableMenuOpen] = useState(false);
-  const [isUploadingPastedImage, setIsUploadingPastedImage] = useState(false);
   const coverInputRef = useRef<HTMLInputElement | null>(null);
 
   // Sync urlInput when properties change
@@ -181,17 +183,6 @@ export const PageDocumentView: React.FC<PageDocumentViewProps> = ({
     }
   }, [sourceUrl]);
 
-  // Editor stats
-  const editorStats = useMemo(() => {
-    if (!editor) return { words: 0, characters: 0, readingTime: 1 };
-    const text = editor.getText();
-    const words = text.trim() ? text.trim().split(/\s+/).length : 0;
-    const characters = text.length;
-    const readingTime = Math.max(1, Math.ceil(words / 200));
-    return { words, characters, readingTime };
-  }, [editor?.getText()]);
-
-  // Copy source URL
   const handleCopyUrl = () => {
     if (sourceUrl) {
       navigator.clipboard.writeText(sourceUrl);
@@ -424,79 +415,15 @@ export const PageDocumentView: React.FC<PageDocumentViewProps> = ({
         className="hidden"
       />
 
-      {/* ==================================================== */}
-      {/* 1. CABECERA PRINCIPAL DEL DOCUMENTO / PÁGINA */}
-      {/* ==================================================== */}
-      <div className="bg-[#181824] border border-[#2b2b3d] rounded-2xl sm:rounded-3xl p-5 sm:p-7 shadow-xl relative overflow-hidden space-y-5">
-        {/* Cover Image (if present or trigger to add) */}
-        {thumbnailUrl ? (
-          <div className="relative w-full h-48 sm:h-64 rounded-2xl overflow-hidden border border-[#2b2b3e] group bg-[#12121c] shadow-inner">
-            <img loading="lazy" decoding="async" src={thumbnailUrl}
-              alt={title}
-              className="w-full h-full object-cover"
-            />
-            <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center gap-3">
-              <button
-                type="button"
-                onClick={() => coverInputRef.current?.click()}
-                className="px-3 py-1.5 bg-black/70 hover:bg-black text-white text-xs font-medium rounded-xl border border-white/20 transition flex items-center gap-1.5 shadow"
-              >
-                <Camera className="w-3.5 h-3.5" />
-                <span>Cambiar portada</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  onThumbnailUrlChange('');
-                  onPropertyChange('cover_url', '');
-                  onSaveStatusChange('dirty');
-                }}
-                className="px-3 py-1.5 bg-red-950/80 hover:bg-red-900 text-red-200 text-xs font-medium rounded-xl border border-red-700/50 transition flex items-center gap-1.5 shadow"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>Quitar portada</span>
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div className="flex items-center justify-between border-b border-[#262638] pb-3">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-indigo-400 flex items-center gap-1.5">
-              <FileText className="w-4 h-4" />
-              <span>Documento / Página Web</span>
-            </span>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => coverInputRef.current?.click()}
-                className="text-xs text-gray-400 hover:text-white flex items-center gap-1.5 px-2.5 py-1 rounded-lg hover:bg-[#222232] transition"
-              >
-                <Camera className="w-3.5 h-3.5" />
-                <span>Añadir portada</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setImportUrl(sourceUrl);
-                  setIsImportModalOpen(true);
-                }}
-                className="text-xs text-indigo-300 bg-indigo-950/60 hover:bg-indigo-900/80 border border-indigo-700/40 px-3 py-1 rounded-xl font-medium transition flex items-center gap-1.5 shadow-sm"
-              >
-                <Globe className="w-3.5 h-3.5 text-indigo-400" />
-                <span>Importar página web</span>
-              </button>
-            </div>
-          </div>
-        )}
-
+      <div className={`min-w-0 ${isFullWidth ? 'w-full' : 'mx-auto max-w-4xl'}`}>
         {/* Title & Subtitle */}
         <div className="space-y-1">
           <input
             type="text"
             value={title}
             onChange={e => onTitleChange(e.target.value)}
-            placeholder="Título del documento..."
+            aria-label="Título de la página"
+            placeholder="Página sin título"
             className="w-full text-2xl sm:text-3xl md:text-4xl font-extrabold text-white bg-transparent border-0 border-b border-transparent hover:border-[#38384f] focus:border-indigo-500 outline-none pb-1 transition placeholder-gray-600 font-serif leading-tight"
           />
           <input
@@ -507,130 +434,10 @@ export const PageDocumentView: React.FC<PageDocumentViewProps> = ({
               onPropertyChange('subtitulo', e.target.value);
               onSaveStatusChange('dirty');
             }}
-            placeholder="Subtítulo, bajada o contexto breve..."
+            aria-label="Subtítulo"
+            placeholder="Subtítulo opcional"
             className="w-full text-xs sm:text-sm text-gray-400 bg-transparent border-0 border-b border-transparent hover:border-[#38384f] focus:border-indigo-500 outline-none py-1 transition placeholder-gray-600"
           />
-        </div>
-
-        {/* URL de Origen Bar */}
-        <div className="bg-[#12121b] border border-[#2b2b3e] rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-2 flex-1 min-w-0">
-            <Globe className="w-4 h-4 text-indigo-400 flex-shrink-0" />
-            <span className="text-[11px] font-semibold text-gray-400 whitespace-nowrap">
-              URL de origen:
-            </span>
-            <input
-              type="url"
-              value={urlInput}
-              onChange={e => setUrlInput(e.target.value)}
-              onBlur={() => handleSaveSourceUrl(urlInput)}
-              onKeyDown={e => {
-                if (e.key === 'Enter') handleSaveSourceUrl(urlInput);
-              }}
-              placeholder="https://ejemplo.com/articulo-original"
-              className="flex-1 text-xs text-indigo-200 bg-transparent outline-none placeholder-gray-600 font-mono truncate"
-            />
-          </div>
-
-          <div className="flex items-center gap-1.5 flex-shrink-0 self-end sm:self-auto">
-            {sourceDomain && (
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#1e1e2d] text-gray-300 border border-[#303046] font-mono mr-1">
-                {siteName || sourceDomain}
-              </span>
-            )}
-
-            {sourceUrl && (
-              <>
-                <button
-                  type="button"
-                  onClick={handleOpenSourceUrl}
-                  className="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-[#20202e] transition"
-                  title="Abrir página original en otra pestaña"
-                >
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleCopyUrl}
-                  className="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-[#20202e] transition"
-                  title="Copiar enlace original"
-                >
-                  {isCopiedUrl ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleFetchMetadata(sourceUrl)}
-                  disabled={isFetchingMetadata}
-                  className="px-2.5 py-1 rounded-lg bg-indigo-950/60 hover:bg-indigo-900/80 text-indigo-300 border border-indigo-700/40 text-[11px] font-medium transition flex items-center gap-1"
-                  title="Completar título, resumen y portada con los metadatos de la URL"
-                >
-                  {isFetchingMetadata ? <Loader2 className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />}
-                  <span>Metadatos</span>
-                </button>
-              </>
-            )}
-
-            {!thumbnailUrl && (
-              <button
-                type="button"
-                onClick={() => {
-                  setImportUrl(urlInput || sourceUrl);
-                  setIsImportModalOpen(true);
-                }}
-                className="px-2.5 py-1 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-[11px] font-semibold transition flex items-center gap-1 shadow"
-              >
-                <Download className="w-3 h-3" />
-                <span>Importar texto</span>
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Feedback alert after fetching metadata */}
-        {metadataFeedback && (
-          <div className="text-xs px-3 py-2 rounded-xl bg-emerald-950/50 border border-emerald-800/40 text-emerald-300 flex items-center gap-2 animate-fadeIn">
-            <Check className="w-3.5 h-3.5" />
-            <span>{metadataFeedback}</span>
-          </div>
-        )}
-
-        {/* Summary Field */}
-        <div>
-          <label className="text-[10px] font-semibold uppercase tracking-wider text-gray-400 block mb-1">
-            Resumen o Idea Principal
-          </label>
-          <textarea
-            value={summary}
-            onChange={e => {
-              onDescriptionChange(e.target.value);
-              onPropertyChange('summary', e.target.value);
-              onPropertyChange('resumen', e.target.value);
-              onSaveStatusChange('dirty');
-            }}
-            placeholder="Resumen ejecutivo del documento o artículo..."
-            rows={2}
-            className="w-full text-xs text-gray-300 bg-[#12121b] border border-[#2b2b3e] rounded-xl p-2.5 focus:border-indigo-500 outline-none resize-y leading-relaxed"
-          />
-        </div>
-
-        {/* Document Stats & Metadata Bar */}
-        <div className="flex items-center justify-between text-[11px] text-gray-500 pt-1 border-t border-[#222232] flex-wrap gap-2">
-          <div className="flex items-center gap-3">
-            <span className="flex items-center gap-1">
-              <BookOpen className="w-3.5 h-3.5" />
-              <span>{editorStats.words} palabras ({editorStats.readingTime} min de lectura)</span>
-            </span>
-            <span className="hidden sm:inline">•</span>
-            <span className="hidden sm:inline">{editorStats.characters} caracteres</span>
-          </div>
-
-          <div className="flex items-center gap-2 font-mono text-[10px]">
-            <span>Creado: {new Date(object.created_at).toLocaleDateString()}</span>
-            <span>•</span>
-            <span>Editado: {new Date(object.updated_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
-          </div>
         </div>
       </div>
 
@@ -648,7 +455,7 @@ export const PageDocumentView: React.FC<PageDocumentViewProps> = ({
             }`}
           >
             <FileText className="w-4 h-4" />
-            <span>Documento</span>
+            <span>Contenido</span>
           </button>
 
           <button
@@ -721,7 +528,7 @@ export const PageDocumentView: React.FC<PageDocumentViewProps> = ({
         <div className={`space-y-3 ${isFullWidth ? 'w-full' : 'max-w-4xl mx-auto'}`}>
           {/* TipTap Advanced Formatting Toolbar */}
           {editor && (
-            <div className="sticky top-0 z-20 bg-[#161622]/95 backdrop-blur-md border border-[#2b2b3d] rounded-2xl p-1.5 flex items-center gap-1 flex-wrap shadow-lg">
+            <div aria-label="Herramientas del documento" role="group" className="sticky top-0 z-20 bg-[#161622]/95 backdrop-blur-md border border-[#2b2b3d] rounded-2xl p-1.5 flex items-center gap-1 flex-wrap shadow-lg">
               {/* Headings */}
               <button
                 type="button"
@@ -877,6 +684,11 @@ export const PageDocumentView: React.FC<PageDocumentViewProps> = ({
                 <LinkIcon className="w-4 h-4" />
               </button>
 
+              <button type="button" onClick={onInsertObjectLink}
+                className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-indigo-200 hover:bg-[#252538]">
+                <Share2 className="size-4" />Vincular objeto
+              </button>
+
               {/* Image Upload Trigger */}
               <button
                 type="button"
@@ -932,26 +744,19 @@ export const PageDocumentView: React.FC<PageDocumentViewProps> = ({
             onTableDeleted={() => onSaveStatusChange('dirty')}
           />
 
-          {/* Paste & Drop Helper Notification */}
-          {isUploadingPastedImage && (
-            <div className="p-3 bg-indigo-950/50 border border-indigo-700/50 rounded-xl text-xs text-indigo-300 flex items-center gap-2 animate-pulse">
-              <Loader2 className="w-4 h-4 animate-spin" />
-              <span>Subiendo imagen del portapapeles a Cloudflare R2...</span>
-            </div>
-          )}
-
-          {/* Contextual Table Management Toolbar */}
-          <TableToolbar
-            editor={editor}
-            className="rounded-xl border border-[#2b2b3d] shadow-lg mb-3"
-            onTableDeleted={() => onSaveStatusChange('dirty')}
-          />
-
           {/* Document Content Canvas */}
-          <div className="bg-[#181824] border border-[#2b2b3d] rounded-2xl sm:rounded-3xl p-5 sm:p-8 md:p-10 shadow-xl min-h-[600px] transition-all">
+          <div className="bg-[#181824] border border-[#2b2b3d] rounded-2xl sm:rounded-3xl p-3 sm:p-7 md:p-9 min-h-[45dvh] transition-all">
             {editor ? (
               <EditorContent
                 editor={editor}
+                onClick={event => {
+                  if (!(event.target instanceof Element)) return;
+                  const href = event.target.closest('a')?.getAttribute('href');
+                  const match = href?.match(/^#entity\/([a-z]+)\/([\w-]+)$/);
+                  if (!match) return;
+                  event.preventDefault();
+                  onFollowObjectLink(match[2], match[1]);
+                }}
                 className="prose prose-invert max-w-none focus:outline-none text-sm leading-relaxed"
               />
             ) : (
@@ -973,6 +778,140 @@ export const PageDocumentView: React.FC<PageDocumentViewProps> = ({
             <Tag className="w-4 h-4 text-indigo-400" />
             <span>Propiedades del Documento</span>
           </h3>
+
+        {/* Cover Image (if present or trigger to add) */}
+        {thumbnailUrl && (
+          <div className="relative w-full h-48 sm:h-64 rounded-2xl overflow-hidden border border-[#2b2b3e] group bg-[#12121c] shadow-inner">
+            <img loading="lazy" decoding="async" src={thumbnailUrl}
+              alt={title}
+              className="w-full h-full object-cover"
+            />
+            <div className="absolute inset-0 bg-black/40 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition flex items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => coverInputRef.current?.click()}
+                className="px-3 py-1.5 bg-black/70 hover:bg-black text-white text-xs font-medium rounded-xl border border-white/20 transition flex items-center gap-1.5 shadow"
+              >
+                <Camera className="w-3.5 h-3.5" />
+                <span>Cambiar portada</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onThumbnailUrlChange('');
+                  onPropertyChange('cover_url', '');
+                  onSaveStatusChange('dirty');
+                }}
+                className="px-3 py-1.5 bg-red-950/80 hover:bg-red-900 text-red-200 text-xs font-medium rounded-xl border border-red-700/50 transition flex items-center gap-1.5 shadow"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Quitar portada</span>
+              </button>
+            </div>
+          </div>
+        )}
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => coverInputRef.current?.click()}
+              className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#303046] px-3 text-sm text-gray-200">
+              <Camera className="size-4" />{thumbnailUrl ? 'Cambiar portada' : 'Añadir portada'}
+            </button>
+            <button type="button" onClick={() => {
+              setImportUrl(urlInput || sourceUrl);
+              setIsImportModalOpen(true);
+            }} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-indigo-600 px-3 text-sm text-white">
+              <Download className="size-4" />Importar página web
+            </button>
+          </div>
+        {/* URL de Origen Bar */}
+        <div className="bg-[#12121b] border border-[#2b2b3e] rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2 flex-1 min-w-0">
+            <Globe className="w-4 h-4 text-indigo-400 flex-shrink-0" />
+            <span className="text-[11px] font-semibold text-gray-400 whitespace-nowrap">
+              URL de origen:
+            </span>
+            <input
+              type="url"
+              value={urlInput}
+              onChange={e => setUrlInput(e.target.value)}
+              onBlur={() => handleSaveSourceUrl(urlInput)}
+              onKeyDown={e => {
+                if (e.key === 'Enter') handleSaveSourceUrl(urlInput);
+              }}
+              placeholder="https://ejemplo.com/articulo-original"
+              className="flex-1 text-xs text-indigo-200 bg-transparent outline-none placeholder-gray-600 font-mono truncate"
+            />
+          </div>
+
+          <div className="flex items-center gap-1.5 flex-shrink-0 self-end sm:self-auto">
+            {sourceDomain && (
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#1e1e2d] text-gray-300 border border-[#303046] font-mono mr-1">
+                {siteName || sourceDomain}
+              </span>
+            )}
+
+            {sourceUrl && (
+              <>
+                <button
+                  type="button"
+                  onClick={handleOpenSourceUrl}
+                  className="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-[#20202e] transition"
+                  title="Abrir página original en otra pestaña"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleCopyUrl}
+                  className="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-[#20202e] transition"
+                  title="Copiar enlace original"
+                >
+                  {isCopiedUrl ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleFetchMetadata(sourceUrl)}
+                  disabled={isFetchingMetadata}
+                  className="px-2.5 py-1 rounded-lg bg-indigo-950/60 hover:bg-indigo-900/80 text-indigo-300 border border-indigo-700/40 text-[11px] font-medium transition flex items-center gap-1"
+                  title="Completar título, resumen y portada con los metadatos de la URL"
+                >
+                  {isFetchingMetadata ? <Loader2 className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />}
+                  <span>Metadatos</span>
+                </button>
+              </>
+            )}
+
+          </div>
+        </div>
+
+        {/* Feedback alert after fetching metadata */}
+        {metadataFeedback && (
+          <div className="text-xs px-3 py-2 rounded-xl bg-emerald-950/50 border border-emerald-800/40 text-emerald-300 flex items-center gap-2 animate-fadeIn">
+            <Check className="w-3.5 h-3.5" />
+            <span>{metadataFeedback}</span>
+          </div>
+        )}
+
+        {/* Summary Field */}
+        <div>
+          <label className="text-[10px] font-semibold uppercase tracking-wider text-gray-400 block mb-1">
+            Resumen o Idea Principal
+          </label>
+          <textarea
+            value={summary}
+            onChange={e => {
+              onDescriptionChange(e.target.value);
+              onPropertyChange('summary', e.target.value);
+              onPropertyChange('resumen', e.target.value);
+              onSaveStatusChange('dirty');
+            }}
+            placeholder="Resumen ejecutivo del documento o artículo..."
+            rows={2}
+            className="w-full text-xs text-gray-300 bg-[#12121b] border border-[#2b2b3e] rounded-xl p-2.5 focus:border-indigo-500 outline-none resize-y leading-relaxed"
+          />
+        </div>
+
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
             <div>

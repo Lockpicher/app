@@ -200,6 +200,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
 
   // Objects & Entities active filter & custom types
   const [activeObjectType, setActiveObjectType] = useState<string>('all');
+  const [objectToOpenId, setObjectToOpenId] = useState<string | null>(null);
   const [customObjectTypes, setCustomObjectTypes] = useState<ObjectTypeDefinition[]>([]);
 
   // Notebook creation modal from sidebar
@@ -1070,6 +1071,9 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
 
   const handleUpdateObject = async (id: string, updates: Partial<AppObject>) => {
     const updated = await db.updateObject(id, updates);
+    if (!updated && objects.some(object => object.id === id && object.object_type === 'page')) {
+      throw new Error('No se pudo guardar la página.');
+    }
     if (updated) {
       setObjects(prev => prev.map(o => o.id === id ? updated : o));
       if (updated.object_type === 'person') {
@@ -1438,8 +1442,13 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
       }
       setCurrentView('notebooks');
     } else if (type === 'task') {
+      const task = tasks.find(item => item.id === id);
       setIsEditingNote(false);
       setCurrentView('tasks');
+      if (task) {
+        setGlobalEditingTask(task);
+        setIsGlobalTaskModalOpen(true);
+      }
     } else if (type === 'project') {
       setTargetProjectId(id);
       setIsEditingNote(false);
@@ -1452,6 +1461,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
       const foundObj = objects.find(o => o.id === id);
       if (foundObj) {
         setActiveObjectType(foundObj.object_type);
+        setObjectToOpenId(foundObj.id);
       }
       setCurrentView('objects');
     } else if (type === 'notebook') {
@@ -1498,8 +1508,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
       const created = await db.createObject({
         title: 'Nueva Página',
         object_type: 'page',
-        description: 'Página de conocimiento',
-        content: '# Nueva Página\n\nComienza a escribir tu documento estructurado...',
+        content: '<p></p>',
         properties: {
           subtitle: '',
           is_pinned: false
@@ -1508,6 +1517,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
       if (created) {
         setObjects(prev => [created, ...prev]);
         setActiveObjectType('page');
+        setObjectToOpenId(created.id);
         setIsEditingNote(false);
         setCurrentView('objects');
       }
@@ -2329,6 +2339,8 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
             {currentView === 'objects' && (
               <ObjectsView
                 objects={objects}
+                openObjectId={objectToOpenId}
+                onOpenObjectHandled={() => setObjectToOpenId(null)}
                 projects={projects}
                 attachments={attachments}
                 areas={areas}
