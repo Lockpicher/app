@@ -461,7 +461,12 @@ ${!providerStatus?.configured ? '\n\n*Nota: Debes configurar tu GEMINI_API_KEY o
           resizePanel(event.currentTarget.parentElement!.clientWidth + (event.key === 'ArrowLeft' ? 24 : -24));
         }} />}
       {/* 1. HEADER */}
-      <div className="konnect-chat-header px-4 py-3 border-b border-[#252538] bg-[#12121b] flex items-center justify-between gap-2 shrink-0">
+      <div
+        className="konnect-chat-header px-4 py-3 border-b border-[#252538] bg-[#12121b] flex items-center justify-between gap-2 shrink-0"
+        style={inLayout ? undefined : {
+          paddingTop: 'calc(0.75rem + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)))',
+        }}
+      >
         <div className="flex items-center gap-2 min-w-0">
           <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-amber-500 to-purple-600 flex items-center justify-center text-white shadow-md shadow-amber-500/20 shrink-0">
             <Sparkles className="w-4 h-4" />
@@ -1093,7 +1098,12 @@ ${!providerStatus?.configured ? '\n\n*Nota: Debes configurar tu GEMINI_API_KEY o
       </div>
 
       {/* 6. INPUT TEXTAREA & CONTROLS */}
-      <div className="konnect-chat-compose p-3 border-t border-[#252538] bg-[#111119] shrink-0">
+      <div
+        className="konnect-chat-compose p-3 border-t border-[#252538] bg-[#111119] shrink-0"
+        style={inLayout ? undefined : {
+          paddingBottom: 'calc(0.75rem + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)))',
+        }}
+      >
         {/* Suggestion Chips while typing */}
         {messages.length > 0 && (
           <div className="flex items-center gap-1.5 overflow-x-auto pb-2 scrollbar-none text-[11px]">
