@@ -725,7 +725,9 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
 
   return (
     <div 
-      className="fixed inset-0 z-40 bg-black/80 backdrop-blur-sm flex justify-end animate-in fade-in duration-150"
+      className={`fixed inset-0 z-40 bg-black/80 backdrop-blur-sm flex animate-in fade-in duration-150 ${
+        isPage ? 'justify-center lg:items-center lg:p-6' : 'justify-end'
+      }`}
       role="dialog"
       aria-modal="true"
       aria-label={`Página de ${title}`}
@@ -733,9 +735,13 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
       {/* Backdrop */}
       <div className="hidden lg:block absolute inset-0 cursor-pointer" onClick={closePanel} />
 
-      {/* Main Panel Container: Fullscreen on mobile, 85vw/90vw split on desktop */}
+      {/* Object panel */}
       <div 
-        className="relative w-full lg:w-[85vw] xl:w-[75vw] 2xl:w-[70vw] h-full bg-[#121217] border-l border-[#242436] flex flex-col shadow-2xl overflow-hidden select-none"
+        className={`relative w-full h-full min-h-0 bg-[#121217] border-[#242436] flex flex-col shadow-2xl overflow-hidden select-none ${
+          isPage
+            ? 'lg:h-[min(100%,56rem)] lg:max-w-6xl lg:rounded-2xl lg:border'
+            : 'border-l lg:w-[85vw] xl:w-[75vw] 2xl:w-[70vw]'
+        }`}
         style={{
           paddingTop: isPage ? 'var(--safe-area-inset-top, env(safe-area-inset-top, 0px))' : undefined,
           paddingBottom: 'calc(var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)) + 8px)'
