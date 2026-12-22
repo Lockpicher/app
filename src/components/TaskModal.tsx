@@ -34,9 +34,7 @@ import {
   AlertCircle,
   Building2,
   Link2,
-  Maximize2,
   Minimize2,
-  PanelRightClose,
   PanelRightOpen
 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
@@ -196,7 +194,6 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   };
 
   // Layout Mode: 'panel' (slide-over drawer on right) or 'modal' (centered)
-  const [panelMode, setPanelMode] = useState<'panel' | 'modal'>('panel');
 
   // Handle Safe Close with Unsaved Changes Warning
   const handleSafeClose = () => {
@@ -552,23 +549,23 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 
   return (
     <div 
-      className={`fixed inset-0 bg-black/60 backdrop-blur-sm z-50 transition-opacity duration-200 ${
-        panelMode === 'panel'
-          ? 'flex justify-end'
-          : 'flex items-center justify-center p-2 sm:p-4 overflow-y-auto'
-      }`}
+      className="fixed inset-x-0 z-50 grid place-items-center overflow-hidden bg-black/60 backdrop-blur-sm"
+      style={{
+        top: 'var(--konnect-visible-top, 0px)',
+        height: 'var(--konnect-visible-height, 100dvh)',
+        padding: 'max(.5rem, env(safe-area-inset-top)) max(.5rem, env(safe-area-inset-right)) max(.5rem, env(safe-area-inset-bottom)) max(.5rem, env(safe-area-inset-left))'
+      }}
       onClick={handleSafeClose}
     >
-      <div 
-        className={`bg-[#181822] border-[#2e2e42] shadow-2xl flex flex-col overflow-hidden transition-all duration-300 ${
-          panelMode === 'panel'
-            ? 'w-full max-w-2xl h-full border-l border-y-0 border-r-0 rounded-none sm:rounded-l-2xl animate-in slide-in-from-right duration-200'
-            : 'w-full max-w-4xl border rounded-2xl my-auto max-h-[92vh] animate-in zoom-in-95 duration-200'
-        }`}
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={isEditing ? 'Editar Tarea Ágil' : 'Nueva Tarea Ágil'}
+        className="flex min-h-0 w-full max-w-4xl max-h-full flex-col overflow-hidden rounded-2xl border border-[#2e2e42] bg-[#181822] shadow-2xl motion-safe:animate-in motion-safe:zoom-in-95 motion-safe:duration-200"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Encabezado Principal */}
-        <div className="px-5 sm:px-6 py-3.5 bg-[#14141c] border-b border-[#252535] flex items-center justify-between">
+        <div className="shrink-0 px-4 sm:px-6 py-3.5 bg-[#14141c] border-b border-[#252535] flex items-center justify-between">
           <div className="flex items-center gap-3 overflow-hidden">
             <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500 to-amber-700 flex items-center justify-center text-white shadow-md shadow-amber-900/40 flex-shrink-0">
               <CheckSquare className="w-5 h-5" />
@@ -611,19 +608,6 @@ export const TaskModal: React.FC<TaskModalProps> = ({
           </div>
 
           <div className="flex items-center gap-1.5 flex-shrink-0">
-            {/* Toggle Panel vs Modal button */}
-            <button
-              type="button"
-              onClick={() => setPanelMode(prev => prev === 'panel' ? 'modal' : 'panel')}
-              className="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-[#252535] transition hidden sm:flex items-center justify-center"
-              title={panelMode === 'panel' ? 'Expandir a modal centrado' : 'Acoplar a panel lateral'}
-            >
-              {panelMode === 'panel' ? (
-                <Maximize2 className="w-4 h-4" />
-              ) : (
-                <PanelRightClose className="w-4 h-4 text-blue-400" />
-              )}
-            </button>
 
             <button
               type="button"
@@ -693,7 +677,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
         )}
 
         {/* Contenido de Pestañas con Scroll */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-6">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 sm:p-6 space-y-6">
           {/* TAB 1: DETALLES DE TAREA */}
           {activeTab === 'details' && (
             <div className="space-y-6">
@@ -1493,7 +1477,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
         </div>
 
         {/* Footer / Barra de Guardado */}
-        <div className="px-6 py-4 bg-[#14141c] border-t border-[#252535] flex items-center justify-between">
+        <div className="shrink-0 px-3 sm:px-6 py-3 bg-[#14141c] border-t border-[#252535] flex flex-wrap items-center justify-between gap-2">
           <div>
             {isEditing && onDelete && (
               <button
@@ -1512,7 +1496,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
             )}
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="ml-auto flex items-center gap-1 sm:gap-3">
             <button
               type="button"
               onClick={handleSafeClose}
