@@ -297,7 +297,7 @@ export const ParaInboxView: React.FC<ParaInboxViewProps> = ({
       </div>
 
       {/* Unclassified Items Grid & Lists */}
-      <div className="flex-1 overflow-y-auto p-4 sm:p-6 sm:px-8 space-y-6">
+      <div key={section} className="flex-1 overflow-y-auto p-4 sm:p-6 sm:px-8 space-y-6">
         {totalInboxCount === 0 ? (
           <div className="text-center py-20 flex flex-col items-center justify-center text-gray-400">
             <div className="w-16 h-16 rounded-2xl bg-[#1a1a26] border border-[#262638] flex items-center justify-center text-emerald-400 mb-3 shadow-inner">
