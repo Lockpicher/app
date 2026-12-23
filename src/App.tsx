@@ -1378,41 +1378,40 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
     targetAreaId?: string,
     targetProjectId?: string
   ) => {
-    try {
-      if (itemType === 'note') {
-        const updates: Partial<AppNote> = {
-          para_category: targetCategory,
-          area_id: targetAreaId || null,
-          project_id: targetProjectId || null
-        };
-        await sync.save(itemId, updates);
-      } else if (itemType === 'task') {
-        const updates: Partial<AppTask> = {
-          para_category: targetCategory,
-          area_id: targetAreaId || null,
-          project_id: targetProjectId || null
-        };
-        const updated = await db.updateTask(itemId, updates);
-        if (updated) setTasks(prev => prev.map(t => t.id === itemId ? updated : t));
-      } else if (itemType === 'project') {
-        const updates: Partial<AppProject> = {
-          para_category: targetCategory,
-          area_id: targetAreaId || null,
-          is_archived: targetCategory === 'archive'
-        };
-        const updated = await db.updateProject(itemId, updates);
-        if (updated) setProjects(prev => prev.map(p => p.id === itemId ? updated : p));
-      } else if (itemType === 'object') {
-        const updates: Partial<AppObject> = {
-          para_category: targetCategory,
-          area_id: targetAreaId || null,
-          project_id: targetProjectId || null
-        };
-        const updated = await db.updateObject(itemId, updates);
-        if (updated) setObjects(prev => prev.map(o => o.id === itemId ? updated : o));
-      }
-    } catch (err: any) {
-      alert('Error clasificando elemento: ' + err.message);
+    if (itemType === 'note') {
+      const updates: Partial<AppNote> = {
+        para_category: targetCategory,
+        area_id: targetAreaId || null,
+        project_id: targetProjectId || null
+      };
+      await sync.save(itemId, updates);
+    } else if (itemType === 'task') {
+      const updates: Partial<AppTask> = {
+        para_category: targetCategory,
+        area_id: targetAreaId || null,
+        project_id: targetProjectId || null
+      };
+      const updated = await db.updateTask(itemId, updates);
+      if (!updated) throw new Error('No se pudo confirmar la clasificación.');
+      setTasks(prev => prev.map(t => t.id === itemId ? updated : t));
+    } else if (itemType === 'project') {
+      const updates: Partial<AppProject> = {
+        para_category: targetCategory,
+        area_id: targetAreaId || null,
+        is_archived: targetCategory === 'archive'
+      };
+      const updated = await db.updateProject(itemId, updates);
+      if (!updated) throw new Error('No se pudo confirmar la clasificación.');
+      setProjects(prev => prev.map(p => p.id === itemId ? updated : p));
+    } else if (itemType === 'object') {
+      const updates: Partial<AppObject> = {
+        para_category: targetCategory,
+        area_id: targetAreaId || null,
+        project_id: targetProjectId || null
+      };
+      const updated = await db.updateObject(itemId, updates);
+      if (!updated) throw new Error('No se pudo confirmar la clasificación.');
+      setObjects(prev => prev.map(o => o.id === itemId ? updated : o));
     }
   };
 
@@ -2261,10 +2260,8 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
                 onOpenProject={(project) => {
                   setCurrentView('projects');
                 }}
-                onOpenObject={(obj) => {
-                  setActiveObjectType(obj.object_type);
-                  setCurrentView('objects');
-                }}
+                customObjectTypes={customObjectTypes}
+                onOpenObject={obj => void handleNavigateToEntity(obj.id, 'object')}
                 onDeleteTask={handleDeleteTask}
               />
             )}

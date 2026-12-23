@@ -19,7 +19,7 @@ import {
   BookOpen,
   Trash2,
   Clipboard,
-  Globe
+  Globe, Search, MapPin, Plane, Lightbulb, Quote, Atom, Building2, ChevronRight, X
 } from 'lucide-react';
 import { 
   AppNote, 
@@ -27,10 +27,25 @@ import {
   AppProject, 
   AppObject, 
   AppArea, 
-  PARACategory 
+  PARACategory, ObjectTypeDefinition, DEFAULT_OBJECT_TYPES
 } from '../lib/types';
 
+const objectKinds = {
+  person: ['Persona', User], company: ['Empresa', Building2],
+  page: ['Página', FileText], place: ['Lugar', MapPin],
+  book: ['Libro', BookOpen], trip: ['Viaje', Plane],
+  idea: ['Idea', Lightbulb], atomic_note: ['Nota atómica', Atom],
+  book_quote: ['Cita de libro', Quote], book_idea: ['Idea de libro', Lightbulb],
+  resource: ['Recurso', LinkIcon], meeting: ['Reunión', Calendar],
+  concept: ['Concepto', Lightbulb],
+} as const;
+
+function normalizeSearch(text: string) {
+  return text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('es');
+}
+
 interface ParaInboxViewProps {
+  customObjectTypes?: ObjectTypeDefinition[];
   notes: AppNote[];
   tasks: AppTask[];
   projects: AppProject[];
@@ -46,6 +61,7 @@ interface ParaInboxViewProps {
 
 export const ParaInboxView: React.FC<ParaInboxViewProps> = ({
   notes,
+  customObjectTypes = [],
   tasks,
   projects,
   objects,
@@ -62,6 +78,9 @@ export const ParaInboxView: React.FC<ParaInboxViewProps> = ({
   const [captureTitle, setCaptureTitle] = useState('');
   const [captureType, setCaptureType] = useState<'note' | 'task' | 'project' | 'person' | 'resource'>('note');
   const [isCapturing, setIsCapturing] = useState(false);
+  const [section, setSection] = useState<'all' | 'notes' | 'tasks' | 'objects'>('all');
+  const [objectQuery, setObjectQuery] = useState('');
+  const [selectedObjectType, setSelectedObjectType] = useState('');
 
   // Detect if user pasted or typed a URL in either field
   const isUrlDetected = useMemo(() => {
@@ -89,6 +108,16 @@ export const ParaInboxView: React.FC<ParaInboxViewProps> = ({
   const [selectedParaCategory, setSelectedParaCategory] = useState<PARACategory>('project');
   const [selectedAreaId, setSelectedAreaId] = useState<string>('');
   const [selectedProjectId, setSelectedProjectId] = useState<string>('');
+  const [classificationError, setClassificationError] = useState('');
+  const [isClassifying, setIsClassifying] = useState(false);
+
+  function openClassification(item: NonNullable<typeof classifyingItem>) {
+    setSelectedParaCategory('project');
+    setSelectedAreaId('');
+    setSelectedProjectId('');
+    setClassificationError('');
+    setClassifyingItem(item);
+  }
 
   // Find unclassified items (Inbox items: no project_id, no area_id, or explicitly marked as inbox)
   const unclassifiedNotes = notes.filter(n => !n.is_archived && (!n.project_id && !n.area_id && (!n.para_category || n.para_category === 'inbox')));
@@ -96,6 +125,29 @@ export const ParaInboxView: React.FC<ParaInboxViewProps> = ({
   const unclassifiedObjects = objects.filter(o => o.object_type !== 'area' && (!o.project_id && !o.area_id && (!o.para_category || o.para_category === 'inbox')));
 
   const totalInboxCount = unclassifiedNotes.length + unclassifiedTasks.length + unclassifiedObjects.length;
+  const sections = [
+    { id: 'all', label: 'Todas', Icon: Inbox, count: totalInboxCount },
+    { id: 'notes', label: 'Notas', Icon: FileText, count: unclassifiedNotes.length },
+    { id: 'tasks', label: 'Tareas', Icon: CheckSquare, count: unclassifiedTasks.length },
+    { id: 'objects', label: 'Objetos', Icon: Boxes, count: unclassifiedObjects.length },
+  ] as const;
+  function objectTypeLabel(type: string) {
+    const kind = objectKinds[type as keyof typeof objectKinds];
+    return customObjectTypes.find(definition => definition.id === type)?.name
+      || kind?.[0] || DEFAULT_OBJECT_TYPES.find(definition => definition.id === type)?.name
+      || type.replace(/[_-]+/g, ' ').replace(/^./, first => first.toUpperCase());
+  }
+  const objectTypes = Array.from(new Set(unclassifiedObjects.map(item => item.object_type)))
+    .map(id => ({ id, label: objectTypeLabel(id) }))
+    .sort((left, right) => left.label.localeCompare(right.label, 'es'));
+  const objectTypeFilter = objectTypes.some(type => type.id === selectedObjectType) ? selectedObjectType : '';
+  const terms = normalizeSearch(objectQuery).trim().split(/\s+/).filter(Boolean);
+  const filteredObjects = section === 'objects' ? unclassifiedObjects.filter(item => {
+    if (objectTypeFilter && item.object_type !== objectTypeFilter) return false;
+    const keywords = normalizeSearch(item.title + ' ' + objectTypeLabel(item.object_type));
+    return terms.every(term => keywords.includes(term));
+  }) : unclassifiedObjects;
+  const activeCount = sections.find(tab => tab.id === section)?.count ?? 0;
 
   const handleCaptureSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -119,24 +171,27 @@ export const ParaInboxView: React.FC<ParaInboxViewProps> = ({
   };
 
   const handleApplyClassification = async () => {
-    if (!classifyingItem) return;
-
+    if (!classifyingItem || isClassifying) return;
+    setIsClassifying(true);
+    setClassificationError('');
     try {
       await onClassifyItem(
         classifyingItem.type,
         classifyingItem.id,
         selectedParaCategory,
-        selectedAreaId || undefined,
-        selectedProjectId || undefined
+        selectedParaCategory === 'area' || selectedParaCategory === 'project' ? selectedAreaId || undefined : undefined,
+        selectedParaCategory === 'project' ? selectedProjectId || undefined : undefined
       );
       setClassifyingItem(null);
     } catch (err: any) {
-      alert('Error clasificando elemento: ' + err.message);
+      setClassificationError(err?.message || 'No se pudo clasificar el elemento.');
+    } finally {
+      setIsClassifying(false);
     }
   };
 
   return (
-    <div className="flex-1 flex flex-col h-screen bg-[#16161f] overflow-hidden">
+    <div className="flex-1 flex flex-col h-full min-h-0 bg-[#16161f] overflow-hidden">
       {/* Top Banner / Header */}
       <div className="px-5 sm:px-8 py-4 sm:py-5 pt-[max(1rem,env(safe-area-inset-top,0px))] border-b border-[#252538] bg-[#14141c] flex items-center justify-between flex-wrap gap-4">
         <div>
@@ -145,21 +200,21 @@ export const ParaInboxView: React.FC<ParaInboxViewProps> = ({
               <Inbox className="w-4 h-4" />
             </div>
             <h2 className="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
-              <span>Capturar & Bandeja de Entrada</span>
+              <span>Bandeja de entrada</span>
               <span className="text-xs px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-mono">
                 {totalInboxCount} pendientes
               </span>
             </h2>
           </div>
           <p className="text-xs text-gray-400 mt-1">
-            Captura rápida con mínima fricción. Organiza y clasifica posteriormente en Proyectos, Áreas, Recursos o Archivo.
+            Clasifica tus capturas en proyectos, áreas, recursos o archivo.
           </p>
         </div>
       </div>
 
       {/* Universal Quick Capture Bar */}
       <div className="p-4 sm:p-5 bg-[#13131a] border-b border-[#232332]">
-        <form onSubmit={handleCaptureSubmit} className="max-w-4xl mx-auto space-y-2.5">
+        <form onSubmit={handleCaptureSubmit} className="max-w-6xl mx-auto space-y-2.5">
           {/* Fila Principal: Tipo + Contenido/Enlace + Botón Pegar + Botón Guardar */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
             <div className="flex items-center bg-[#191924] border border-[#2b2b3d] rounded-xl px-2.5 py-1 flex-shrink-0">
@@ -227,6 +282,20 @@ export const ParaInboxView: React.FC<ParaInboxViewProps> = ({
         </form>
       </div>
 
+      <div className="shrink-0 border-b border-[#252538] bg-[#14141c] px-3 sm:px-6">
+        <div role="group" aria-label="Tipo de contenido en la bandeja"
+          className="mx-auto flex max-w-6xl gap-1 overflow-x-auto py-2 sm:gap-2">
+          {sections.map(({id, label, Icon, count}) => (
+            <button key={id} type="button" aria-pressed={section === id} onClick={() => setSection(id)}
+              className={`flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-xs font-medium sm:px-3 sm:text-sm ${section === id
+                ? 'bg-violet-500/20 text-violet-200' : 'text-gray-300 hover:bg-[#222234]'}`}>
+              <Icon aria-hidden="true" className="hidden size-4 sm:block" />{label}
+              <span className="rounded-md bg-black/20 px-1.5 text-[11px] tabular-nums">{count}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
       {/* Unclassified Items Grid & Lists */}
       <div className="flex-1 overflow-y-auto p-4 sm:p-6 sm:px-8 space-y-6">
         {totalInboxCount === 0 ? (
@@ -239,11 +308,13 @@ export const ParaInboxView: React.FC<ParaInboxViewProps> = ({
               Todos tus pensamientos, tareas y notas están organizados en Proyectos, Áreas o Recursos.
             </p>
           </div>
+        ) : activeCount === 0 ? (
+          <p className="mx-auto max-w-6xl rounded-xl border border-[#262638] p-6 text-sm text-gray-400">Esta sección está al día.</p>
         ) : (
-          <div className="max-w-5xl mx-auto space-y-6">
+          <div className="max-w-6xl mx-auto space-y-6">
             
             {/* 1. Tareas sin clasificar */}
-            {unclassifiedTasks.length > 0 && (
+            {(section === 'all' || section === 'tasks') && unclassifiedTasks.length > 0 && (
               <div className="bg-[#181824] rounded-2xl border border-[#262638] p-4 sm:p-5 space-y-3">
                 <div className="flex items-center justify-between">
                   <h4 className="text-xs font-bold text-gray-200 flex items-center gap-2">
@@ -270,7 +341,7 @@ export const ParaInboxView: React.FC<ParaInboxViewProps> = ({
 
                       <div className="flex items-center gap-1.5 flex-shrink-0">
                         <button
-                          onClick={() => setClassifyingItem({ id: task.id, type: 'task', title: task.title })}
+                          onClick={() => openClassification({ id: task.id, type: 'task', title: task.title })}
                           className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#20202e] hover:bg-[#2b2b3e] text-amber-300 text-[11px] font-medium border border-amber-500/20 transition"
                         >
                           <span>Organizar en PARA</span>
@@ -298,7 +369,7 @@ export const ParaInboxView: React.FC<ParaInboxViewProps> = ({
             )}
 
             {/* 2. Notas sin clasificar */}
-            {unclassifiedNotes.length > 0 && (
+            {(section === 'all' || section === 'notes') && unclassifiedNotes.length > 0 && (
               <div className="bg-[#181824] rounded-2xl border border-[#262638] p-4 sm:p-5 space-y-3">
                 <div className="flex items-center justify-between">
                   <h4 className="text-xs font-bold text-gray-200 flex items-center gap-2">
@@ -331,7 +402,7 @@ export const ParaInboxView: React.FC<ParaInboxViewProps> = ({
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
-                            setClassifyingItem({ id: note.id, type: 'note', title: note.title });
+                            openClassification({ id: note.id, type: 'note', title: note.title });
                           }}
                           className="px-2 py-0.5 rounded bg-[#20202e] hover:bg-[#2b2b3e] text-amber-300 text-[10px] font-medium transition"
                         >
@@ -344,47 +415,64 @@ export const ParaInboxView: React.FC<ParaInboxViewProps> = ({
               </div>
             )}
 
-            {/* 3. Objetos y Contactos sin clasificar */}
-            {unclassifiedObjects.length > 0 && (
-              <div className="bg-[#181824] rounded-2xl border border-[#262638] p-4 sm:p-5 space-y-3">
-                <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-bold text-gray-200 flex items-center gap-2">
-                    <Boxes className="w-4 h-4 text-blue-400" />
-                    <span>Entidades & Contactos en Bandeja ({unclassifiedObjects.length})</span>
-                  </h4>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-                  {unclassifiedObjects.map(obj => (
-                    <div
-                      key={obj.id}
-                      onClick={() => onOpenObject && onOpenObject(obj)}
-                      className="p-3 bg-[#13131c] rounded-xl border border-[#232330] hover:border-blue-500/40 cursor-pointer transition flex items-center justify-between gap-2"
-                    >
-                      <div className="flex items-center gap-2.5 truncate">
-                        <div className="w-7 h-7 rounded-lg bg-blue-950/60 border border-blue-800/40 flex items-center justify-center text-blue-300 text-[10px] font-bold flex-shrink-0">
-                          {obj.title.slice(0, 2).toUpperCase()}
-                        </div>
-                        <div className="truncate">
-                          <span className="font-semibold text-xs text-white block truncate">{obj.title}</span>
-                          <span className="text-[10px] text-gray-500 uppercase font-mono">{obj.object_type}</span>
-                        </div>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setClassifyingItem({ id: obj.id, type: 'object', title: obj.title });
-                        }}
-                        className="px-2 py-1 rounded bg-[#20202e] hover:bg-[#2b2b3e] text-amber-300 text-[10px] font-medium transition flex-shrink-0"
-                      >
-                        Clasificar
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </div>
+            {(section === 'all' || section === 'objects') && unclassifiedObjects.length > 0 && (
+              <section className="space-y-3 rounded-2xl border border-[#262638] bg-[#181824] p-3 sm:p-5" aria-labelledby="inbox-objects-title">
+                <h3 id="inbox-objects-title" className="flex items-center gap-2 text-sm font-semibold text-gray-100">
+                  <Boxes aria-hidden="true" className="size-4 text-blue-400" />
+                  Objetos <span className="font-normal text-gray-400">({filteredObjects.length})</span>
+                </h3>
+                {section === 'objects' && (
+                  <div className="flex flex-wrap items-stretch gap-2">
+                    <label className="flex min-w-40 flex-1 items-center gap-2 rounded-xl border border-[#333349] bg-[#13131c] px-3 focus-within:border-violet-400">
+                      <Search aria-hidden="true" className="size-4 shrink-0 text-gray-400" />
+                      <input type="search" aria-label="Buscar objetos" placeholder="Buscar objetos…"
+                        value={objectQuery} onChange={event => setObjectQuery(event.target.value)}
+                        className="min-h-11 min-w-0 flex-1 bg-transparent text-sm text-white outline-none" />
+                    </label>
+                    <select aria-label="Filtrar objetos por tipo" value={objectTypeFilter}
+                      onChange={event => setSelectedObjectType(event.target.value)}
+                      className="min-h-11 max-w-full rounded-xl border border-[#333349] bg-[#13131c] px-3 text-sm text-gray-200">
+                      <option value="">Todos los tipos</option>
+                      {objectTypes.map(({id, label}) => <option key={id} value={id}>{label}</option>)}
+                    </select>
+                  </div>
+                )}
+                {filteredObjects.length === 0 ? (
+                  <div className="flex flex-wrap items-center gap-3 py-3 text-sm" role="status">
+                    <span className="text-gray-300">No se encontraron objetos.</span>
+                    <button type="button" className="text-violet-300 hover:text-violet-200" onClick={() => {
+                      setObjectQuery('');
+                      setSelectedObjectType('');
+                    }}>Limpiar filtros</button>
+                  </div>
+                ) : (
+                  <ul className="divide-y divide-[#252536] rounded-xl border border-[#252536] bg-[#13131c]">
+                    {filteredObjects.map(obj => {
+                      const Icon = objectKinds[obj.object_type as keyof typeof objectKinds]?.[1] ?? Boxes;
+                      return (
+                        <li key={obj.id} className="flex items-center gap-2 px-2 sm:px-3">
+                          <button type="button" onClick={() => onOpenObject?.(obj)} disabled={!onOpenObject}
+                            className="group flex min-h-14 min-w-0 flex-1 items-center gap-2.5 rounded-lg py-1.5 text-left focus-visible:outline-violet-400">
+                            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-blue-500/15 text-blue-300">
+                              <Icon aria-hidden="true" className="size-4" />
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span title={obj.title} className="block truncate text-sm font-medium text-gray-100 group-hover:text-violet-200">{obj.title}</span>
+                              <span className="block truncate text-xs text-gray-400">{objectTypeLabel(obj.object_type)}</span>
+                            </span>
+                            <ChevronRight aria-hidden="true" className="hidden size-4 shrink-0 text-gray-500 sm:block" />
+                          </button>
+                          <button type="button" aria-label={`Clasificar ${obj.title}`}
+                            onClick={() => openClassification({ id: obj.id, type: 'object', title: obj.title })}
+                            className="grid min-h-10 shrink-0 place-items-center rounded-lg px-2 text-xs font-semibold text-amber-300 hover:bg-amber-500/10 sm:px-3">
+                            Clasificar
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </section>
             )}
 
           </div>
@@ -394,18 +482,28 @@ export const ParaInboxView: React.FC<ParaInboxViewProps> = ({
       {/* CLASSIFICATION MODAL */}
       {classifyingItem && (
         <div className="fixed inset-0 bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 z-50 animate-in fade-in">
-          <div className="bg-[#181824] border border-[#2e2e42] rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl">
+          <div role="dialog" aria-modal="true" aria-labelledby="inbox-classification-title"
+            onKeyDown={event => {
+              if (event.key === 'Escape' && !isClassifying) {
+                event.stopPropagation();
+                setClassifyingItem(null);
+              }
+            }}
+            className="bg-[#181824] border border-[#2e2e42] rounded-2xl max-w-md w-full max-h-full overflow-y-auto p-5 space-y-4 shadow-2xl">
             <div className="flex items-center justify-between pb-2 border-b border-[#252538]">
               <div>
                 <h4 className="text-sm font-bold text-white flex items-center gap-2">
                   <Layers className="w-4 h-4 text-amber-400" />
-                  <span>Clasificar en Sistema PARA</span>
+                  <span id="inbox-classification-title">Clasificar en sistema PARA</span>
                 </h4>
                 <p className="text-[11px] text-gray-400 mt-0.5 truncate max-w-xs">
                   {classifyingItem.title}
                 </p>
               </div>
-              <button onClick={() => setClassifyingItem(null)} className="text-gray-400 hover:text-white text-xs">✕</button>
+              <button type="button" autoFocus aria-label="Cerrar clasificación" disabled={isClassifying}
+                onClick={() => setClassifyingItem(null)} className="grid size-9 place-items-center rounded-lg text-gray-400 hover:text-white">
+                <X className="size-4" />
+              </button>
             </div>
 
             {/* PARA Category Selector */}
@@ -512,10 +610,12 @@ export const ParaInboxView: React.FC<ParaInboxViewProps> = ({
               </div>
             )}
 
+            {classificationError && <p role="alert" className="text-sm text-red-300">{classificationError}</p>}
             <div className="flex justify-end gap-2 pt-2 border-t border-[#232332]">
               <button
                 type="button"
                 onClick={() => setClassifyingItem(null)}
+                disabled={isClassifying}
                 className="px-3.5 py-1.5 rounded-lg text-xs text-gray-400 hover:text-white"
               >
                 Cancelar
@@ -523,9 +623,10 @@ export const ParaInboxView: React.FC<ParaInboxViewProps> = ({
               <button
                 type="button"
                 onClick={handleApplyClassification}
+                disabled={isClassifying}
                 className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-amber-600 hover:bg-amber-500 text-white shadow-sm"
               >
-                Aplicar Clasificación
+                {isClassifying ? 'Clasificando…' : 'Aplicar clasificación'}
               </button>
             </div>
           </div>
