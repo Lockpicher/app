@@ -144,8 +144,8 @@ export const ParaInboxView: React.FC<ParaInboxViewProps> = ({
   const terms = normalizeSearch(objectQuery).trim().split(/\s+/).filter(Boolean);
   const filteredObjects = section === 'objects' ? unclassifiedObjects.filter(item => {
     if (objectTypeFilter && item.object_type !== objectTypeFilter) return false;
-    const keywords = normalizeSearch(item.title + ' ' + objectTypeLabel(item.object_type));
-    return terms.every(term => keywords.includes(term));
+    const keywords = normalizeSearch([item.title, objectTypeLabel(item.object_type), ...(item.tags || [])].join(' '));
+    return terms.every(term => keywords.includes(term.replace(/^#/, '')));
   }) : unclassifiedObjects;
   const activeCount = sections.find(tab => tab.id === section)?.count ?? 0;
 

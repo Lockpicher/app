@@ -1107,9 +1107,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
 
   const handleUpdateObject = async (id: string, updates: Partial<AppObject>) => {
     const updated = await db.updateObject(id, updates);
-    if (!updated && objects.some(object => object.id === id && object.object_type === 'page')) {
-      throw new Error('No se pudo guardar la página.');
-    }
+    if (!updated) throw new Error('No se pudo guardar el objeto.');
     if (updated) {
       setObjects(prev => prev.map(o => o.id === id ? updated : o));
       if (updated.object_type === 'person') {

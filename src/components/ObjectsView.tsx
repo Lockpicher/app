@@ -404,6 +404,7 @@ export const ObjectsView: React.FC<ObjectsViewProps> = ({
         const matchTitle = obj.title.toLowerCase().includes(q);
         const matchDesc = obj.description?.toLowerCase().includes(q);
         const matchProps = JSON.stringify(obj.properties || {}).toLowerCase().includes(q);
+        const matchTag = (obj.tags || []).some(tag => tag.toLocaleLowerCase('es').includes(q.replace(/^#/, '')));
 
         // Also check if any linked entity title matches query (e.g. search "Google" finds people linked to Google)
         const linkedEntityIds = links
@@ -413,7 +414,7 @@ export const ObjectsView: React.FC<ObjectsViewProps> = ({
         const matchLinkedEntity = objects.some(o => linkedEntityIds.includes(o.id) && o.title.toLowerCase().includes(q)) ||
                                   projects.some(p => (linkedEntityIds.includes(p.id) || obj.project_id === p.id) && p.title.toLowerCase().includes(q));
 
-        if (!matchTitle && !matchDesc && !matchProps && !matchLinkedEntity) return false;
+        if (!matchTitle && !matchDesc && !matchProps && !matchLinkedEntity && !matchTag) return false;
       }
 
       // 4. Book-specific filters when viewing books

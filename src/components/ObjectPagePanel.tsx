@@ -58,7 +58,8 @@ import {
   Redo2,
   Atom,
   Plane,
-  Mic
+  Mic,
+  Tag
 } from 'lucide-react';
 import { 
   AppObject, 
@@ -87,6 +88,10 @@ import { TableGridPicker } from './TableGridPicker';
 import { TableToolbar } from './TableToolbar';
 import { AudioNode } from './tiptap/AudioNode';
 import { AudioInsertModal } from './AudioInsertModal';
+
+function tagKey(value: string) {
+  return value.trim().replace(/\s+/g, ' ').toLocaleLowerCase('es');
+}
 
 interface ObjectPagePanelProps {
   object: AppObject | null;
@@ -136,12 +141,23 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
   const [description, setDescription] = useState(object.description || '');
   const [thumbnailUrl, setThumbnailUrl] = useState(object.thumbnail_url || '');
   const [properties, setProperties] = useState<Record<string, any>>(object.properties || {});
+  const [tags, setTags] = useState(object.tags || []);
+  const [tagEditorOpen, setTagEditorOpen] = useState(false);
+  const [tagInput, setTagInput] = useState('');
   
   // Save & Status
-  const [isSaving, setIsSaving] = useState(false);
+  const savingRef = useRef(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
-  const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'dirty'>('saved');
+  const [saveStatus, changeSaveStatus] = useState<'saved' | 'saving' | 'dirty' | 'error'>('saved');
+  const revision = useRef(0);
+  const setSaveStatus = (status: 'saved' | 'saving' | 'dirty' | 'error') => {
+    if (status === 'dirty') {
+      revision.current += 1;
+      if (savingRef.current) return;
+    }
+    changeSaveStatus(status);
+  };
 
   // Links & Backlinks
   const [outgoingLinks, setOutgoingLinks] = useState<AppLink[]>([]);
@@ -150,13 +166,7 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
   const [isLinkSelectorOpen, setIsLinkSelectorOpen] = useState(false);
   const [linkInitialQuery, setLinkInitialQuery] = useState('');
   const pageLinkRange = useRef<{ from: number; to: number } | null>(null);
-  const pageRevision = useRef(0);
   const isPage = object.object_type === 'page';
-
-  const updatePageSaveStatus = (status: 'saved' | 'saving' | 'dirty') => {
-    if (status === 'dirty') pageRevision.current += 1;
-    setSaveStatus(status);
-  };
   const [isAudioModalOpen, setIsAudioModalOpen] = useState(false);
 
   // Interactions (timeline)
@@ -350,7 +360,7 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
     },
     onUpdate: ({ editor: curEditor }) => {
       if (isPage) {
-        updatePageSaveStatus('dirty');
+        setSaveStatus('dirty');
         const { $from, from, empty } = curEditor.state.selection;
         if (!empty || !$from.parent.isTextblock || curEditor.isActive('link')) return;
         const before = $from.parent.textBetween(0, $from.parentOffset, '', '\uFFFC');
@@ -396,6 +406,9 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
   useEffect(() => {
     if (object) {
       setTitle(object.title || '');
+      setTags(object.tags || []);
+      setTagInput('');
+      setTagEditorOpen(false);
       setDescription(object.description || '');
       setThumbnailUrl(object.thumbnail_url || '');
       const rawProps = object.properties || {};
@@ -454,13 +467,13 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
       }
     }, 900);
     return () => clearTimeout(timer);
-  }, [saveStatus, title, description, properties, thumbnailUrl]);
+  }, [saveStatus, title, description, properties, thumbnailUrl, tags]);
 
   const handleSave = async () => {
-    if (isSaving) return false;
-    const revision = pageRevision.current;
+    if (savingRef.current) return false;
+    const savingRevision = revision.current;
     try {
-      setIsSaving(true);
+      savingRef.current = true;
       setSaveStatus('saving');
       const htmlContent = editor ? editor.getHTML() : object.content;
 
@@ -479,7 +492,8 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
         description: description.trim() || undefined,
         content: htmlContent,
         thumbnail_url: thumbnailUrl.trim() || undefined,
-        properties: propsToSave
+        properties: propsToSave,
+        tags
       });
 
       if (object.object_type === 'person') {
@@ -494,16 +508,39 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
         }
       }
 
-      const saved = revision === pageRevision.current;
-      setSaveStatus(saved ? 'saved' : 'dirty');
+      const saved = savingRevision === revision.current;
+      changeSaveStatus(saved ? 'saved' : 'dirty');
       return saved;
     } catch (err: any) {
       console.error('Error saving object:', err);
-      setSaveStatus('dirty');
+      setSaveStatus('error');
       return false;
     } finally {
-      setIsSaving(false);
+      savingRef.current = false;
     }
+  };
+
+  const tagCandidate = tagInput.trim().replace(/^#+\s*/, '').replace(/\s+/g, ' ');
+  const reusableTags = useMemo(() => {
+    const catalog = new Map<string, string>();
+    for (const item of allObjects) {
+      for (const label of item.tags || []) {
+        const key = tagKey(label);
+        if (key && !catalog.has(key)) catalog.set(key, label.trim());
+      }
+    }
+    return catalog;
+  }, [allObjects]);
+  const activeTagKeys = new Set(tags.map(tagKey));
+  const suggestions = tagEditorOpen
+    ? Array.from(reusableTags).filter(([key]) => !activeTagKeys.has(key) && key.includes(tagKey(tagCandidate))).slice(0, 8)
+    : [];
+  const addTag = (value: string) => {
+    const key = tagKey(value);
+    if (!key || activeTagKeys.has(key)) return;
+    setTags(previous => previous.some(tag => tagKey(tag) === key) ? previous : [...previous, reusableTags.get(key) || value]);
+    setTagInput('');
+    setSaveStatus('dirty');
   };
 
   const openPageLinkSelector = () => {
@@ -515,7 +552,7 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
   };
 
   const closePanel = async () => {
-    if (isPage && saveStatus !== 'saved' && !await handleSave()) return;
+    if (saveStatus !== 'saved' && !await handleSave()) return;
     onClose();
   };
 
@@ -782,6 +819,7 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
               {saveStatus === 'saved' && <span className="text-emerald-400">Guardado</span>}
               {saveStatus === 'saving' && <span className="text-blue-400 animate-pulse">Guardando...</span>}
               {saveStatus === 'dirty' && <span className="text-amber-400">Pendiente</span>}
+              {saveStatus === 'error' && <button type="button" className="text-red-300 underline" onClick={() => void handleSave()}>Reintentar guardado</button>}
             </span>
 
             {/* Vincular button */}
@@ -819,6 +857,60 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
 
         {/* Scrollable Body: Split Layout (Desktop 2-col, Mobile stacked) */}
         <div className="flex-1 overflow-y-auto no-scrollbar">
+          <div className="mx-auto max-w-6xl px-3 pt-3 sm:px-6 lg:px-8">
+            <div className="rounded-xl border border-[#2b2b3d] bg-[#181824] p-2.5 sm:px-3">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="mr-1 flex items-center gap-1.5 text-xs font-medium text-gray-300">
+                  <Tag aria-hidden="true" className="size-3.5 text-violet-300" />Etiquetas
+                </span>
+                {tags.map((tag, index) => (
+                  <span key={tag + index} className="inline-flex max-w-full items-center gap-1 rounded-full bg-violet-500/15 px-2 py-1 text-xs text-violet-200">
+                    <span className="truncate">{tag}</span>
+                    {tagEditorOpen && <button type="button" aria-label={`Quitar etiqueta ${tag}`}
+                      className="grid size-6 shrink-0 place-items-center rounded-full hover:bg-violet-500/25"
+                      onClick={() => {
+                        setTags(previous => previous.filter((_, position) => position !== index));
+                        setSaveStatus('dirty');
+                      }}><X className="size-3" /></button>}
+                  </span>
+                ))}
+                <button type="button" aria-expanded={tagEditorOpen}
+                  className="rounded-lg px-2 py-1.5 text-xs font-semibold text-violet-300 hover:bg-violet-500/10"
+                  onClick={() => { setTagEditorOpen(open => !open); setTagInput(''); }}>
+                  {tagEditorOpen ? 'Listo' : '+ Agregar etiqueta'}
+                </button>
+              </div>
+              {tagEditorOpen && (
+                <div className="mt-2 space-y-2">
+                  <div className="flex items-stretch gap-2">
+                    <input type="text" autoFocus aria-label="Buscar o crear etiqueta" placeholder="Buscar o crear etiqueta…"
+                      value={tagInput} maxLength={60} onChange={event => setTagInput(event.target.value)}
+                      onKeyDown={event => {
+                        if (event.nativeEvent.isComposing) return;
+                        if (event.key === 'Enter') { event.preventDefault(); addTag(tagCandidate); }
+                        if (event.key === 'Escape') { event.stopPropagation(); setTagEditorOpen(false); }
+                      }}
+                      className="min-h-10 min-w-0 flex-1 rounded-lg border border-[#37374c] bg-[#12121b] px-3 text-sm text-white" />
+                    <button type="button" disabled={!tagCandidate || activeTagKeys.has(tagKey(tagCandidate))}
+                      onClick={() => addTag(tagCandidate)}
+                      className="rounded-lg bg-violet-700 px-3 text-xs font-semibold text-white hover:bg-violet-600 disabled:opacity-40">
+                      Agregar
+                    </button>
+                  </div>
+                  {suggestions.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5" role="group" aria-label="Etiquetas existentes">
+                      {suggestions.map(([key, label]) => (
+                        <button type="button" key={key} onClick={() => addTag(label)}
+                          className="min-h-8 max-w-full truncate rounded-full border border-[#3d3650] px-2.5 text-xs text-violet-200 hover:bg-violet-500/20">
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
           {object.object_type === 'trip' ? (
             <div className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-6xl mx-auto">
               {/* Header: Foto/Icono, Portada opcional, Título y Descripción */}
@@ -1028,22 +1120,22 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
                 properties={properties}
                 onPropertyChange={(key, val) => {
                   setProperties(prev => ({ ...prev, [key]: val }));
-                  updatePageSaveStatus('dirty');
+                  setSaveStatus('dirty');
                 }}
                 title={title}
                 onTitleChange={(newTitle) => {
                   setTitle(newTitle);
-                  updatePageSaveStatus('dirty');
+                  setSaveStatus('dirty');
                 }}
                 description={description}
                 onDescriptionChange={(newDesc) => {
                   setDescription(newDesc);
-                  updatePageSaveStatus('dirty');
+                  setSaveStatus('dirty');
                 }}
                 thumbnailUrl={thumbnailUrl}
                 onThumbnailUrlChange={(newUrl) => {
                   setThumbnailUrl(newUrl);
-                  updatePageSaveStatus('dirty');
+                  setSaveStatus('dirty');
                 }}
                 editor={editor}
                 editorImageInputRef={editorImageInputRef}
@@ -1063,7 +1155,7 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
                 onOpenNote={onOpenNote}
                 onNavigateToObject={onNavigateToObject}
                 onNavigateToEntity={onNavigateToEntity}
-                onSaveStatusChange={updatePageSaveStatus}
+                onSaveStatusChange={setSaveStatus}
                 onOpenAudioModal={() => setIsAudioModalOpen(true)}
               />
             </div>
