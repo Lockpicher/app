@@ -174,7 +174,7 @@ export const GraphView: React.FC<GraphViewProps> = ({
 
     if (showObjects) {
       objects.forEach(o => {
-        const [icon, color] = Object.hasOwn(objectIcons, o.object_type) ? objectIcons[o.object_type] : ['object', '#10b981'] as const;
+        const [icon, color] = Object.prototype.hasOwnProperty.call(objectIcons, o.object_type) ? objectIcons[o.object_type] : ['object', '#10b981'] as const;
         rawNodes.push({
           id: o.id,
           title: o.title,
