@@ -7,7 +7,7 @@ import {
   RotateCcw, 
   Filter, 
   Info,
-  Maximize2
+  Maximize2, FolderKanban, FileText, CheckSquare, Boxes
 } from 'lucide-react';
 import { AppNote, AppProject, AppTask, AppObject, AppLink } from '../lib/types';
 
@@ -25,6 +25,8 @@ interface Node {
   title: string;
   type: 'note' | 'project' | 'task' | 'object';
   color: string;
+  icon: keyof typeof glyphs;
+  label: string;
   radius: number;
   x: number;
   y: number;
@@ -32,6 +34,40 @@ interface Node {
   vy: number;
   knowledgeType?: string;
   paraCategory?: string;
+}
+
+const glyphs = {
+  folder: 'M3 7V5a1 1 0 011-1h5l3 3h8a1 1 0 011 1v11a1 1 0 01-1 1H4a1 1 0 01-1-1V7Z',
+  note: 'M6 3h8l4 4v14H6ZM14 3v5h4M9 12h6m-6 4h6',
+  task: 'M20 11v9H4V4h12m-7 7 4 4 8-9',
+  object: 'M12 2 21 7v10l-9 5-9-5V7l9-5Zm0 20V12m-9-5 9 5 9-5M7 5l9 5',
+  person: 'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2',
+  company: 'M3 21h18M6 21V3h12v18M9 7h1m4 0h1m-6 4h1m4 0h1m-6 4h1m4 0h1',
+  place: 'M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0Zm-5 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
+  book: 'M3 4h5a4 4 0 0 1 4 4v13a4 4 0 0 0-4-3H3Zm18 0h-5a4 4 0 0 0-4 4m0 13a4 4 0 0 1 4-3h5V4',
+  idea: 'M9 18v-2c0-2-4-3-4-7a7 7 0 0 1 14 0c0 4-4 5-4 7v2Zm1 4h4',
+  trip: 'M21 3 3 10l7 4 4 7 7-18Zm0 0L10 14',
+  meeting: 'M4 5h16v16H4ZM8 3v4m8-4v4M4 10h16m-11 5h6',
+  link: 'M10 13l4-4m-6 8-2 2a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 0m4-2 2-2a4 4 0 0 1 6 6l-4 4a4 4 0 0 1-6 0',
+  image: 'M3 4h18v16H3ZM3 17l6-6 5 5 3-3 4 4M16 8h1',
+  audio: 'M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0ZM5 11a7 7 0 0 0 14 0m-7 7v4m-3 0h6',
+  quote: 'M4 6h6v6H6q0 4-2 5Zm10 0h6v6h-4q0 4-2 5Z',
+} as const;
+
+const objectIcons: Record<string, [Node['icon'], string]> = {
+  person: ['person', '#38bdf8'], company: ['company', '#fb7185'],
+  page: ['note', '#818cf8'], place: ['place', '#34d399'],
+  book: ['book', '#c084fc'], trip: ['trip', '#2dd4bf'],
+  idea: ['idea', '#facc15'], concept: ['idea', '#eab308'],
+  atomic_note: ['note', '#22d3ee'], book_quote: ['quote', '#a78bfa'],
+  book_idea: ['idea', '#fbbf24'], resource: ['link', '#34d399'],
+  meeting: ['meeting', '#fb923c'],
+};
+
+function graphLabel(value: string) {
+  const title = value.replace(/\s+/g, ' ').trim();
+  const chars = Array.from(title);
+  return chars.length > 27 ? chars.slice(0, 26).join('') + '…' : title;
 }
 
 interface Edge {
@@ -81,6 +117,8 @@ export const GraphView: React.FC<GraphViewProps> = ({
         rawNodes.push({
           id: p.id,
           title: p.title,
+          label: graphLabel(p.title),
+          icon: 'folder',
           type: 'project',
           color: '#3b82f6',
           radius: 14,
@@ -101,6 +139,8 @@ export const GraphView: React.FC<GraphViewProps> = ({
         rawNodes.push({
           id: n.id,
           title: n.title,
+          label: graphLabel(n.title),
+          icon: n.note_type === 'image' ? 'image' : n.note_type === 'audio' ? 'audio' : n.note_type === 'tasks' ? 'task' : n.note_type === 'link' ? 'link' : 'note',
           type: 'note',
           knowledgeType,
           paraCategory,
@@ -119,6 +159,8 @@ export const GraphView: React.FC<GraphViewProps> = ({
         rawNodes.push({
           id: t.id,
           title: t.title,
+          label: graphLabel(t.title),
+          icon: 'task',
           type: 'task',
           color: '#f59e0b',
           radius: 8,
@@ -132,11 +174,14 @@ export const GraphView: React.FC<GraphViewProps> = ({
 
     if (showObjects) {
       objects.forEach(o => {
+        const [icon, color] = Object.hasOwn(objectIcons, o.object_type) ? objectIcons[o.object_type] : ['object', '#10b981'] as const;
         rawNodes.push({
           id: o.id,
           title: o.title,
+          label: graphLabel(o.title),
+          icon,
           type: 'object',
-          color: '#10b981',
+          color,
           radius: 9,
           x: (Math.random() - 0.5) * width,
           y: (Math.random() - 0.5) * height,
@@ -203,8 +248,9 @@ export const GraphView: React.FC<GraphViewProps> = ({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
+    const paths = new Map(Object.entries(glyphs).map(([key, commands]) => [key, new Path2D(commands)]));
     // Physics constants
-    const repulsion = 4000;
+    const repulsion = 4700;
     const springLength = 120;
     const springK = 0.04;
     const damping = 0.85;
@@ -267,7 +313,8 @@ export const GraphView: React.FC<GraphViewProps> = ({
       // 4. Render
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.save();
-      ctx.translate(canvas.width / 2 + transform.x, canvas.height / 2 + transform.y);
+      ctx.scale(canvas.width / Math.max(1, canvas.clientWidth), canvas.height / Math.max(1, canvas.clientHeight));
+      ctx.translate(canvas.clientWidth / 2 + transform.x, canvas.clientHeight / 2 + transform.y);
       ctx.scale(transform.scale, transform.scale);
 
       // Draw Edges
@@ -287,29 +334,64 @@ export const GraphView: React.FC<GraphViewProps> = ({
       }
 
       ctx.setLineDash([]);
-      // Draw Nodes
+      const occupied = nodes.map(node => ({
+        x: node.x - node.radius - 2,
+        y: node.y - node.radius - 2,
+        right: node.x + node.radius + 2,
+        bottom: node.y + node.radius + 2,
+      }));
+
       for (const node of nodes) {
-        const isHovered = hoveredNode?.id === node.id;
-        
-        // Glow effect on hover
-        if (isHovered) {
-          ctx.shadowBlur = 15;
-          ctx.shadowColor = node.color;
-        } else {
-          ctx.shadowBlur = 0;
-        }
-
-        ctx.fillStyle = node.color;
+        const hovered = hoveredNode?.id === node.id;
+        const radius = node.radius + (hovered ? 2 : 0);
+        ctx.fillStyle = '#15151f';
         ctx.beginPath();
-        ctx.arc(node.x, node.y, isHovered ? node.radius + 3 : node.radius, 0, Math.PI * 2);
+        ctx.roundRect(node.x - radius, node.y - radius, radius * 2, radius * 2, 5);
         ctx.fill();
+        ctx.fillStyle = node.color + (hovered ? '62' : '30');
+        ctx.fill();
+        ctx.strokeStyle = node.color + (hovered ? 'ff' : 'a0');
+        ctx.lineWidth = hovered ? 1.8 : 1.1;
+        ctx.stroke();
 
-        // Node Label
-        ctx.shadowBlur = 0;
-        ctx.fillStyle = isHovered ? '#ffffff' : '#9ca3af';
-        ctx.font = isHovered ? 'bold 11px Inter, sans-serif' : '10px Inter, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(node.title, node.x, node.y + node.radius + 12);
+        const path = paths.get(node.icon);
+        if (path) {
+          ctx.save();
+          const glyphScale = radius * 1.17 / 24;
+          ctx.translate(node.x - 12 * glyphScale, node.y - 12 * glyphScale);
+          ctx.scale(glyphScale, glyphScale);
+          ctx.lineWidth = 1.9;
+          ctx.lineJoin = 'round';
+          ctx.lineCap = 'round';
+          ctx.strokeStyle = '#f0eefa';
+          ctx.stroke(path);
+          ctx.restore();
+        }
+      }
+
+      // Keep labels from overlapping each other or obscuring nearby nodes.
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const focused = nodes.find(node => hoveredNode?.id === node.id);
+      const labelOrder = focused ? [focused, ...nodes.filter(node => node !== focused)] : nodes;
+      for (const node of labelOrder) {
+        const hovered = node === focused;
+        if (!hovered && transform.scale < 0.75) break;
+        if (!node.label) continue;
+        ctx.font = hovered ? '600 11px Inter, sans-serif' : '10px Inter, sans-serif';
+        const width = ctx.measureText(node.label).width + 10;
+        const y = node.y + node.radius + 12;
+        const box = { x: node.x - width / 2, y: y - 7, right: node.x + width / 2, bottom: y + 7 };
+        if (!hovered && occupied.some(other =>
+          box.x < other.right && box.right > other.x && box.y < other.bottom && box.bottom > other.y
+        )) continue;
+        occupied.push(box);
+        ctx.beginPath();
+        ctx.roundRect(box.x, box.y, width, 14, 4);
+        ctx.fillStyle = hovered ? '#292439' : '#171720db';
+        ctx.fill();
+        ctx.fillStyle = hovered ? '#ffffff' : '#d4d1df';
+        ctx.fillText(node.label, node.x, y);
       }
 
       ctx.restore();
@@ -324,8 +406,10 @@ export const GraphView: React.FC<GraphViewProps> = ({
   useEffect(() => {
     const handleResize = () => {
       if (canvasRef.current) {
-        canvasRef.current.width = canvasRef.current.parentElement?.clientWidth || 800;
-        canvasRef.current.height = canvasRef.current.parentElement?.clientHeight || 600;
+        const canvas = canvasRef.current;
+        const ratio = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.max(1, Math.round(canvas.clientWidth * ratio));
+        canvas.height = Math.max(1, Math.round(canvas.clientHeight * ratio));
       }
     };
     handleResize();
@@ -340,8 +424,8 @@ export const GraphView: React.FC<GraphViewProps> = ({
     const rect = canvas.getBoundingClientRect();
     const mouseX = e.clientX - rect.left;
     const mouseY = e.clientY - rect.top;
-    const worldX = (mouseX - canvas.width / 2 - transform.x) / transform.scale;
-    const worldY = (mouseY - canvas.height / 2 - transform.y) / transform.scale;
+    const worldX = (mouseX - canvas.clientWidth / 2 - transform.x) / transform.scale;
+    const worldY = (mouseY - canvas.clientHeight / 2 - transform.y) / transform.scale;
     return { x: worldX, y: worldY };
   };
 
@@ -433,7 +517,7 @@ export const GraphView: React.FC<GraphViewProps> = ({
               showProjects ? 'bg-blue-950/60 text-blue-300 border border-blue-800/40' : 'text-gray-400 bg-transparent opacity-50'
             }`}
           >
-            <span className="w-2 h-2 rounded-full bg-blue-500" />
+            <FolderKanban aria-hidden="true" className="size-3 text-blue-400" />
             Proyectos
           </button>
 
@@ -443,7 +527,7 @@ export const GraphView: React.FC<GraphViewProps> = ({
               showNotes ? 'bg-purple-950/60 text-purple-300 border border-purple-800/40' : 'text-gray-400 bg-transparent opacity-50'
             }`}
           >
-            <span className="w-2 h-2 rounded-full bg-purple-500" />
+            <FileText aria-hidden="true" className="size-3 text-purple-400" />
             Notas
           </button>
 
@@ -453,7 +537,7 @@ export const GraphView: React.FC<GraphViewProps> = ({
               showTasks ? 'bg-amber-950/60 text-amber-300 border border-amber-800/40' : 'text-gray-400 bg-transparent opacity-50'
             }`}
           >
-            <span className="w-2 h-2 rounded-full bg-amber-500" />
+            <CheckSquare aria-hidden="true" className="size-3 text-amber-400" />
             Tareas
           </button>
 
@@ -463,7 +547,7 @@ export const GraphView: React.FC<GraphViewProps> = ({
               showObjects ? 'bg-emerald-950/60 text-emerald-300 border border-emerald-800/40' : 'text-gray-400 bg-transparent opacity-50'
             }`}
           >
-            <span className="w-2 h-2 rounded-full bg-emerald-500" />
+            <Boxes aria-hidden="true" className="size-3 text-emerald-400" />
             Objetos
           </button>
         </div>
@@ -527,8 +611,8 @@ export const GraphView: React.FC<GraphViewProps> = ({
 
       {/* Hovered Node Tooltip */}
       {hoveredNode && (
-        <div className="absolute bottom-6 left-6 z-10 bg-[#1c1c28] border border-purple-500/40 p-3 rounded-lg shadow-2xl text-xs space-y-1">
-          <div className="font-semibold text-white">{hoveredNode.title}</div>
+        <div className="absolute bottom-6 left-6 z-10 bg-[#1c1c28] border border-purple-500/40 p-3 rounded-lg shadow-2xl text-xs space-y-1 max-w-[calc(100%_-_3rem)] sm:max-w-sm pointer-events-none">
+          <div className="font-semibold text-white break-words line-clamp-4">{hoveredNode.title}</div>
           <div className="text-[10px] text-gray-400 uppercase font-mono">Tipo: {hoveredNode.type}</div>
           {hoveredNode.type === 'note' && <div className="text-[10px] text-gray-400">Zettelkasten: {hoveredNode.knowledgeType || 'Sin clasificar'} · PARA: {hoveredNode.paraCategory || 'Inbox'}</div>}
           <div className="text-[10px] text-purple-300 font-medium">Haz clic para abrir</div>
