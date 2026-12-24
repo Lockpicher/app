@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Editor, EditorContent } from '@tiptap/react';
+import { Capacitor } from '@capacitor/core';
 import { 
   User, 
   Mail, 
@@ -62,6 +63,39 @@ import {
 } from '../lib/birthdays';
 import { TableGridPicker } from './TableGridPicker';
 import { TableToolbar } from './TableToolbar';
+
+function LinkedImage({ sources, fallback }: { sources: string[]; fallback: React.ReactNode }) {
+  const [index, setIndex] = useState(0);
+  const [preview, setPreview] = useState<{ source: string; url: string } | null>(null);
+  const source = sources[index];
+  const nativePrivate = Boolean(source && Capacitor.isNativePlatform() && r2Storage.getNativeThumbnailUrl(source));
+  const url = nativePrivate ? (preview?.source === source ? preview?.url : undefined) : source;
+
+  useEffect(() => {
+    if (!nativePrivate || !source) return;
+    const request = new AbortController();
+    let objectUrl: string | undefined;
+    r2Storage.fetchNativeThumbnail(source, request.signal).then(blob => {
+      if (request.signal.aborted) return;
+      objectUrl = URL.createObjectURL(blob);
+      setPreview({ source, url: objectUrl });
+    }).catch(() => {
+      if (!request.signal.aborted) setIndex(current => current === index ? current + 1 : current);
+    });
+    return () => {
+      request.abort();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [index, nativePrivate, source]);
+
+  return (
+    <span className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-lg bg-indigo-500/10">
+      {url ? <img key={url} src={url} alt="" loading="lazy" decoding="async"
+        className="size-full object-cover" onError={() => setIndex(current => current === index ? current + 1 : current)} />
+        : fallback}
+    </span>
+  );
+}
 
 export interface PersonProfileViewProps {
   object: AppObject;
@@ -178,6 +212,15 @@ export const PersonProfileView: React.FC<PersonProfileViewProps> = ({
     const label = target?.title || (type === 'note' ? 'Nota no disponible' : 'Elemento vinculado');
     const canOpen = Boolean(id && (type !== 'note' || note) && (onNavigateToEntity || (note && onOpenNote)));
     const Icon = type === 'note' ? FileText : Share2;
+    const savedThumbnail = target && 'thumbnail_url' in target ? target.thumbnail_url : null;
+    const embeddedThumbnail = note && !note.is_locked
+      ? note.content?.match(/<img\b[^>]*\ssrc\s*=\s*["']([^"']+)["']/i)?.[1]
+      : null;
+    const sources = note?.is_locked ? [] : [...new Set([savedThumbnail, embeddedThumbnail].flatMap(value => {
+      const url = typeof value === 'string' ? value.trim().replace(/&amp;/gi, '&') : '';
+      if (!/^(?:https?:\/\/|\/(?!\/)|data:image\/)/i.test(url)) return [];
+      return [url.replace(/^http:\/\/insforge\.kora\.ovh(?=\/|$)/i, 'https://insforge.kora.ovh')];
+    }))];
     return (
       <button key={link.id} type="button" disabled={!canOpen} title={label}
         onClick={() => {
@@ -185,8 +228,9 @@ export const PersonProfileView: React.FC<PersonProfileViewProps> = ({
           else if (id) onNavigateToEntity?.(id, type);
         }}
         className="inline-flex min-h-10 max-w-full items-center gap-2 rounded-xl border border-[#2d2d40] bg-[#1a1a26] px-3 text-left text-sm text-indigo-200 hover:bg-indigo-500/15 disabled:cursor-default disabled:opacity-60">
-        <Icon aria-hidden="true" className="size-4 shrink-0" />
-        <span className="break-words">{label}</span>
+        <LinkedImage key={JSON.stringify(sources)} sources={sources}
+          fallback={<Icon aria-hidden="true" className="size-4 text-indigo-300" />} />
+        <span className="min-w-0 break-words">{label}</span>
       </button>
     );
   }
