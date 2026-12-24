@@ -95,7 +95,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   onOpenPerson
 }) => {
   const [currentDate, setCurrentDate] = useState(() => mobileDate ? new Date(mobileDate + 'T12:00:00') : new Date());
-  const [viewType, setViewType] = useState<CalendarViewType>('month');
+  const [viewType, setViewType] = useState<CalendarViewType>(() => mobileDate ? 'day' : 'month');
   
   // Mobile Tray Drawer State
   const [isMobileTrayOpen, setIsMobileTrayOpen] = useState(false);
@@ -133,24 +133,28 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   // Month navigation helpers
   const handlePrev = () => {
     const next = new Date(currentDate);
-    if (viewType === 'month') next.setMonth(next.getMonth() - 1);
+    if (viewType === 'month') next.setMonth(next.getMonth() - 1, 1);
     else if (viewType === 'week') next.setDate(next.getDate() - 7);
     else if (viewType === 'day') next.setDate(next.getDate() - 1);
     else next.setMonth(next.getMonth() - 1);
     setCurrentDate(next);
+    if (viewType === 'day') onMobileDateChange(localDay(next));
   };
 
   const handleNext = () => {
     const next = new Date(currentDate);
-    if (viewType === 'month') next.setMonth(next.getMonth() + 1);
+    if (viewType === 'month') next.setMonth(next.getMonth() + 1, 1);
     else if (viewType === 'week') next.setDate(next.getDate() + 7);
     else if (viewType === 'day') next.setDate(next.getDate() + 1);
     else next.setMonth(next.getMonth() + 1);
     setCurrentDate(next);
+    if (viewType === 'day') onMobileDateChange(localDay(next));
   };
 
   const handleToday = () => {
-    setCurrentDate(new Date());
+    const now = new Date();
+    setCurrentDate(now);
+    if (viewType === 'day') onMobileDateChange(localDay(now));
   };
 
   // Format month and year label
@@ -180,10 +184,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
     if (showTasks) {
       tasks.forEach(t => {
-        const d = dayOf(t.scheduled_date) || dayOf(t.due_date);
-        if (d) {
-          getBucket(d).tasks.push(t);
-        }
+        const planned = dayOf(t.scheduled_date);
+        const due = dayOf(t.due_date);
+        if (planned) getBucket(planned).tasks.push(t);
+        if (due && due !== planned) getBucket(due).tasks.push(t);
       });
     }
 
@@ -225,7 +229,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
       const endScan = new Date(baseYear, baseMonth + 1, 15);
 
       for (let cur = new Date(startScan); cur <= endScan; cur.setDate(cur.getDate() + 1)) {
-        const dKey = cur.toISOString().split('T')[0];
+        const dKey = localDay(cur);
         const jsDay = cur.getDay();
         const isoDay = jsDay === 0 ? 7 : jsDay;
 
@@ -461,31 +465,39 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   };
 
   const todayKey = localDay(new Date());
-  const selectedMobileDay = mobileDate || todayKey;
-  function selectMobileDate(date: Date, key: string) {
+  const selectedDay = localDay(currentDate);
+  function selectDate(date: Date, key: string) {
     setCurrentDate(date);
     onMobileDateChange(key);
   }
 
+  function openDay(date: Date, key: string) {
+    selectDate(date, key);
+    setViewType('day');
+  }
+
+  const dayViewProps = {
+    month: monthYearLabel, days: monthGridDays, today: todayKey, selected: selectedDay,
+    itemsByDate, dailyNotes, unscheduledCount: unscheduledTasks.length,
+    pick: selectDate,
+    moveMonth: (offset: number) => {
+      const date = new Date(currentDate.getFullYear(), currentDate.getMonth() + offset, 1);
+      selectDate(date, localDay(date));
+    },
+    goToday: () => selectDate(new Date(), todayKey),
+    openUnscheduled: () => setIsMobileTrayOpen(true),
+    openDailyNote: () => onOpenDailyNote(selectedDay),
+    addTask: () => {
+      setCreateType('task');
+      setCreateInitialDate(selectedDay);
+      setIsCreateModalOpen(true);
+    },
+    editTask: onEditTask, openNote: onOpenNote, toggleHabit: onToggleHabitLog, openPerson: onOpenPerson,
+  };
+
   return (
     <div className="flex-1 flex flex-col h-full bg-[#14141c] text-gray-200 overflow-hidden">
-      <MobileCalendar month={monthYearLabel} days={monthGridDays} today={todayKey} selected={selectedMobileDay}
-        itemsByDate={itemsByDate} dailyNotes={dailyNotes} unscheduledCount={unscheduledTasks.length}
-        pick={selectMobileDate}
-        moveMonth={offset => {
-          const date = new Date(currentDate.getFullYear(), currentDate.getMonth() + offset, 1);
-          selectMobileDate(date, localDay(date));
-        }}
-        goToday={() => selectMobileDate(new Date(), todayKey)}
-        openUnscheduled={() => setIsMobileTrayOpen(true)}
-        openDailyNote={() => onOpenDailyNote(selectedMobileDay)}
-        addTask={() => {
-          setCreateType('task');
-          setCreateInitialDate(selectedMobileDay);
-          setIsCreateModalOpen(true);
-        }}
-        editTask={onEditTask} openNote={onOpenNote} toggleHabit={onToggleHabitLog} openPerson={onOpenPerson}
-      />
+      <MobileCalendar {...dayViewProps} />
         {/* Mobile Tray Modal/Drawer */}
         {isMobileTrayOpen && (
           <div className="konnect-mobile-sheet lg:hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex flex-col justify-end p-2">
@@ -677,7 +689,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           {/* Quick Create Button */}
           <button
             onClick={() => {
-              setCreateInitialDate(localDay(new Date()));
+              setCreateInitialDate(viewType === 'day' ? selectedDay : todayKey);
               setIsCreateModalOpen(true);
             }}
             className="flex items-center gap-1.5 px-3.5 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-semibold shadow-md shadow-blue-900/30 transition"
@@ -765,17 +777,16 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                       onDragOver={(e) => handleDragOver(e, dayItem.dateString)}
                       onDragLeave={() => handleDragLeave(dayItem.dateString)}
                       onDrop={(e) => handleDrop(e, dayItem.dateString)}
-                      onClick={() => {
-                        setCreateInitialDate(dayItem.dateString);
-                        setIsCreateModalOpen(true);
-                      }}
+                      onClick={() => openDay(dayItem.date, dayItem.dateString)}
                       className={`min-h-[85px] sm:min-h-[110px] p-1.5 sm:p-2 flex flex-col transition cursor-pointer select-none group relative ${
                         dayItem.isCurrentMonth ? 'bg-[#15151f]' : 'bg-[#111118] text-gray-600'
                       } ${isDragTarget ? 'ring-2 ring-blue-500 bg-blue-950/40' : 'hover:bg-[#191926]'}`}
                     >
                       {/* Cell Header: Day Number */}
                       <div className="flex items-center justify-between mb-1">
-                        <span
+                        <button type="button"
+                          aria-label={`Abrir ${dayItem.date.toLocaleDateString('es-CO', {dateStyle: 'full'})}`}
+                          onClick={event => { event.stopPropagation(); openDay(dayItem.date, dayItem.dateString); }}
                           className={`text-xs font-mono font-semibold w-6 h-6 rounded-full flex items-center justify-center ${
                             isCurrentDay
                               ? 'bg-blue-600 text-white font-bold shadow-md shadow-blue-900/40'
@@ -785,7 +796,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                           }`}
                         >
                           {dayItem.dayNumber}
-                        </span>
+                        </button>
 
                         {totalCount > 0 && (
                           <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-full bg-[#20202e] text-gray-400">
@@ -1138,18 +1149,17 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                     onDragOver={(e) => handleDragOver(e, w.dateString)}
                     onDragLeave={() => handleDragLeave(w.dateString)}
                     onDrop={(e) => handleDrop(e, w.dateString)}
-                    onClick={() => {
-                      setCreateInitialDate(w.dateString);
-                      setIsCreateModalOpen(true);
-                    }}
+                    onClick={() => openDay(w.date, w.dateString)}
                     className={`border-r border-[#222230] p-2 flex flex-col space-y-2 cursor-pointer ${
                       isCurrent ? 'bg-[#181827]' : 'bg-[#14141c]'
                     }`}
                   >
-                    <div className="text-center pb-2 border-b border-[#252538]">
-                      <p className="text-[11px] text-gray-400 uppercase font-mono">{w.dayName}</p>
-                      <p className={`text-base font-bold ${isCurrent ? 'text-blue-400' : 'text-white'}`}>{w.dayNumber}</p>
-                    </div>
+                    <button type="button" aria-label={`Abrir ${w.date.toLocaleDateString('es-CO', {dateStyle: 'full'})}`}
+                      onClick={event => { event.stopPropagation(); openDay(w.date, w.dateString); }}
+                      className="text-center pb-2 border-b border-[#252538]">
+                      <span className="block text-[11px] text-gray-400 uppercase font-mono">{w.dayName}</span>
+                      <span className={`block text-base font-bold ${isCurrent ? 'text-blue-400' : 'text-white'}`}>{w.dayNumber}</span>
+                    </button>
 
                     <div className="flex-1 space-y-1.5 overflow-y-auto">
                       {dayItems?.tasks.map(t => (
@@ -1176,24 +1186,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             </div>
           )}
 
-          {/* DAY VIEW */}
-          {viewType === 'day' && (
-            <div className="flex-1 overflow-y-auto p-4 max-w-2xl mx-auto w-full space-y-3">
-              <div className="p-4 bg-[#181824] rounded-2xl border border-[#2b2b3e]">
-                <h3 className="text-lg font-bold text-white mb-3">
-                  Plan del Día — {currentDate.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}
-                </h3>
-                <div className="space-y-2">
-                  {(itemsByDate.get(localDay(currentDate))?.tasks || []).map(t => (
-                    <div key={t.id} className="p-3 bg-[#13131c] rounded-xl border border-[#262638] flex items-center justify-between">
-                      <span className="text-sm font-medium text-gray-200">{t.title}</span>
-                      <span className="text-xs font-mono text-gray-400 uppercase">{t.priority}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
+          {viewType === 'day' && <MobileCalendar {...dayViewProps} desktop />}
         </div>
       </div>
 
