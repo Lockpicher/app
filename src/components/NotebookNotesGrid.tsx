@@ -1,4 +1,5 @@
 import React, { useEffect, useLayoutEffect, useState, useMemo, useRef } from 'react';
+import { Capacitor } from '@capacitor/core';
 import { 
   ArrowLeft, 
   Plus, 
@@ -88,13 +89,52 @@ function noteImageSources(note: AppNote) {
 
 function NoteThumbnail({ sources }: { sources: string[] }) {
   const [index, setIndex] = useState(0);
-  const src = sources[index];
-  if (!src) return <span className="absolute inset-0 grid place-items-center bg-[#282338]" title="Vista previa no disponible">
-    <ImageIcon aria-hidden="true" className="size-7 text-violet-300" />
+  const [visible, setVisible] = useState(false);
+  const [privateImage, setPrivateImage] = useState<{ source: string; url: string } | null>(null);
+  const frame = useRef<HTMLSpanElement>(null);
+  const source = sources[index];
+  const remoteUrl = source && Capacitor.isNativePlatform() ? r2Storage.getNativeThumbnailUrl(source) : null;
+
+  useEffect(() => {
+    if (!remoteUrl || visible || !frame.current) return;
+    if (!('IntersectionObserver' in window)) {
+      setVisible(true);
+      return;
+    }
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) {
+        setVisible(true);
+        observer.disconnect();
+      }
+    }, { rootMargin: '150px' });
+    observer.observe(frame.current);
+    return () => observer.disconnect();
+  }, [remoteUrl, visible]);
+
+  useEffect(() => {
+    if (!remoteUrl || !visible || !source) return;
+    const request = new AbortController();
+    let objectUrl: string | undefined;
+    r2Storage.fetchNativeThumbnail(source, request.signal).then(blob => {
+      if (request.signal.aborted) return;
+      objectUrl = URL.createObjectURL(blob);
+      setPrivateImage({ source, url: objectUrl });
+    }).catch(() => {
+      if (!request.signal.aborted) setIndex(current => current === index ? current + 1 : current);
+    });
+    return () => {
+      request.abort();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [index, remoteUrl, source, visible]);
+
+  const src = remoteUrl ? (privateImage?.source === source ? privateImage?.url : undefined) : source;
+  return <span ref={frame} className="absolute inset-0 grid place-items-center bg-[#282338]">
+    {src ? <img key={src} src={src} alt="" loading="lazy" decoding="async"
+      className="absolute inset-0 size-full object-cover"
+      onError={() => setIndex(current => current === index ? current + 1 : current)} />
+      : <ImageIcon aria-hidden="true" className="size-7 text-violet-300" />}
   </span>;
-  return <img key={src} src={src} alt="" loading="lazy" decoding="async"
-    className="absolute inset-0 size-full object-cover"
-    onError={() => setIndex(current => current === index ? current + 1 : current)} />;
 }
 
 function noteTileColor(id: string) {

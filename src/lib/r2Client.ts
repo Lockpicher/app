@@ -59,7 +59,36 @@ export interface R2MigrationResult {
   errors: Array<{ bucket: string; key: string; error: string }>;
 }
 
+const KONNECT_WEB_ORIGIN = 'https://app.kubbonet.com';
+
+function nativeThumbnailUrl(source: string): string | null {
+  try {
+    const url = new URL(source, KONNECT_WEB_ORIGIN);
+    if (url.origin !== KONNECT_WEB_ORIGIN || url.pathname !== '/api/r2/stream') return null;
+    const key = url.searchParams.get('key');
+    if (!key) return null;
+    return KONNECT_WEB_ORIGIN + '/api/r2/stream?' + new URLSearchParams({ key });
+  } catch {
+    return null;
+  }
+}
+
 export const r2Storage = {
+  getNativeThumbnailUrl: nativeThumbnailUrl,
+
+  async fetchNativeThumbnail(source: string, signal: AbortSignal): Promise<Blob> {
+    const url = nativeThumbnailUrl(source);
+    const headers = getAuthHeaders();
+    if (!url || !headers.Authorization) throw new Error('Sesión de imágenes no disponible.');
+    const response = await fetch(url, {
+      headers, signal, credentials: 'omit', cache: 'no-store', redirect: 'error',
+    });
+    if (!response.ok || !response.headers.get('Content-Type')?.toLowerCase().startsWith('image/')) {
+      throw new Error('Vista previa de imagen no disponible.');
+    }
+    return response.blob();
+  },
+
   /**
    * Sincroniza el token activo con la cookie httpOnly sb_session para permitir
    * que los elementos <img> y <audio> carguen archivos directamente vía /api/r2/stream
