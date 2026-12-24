@@ -97,9 +97,16 @@ export const GraphView: React.FC<GraphViewProps> = ({
 
   // Pan & Zoom
   const [transform, setTransform] = useState({ x: 0, y: 0, scale: 1 });
-  const [isDraggingCanvas, setIsDraggingCanvas] = useState(false);
-  const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
-  const [draggedNode, setDraggedNode] = useState<Node | null>(null);
+  const gesture = useRef<{
+    pointerId: number;
+    x: number;
+    y: number;
+    originX: number;
+    originY: number;
+    node: Node | null;
+    moved: boolean;
+  } | null>(null);
+  const lastTap = useRef<{ nodeId: string; time: number; pointerType: string } | null>(null);
   const [hoveredNode, setHoveredNode] = useState<Node | null>(null);
 
   // Internal Nodes and Edges state for physics
@@ -301,7 +308,7 @@ export const GraphView: React.FC<GraphViewProps> = ({
 
       // 3. Center Gravity & Position update
       for (const node of nodes) {
-        if (draggedNode && node.id === draggedNode.id) continue;
+        if (gesture.current?.node === node) continue;
         node.vx -= node.x * centerGravity;
         node.vy -= node.y * centerGravity;
         node.vx *= damping;
@@ -400,7 +407,7 @@ export const GraphView: React.FC<GraphViewProps> = ({
 
     animationFrameId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(animationFrameId);
-  }, [transform, draggedNode, hoveredNode]);
+  }, [transform, hoveredNode]);
 
   // Handle Resize
   useEffect(() => {
@@ -417,64 +424,79 @@ export const GraphView: React.FC<GraphViewProps> = ({
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  // Mouse Interaction Helpers
-  const getCanvasCoords = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    const canvas = canvasRef.current;
-    if (!canvas) return { x: 0, y: 0 };
-    const rect = canvas.getBoundingClientRect();
-    const mouseX = e.clientX - rect.left;
-    const mouseY = e.clientY - rect.top;
-    const worldX = (mouseX - canvas.clientWidth / 2 - transform.x) / transform.scale;
-    const worldY = (mouseY - canvas.clientHeight / 2 - transform.y) / transform.scale;
-    return { x: worldX, y: worldY };
-  };
+  function findNode(event: React.PointerEvent<HTMLCanvasElement>) {
+    const canvas = event.currentTarget;
+    const bounds = canvas.getBoundingClientRect();
+    const x = (event.clientX - bounds.left - canvas.clientWidth / 2 - transform.x) / transform.scale;
+    const y = (event.clientY - bounds.top - canvas.clientHeight / 2 - transform.y) / transform.scale;
+    return nodesRef.current.find(node => {
+      const padding = Math.max(4, (event.pointerType === 'touch' ? 16 : 6) / transform.scale - node.radius);
+      return Math.abs(node.x - x) <= node.radius + padding && Math.abs(node.y - y) <= node.radius + padding;
+    }) ?? null;
+  }
 
-  const handleMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    const { x, y } = getCanvasCoords(e);
-    const clickedNode = nodesRef.current.find(n => {
-      const dist = Math.hypot(n.x - x, n.y - y);
-      return dist <= n.radius + 4;
-    });
+  function startGesture(event: React.PointerEvent<HTMLCanvasElement>) {
+    if (event.button !== 0 || gesture.current) return;
+    const node = findNode(event);
+    gesture.current = {
+      pointerId: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      originX: node?.x ?? transform.x,
+      originY: node?.y ?? transform.y,
+      node,
+      moved: false,
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setHoveredNode(node);
+  }
 
-    if (clickedNode) {
-      setDraggedNode(clickedNode);
+  function moveGesture(event: React.PointerEvent<HTMLCanvasElement>) {
+    const active = gesture.current;
+    if (!active) {
+      if (event.pointerType === 'mouse') setHoveredNode(findNode(event));
+      return;
+    }
+    if (active.pointerId !== event.pointerId) return;
+    const dx = event.clientX - active.x;
+    const dy = event.clientY - active.y;
+    if (!active.moved && Math.hypot(dx, dy) < 6) return;
+    active.moved = true;
+    lastTap.current = null;
+    if (active.node) {
+      active.node.x = active.originX + dx / transform.scale;
+      active.node.y = active.originY + dy / transform.scale;
+      active.node.vx = 0;
+      active.node.vy = 0;
     } else {
-      setIsDraggingCanvas(true);
-      setDragStart({ x: e.clientX - transform.x, y: e.clientY - transform.y });
+      setTransform(previous => ({ ...previous, x: active.originX + dx, y: active.originY + dy }));
     }
-  };
+  }
 
-  const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    const { x, y } = getCanvasCoords(e);
-
-    if (draggedNode) {
-      draggedNode.x = x;
-      draggedNode.y = y;
-      draggedNode.vx = 0;
-      draggedNode.vy = 0;
+  function endGesture(event: React.PointerEvent<HTMLCanvasElement>) {
+    const active = gesture.current;
+    if (!active || active.pointerId !== event.pointerId) return;
+    gesture.current = null;
+    if (!active.node || active.moved || Math.hypot(event.clientX - active.x, event.clientY - active.y) >= 6) {
+      lastTap.current = null;
       return;
     }
-
-    if (isDraggingCanvas) {
-      setTransform(prev => ({
-        ...prev,
-        x: e.clientX - dragStart.x,
-        y: e.clientY - dragStart.y
-      }));
-      return;
+    const time = performance.now();
+    const previous = lastTap.current;
+    const interval = event.pointerType === 'touch' ? 350 : 500;
+    if (previous?.nodeId === active.node.id && previous.pointerType === event.pointerType && time - previous.time <= interval) {
+      lastTap.current = null;
+      onNavigateToEntity(active.node.id, active.node.type);
+    } else {
+      lastTap.current = { nodeId: active.node.id, time, pointerType: event.pointerType };
     }
+  }
 
-    const hover = nodesRef.current.find(n => {
-      const dist = Math.hypot(n.x - x, n.y - y);
-      return dist <= n.radius + 4;
-    });
-    setHoveredNode(hover || null);
-  };
-
-  const handleMouseUp = () => {
-    setDraggedNode(null);
-    setIsDraggingCanvas(false);
-  };
+  function cancelGesture(event: React.PointerEvent<HTMLCanvasElement>) {
+    if (gesture.current?.pointerId !== event.pointerId) return;
+    gesture.current = null;
+    lastTap.current = null;
+  }
 
   const handleWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
     e.preventDefault();
@@ -483,18 +505,6 @@ export const GraphView: React.FC<GraphViewProps> = ({
       ...prev,
       scale: Math.max(0.2, Math.min(3, prev.scale * zoomFactor))
     }));
-  };
-
-  const handleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    const { x, y } = getCanvasCoords(e);
-    const clicked = nodesRef.current.find(n => {
-      const dist = Math.hypot(n.x - x, n.y - y);
-      return dist <= n.radius + 4;
-    });
-
-    if (clicked) {
-      onNavigateToEntity(clicked.id, clicked.type);
-    }
   };
 
   return (
@@ -600,12 +610,13 @@ export const GraphView: React.FC<GraphViewProps> = ({
       <div className="flex-1 w-full h-full cursor-grab active:cursor-grabbing">
         <canvas
           ref={canvasRef}
-          onMouseDown={handleMouseDown}
-          onMouseMove={handleMouseMove}
-          onMouseUp={handleMouseUp}
+          onPointerDown={startGesture}
+          onPointerMove={moveGesture}
+          onPointerUp={endGesture}
+          onPointerCancel={cancelGesture}
+          onLostPointerCapture={cancelGesture}
           onWheel={handleWheel}
-          onClick={handleClick}
-          className="w-full h-full block"
+          className="w-full h-full block touch-none"
         />
       </div>
 
@@ -615,7 +626,7 @@ export const GraphView: React.FC<GraphViewProps> = ({
           <div className="font-semibold text-white break-words line-clamp-4">{hoveredNode.title}</div>
           <div className="text-[10px] text-gray-400 uppercase font-mono">Tipo: {hoveredNode.type}</div>
           {hoveredNode.type === 'note' && <div className="text-[10px] text-gray-400">Zettelkasten: {hoveredNode.knowledgeType || 'Sin clasificar'} · PARA: {hoveredNode.paraCategory || 'Inbox'}</div>}
-          <div className="text-[10px] text-purple-300 font-medium">Haz clic para abrir</div>
+          <div className="text-[10px] text-purple-300 font-medium">Doble clic o doble toque para abrir</div>
         </div>
       )}
     </div>
