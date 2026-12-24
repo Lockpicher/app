@@ -849,9 +849,7 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
 
   return (
     <div 
-      className={`fixed inset-0 z-40 bg-black/80 backdrop-blur-sm flex animate-in fade-in duration-150 ${
-        isPage ? 'justify-center lg:items-center lg:p-6' : 'justify-end'
-      }`}
+      className="fixed inset-0 z-40 flex justify-center bg-black/80 backdrop-blur-sm animate-in fade-in duration-150 lg:items-center lg:p-6"
       role="dialog"
       aria-modal="true"
       aria-label={`Página de ${title}`}
@@ -861,11 +859,7 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
 
       {/* Object panel */}
       <div 
-        className={`relative w-full h-full min-h-0 bg-[#121217] border-[#242436] flex flex-col shadow-2xl overflow-hidden select-none ${
-          isPage
-            ? 'lg:h-[min(100%,56rem)] lg:max-w-6xl lg:rounded-2xl lg:border'
-            : 'border-l lg:w-[85vw] xl:w-[75vw] 2xl:w-[70vw]'
-        }`}
+        className="relative flex h-full min-h-0 w-full flex-col overflow-hidden border-[#242436] bg-[#121217] shadow-2xl select-none lg:h-[min(100%,56rem)] lg:max-w-6xl lg:rounded-2xl lg:border"
         style={{
           paddingTop: 'var(--safe-area-inset-top, env(safe-area-inset-top, 0px))',
           paddingBottom: 'calc(var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)) + 8px)'
