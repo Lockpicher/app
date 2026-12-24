@@ -6,6 +6,8 @@ interface Props {
   tasks: AppTask[];
   lists: AppObject[];
   onCreateList: (title: string) => Promise<AppObject | null>;
+  onRenameList: (id: string, title: string) => Promise<void>;
+  onDeleteList: (id: string) => Promise<void>;
   createdTaskId: string | null;
   onCreate: (task: Partial<AppTask>) => Promise<AppTask | null>;
   onUpdate: (id: string, task: Partial<AppTask>) => Promise<void>;
@@ -13,42 +15,73 @@ interface Props {
   onDelete: (id: string) => Promise<void>;
 }
 
-export function PersonalTasksView({ tasks, lists, onCreateList, createdTaskId, onCreate, onUpdate, onEdit, onDelete }: Props) {
+export function PersonalTasksView({ tasks, lists, onCreateList, onRenameList, onDeleteList, createdTaskId, onCreate, onUpdate, onEdit, onDelete }: Props) {
   const [selectedList, setSelectedList] = useState('all');
-  const [newListOpen, setNewListOpen] = useState(false);
+  const [listFormOpen, setListFormOpen] = useState(false);
   const [listTitle, setListTitle] = useState('');
+  const [editingListId, setEditingListId] = useState<string | null>(null);
   const [listError, setListError] = useState('');
-  const [creatingList, setCreatingList] = useState(false);
+  const [savingList, setSavingList] = useState(false);
   const listInFlight = useRef(false);
   const knownListIds = new Set(lists.map(list => list.id));
   const activeList = selectedList === 'unassigned' || knownListIds.has(selectedList) ? selectedList : 'all';
+  const currentList = lists.find(list => list.id === activeList);
+
+  function openListForm(list?: AppObject) {
+    setEditingListId(list?.id ?? null);
+    setListTitle(list?.title ?? '');
+    setListError('');
+    setListFormOpen(true);
+  }
+
+  async function deleteList(list: AppObject) {
+    if (listInFlight.current || !window.confirm(`¿Eliminar la lista «${list.title}»? Sus tareas quedarán en «Sin lista».`)) return;
+    listInFlight.current = true;
+    setSavingList(true);
+    setListError('');
+    try {
+      await onDeleteList(list.id);
+      setSelectedList('unassigned');
+      setListFormOpen(false);
+    } catch {
+      setListError('No se pudo eliminar la lista. Inténtalo de nuevo.');
+    } finally {
+      listInFlight.current = false;
+      setSavingList(false);
+    }
+  }
+
   function taskListId(task: AppTask) {
     const value = task.properties?.personal_list_id;
     return typeof value === 'string' && knownListIds.has(value) ? value : 'unassigned';
   }
 
-  async function createList(event: FormEvent) {
+  async function saveList(event: FormEvent) {
     event.preventDefault();
     const name = listTitle.trim();
     if (!name || listInFlight.current) return;
-    if (lists.some(list => list.title.localeCompare(name, 'es', { sensitivity: 'base' }) === 0)) {
+    if (lists.some(list => list.id !== editingListId && list.title.localeCompare(name, 'es', { sensitivity: 'base' }) === 0)) {
       setListError('Ya tienes una lista con ese nombre.');
       return;
     }
     listInFlight.current = true;
-    setCreatingList(true);
+    setSavingList(true);
     setListError('');
     try {
-      const list = await onCreateList(name);
-      if (!list) throw new Error();
-      setSelectedList(list.id);
+      if (editingListId) {
+        await onRenameList(editingListId, name);
+      } else {
+        const list = await onCreateList(name);
+        if (!list) throw new Error();
+        setSelectedList(list.id);
+      }
       setListTitle('');
-      setNewListOpen(false);
+      setListFormOpen(false);
     } catch {
       setListError('No se pudo guardar la lista. Inténtalo de nuevo.');
     } finally {
       listInFlight.current = false;
-      setCreatingList(false);
+      setSavingList(false);
     }
   }
   const [title, setTitle] = useState('');
@@ -133,30 +166,49 @@ export function PersonalTasksView({ tasks, lists, onCreateList, createdTaskId, o
           <span className="ml-auto text-sm text-gray-400">{pending.length} pendientes</span>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <select aria-label="Mostrar lista" value={activeList} onChange={event => setSelectedList(event.target.value)}
+          <select aria-label="Mostrar lista" value={activeList} disabled={savingList}
+            onChange={event => {
+              setSelectedList(event.target.value);
+              setListFormOpen(false);
+              setListError('');
+            }}
             className="min-h-10 min-w-0 max-w-full flex-1 rounded-lg border border-[#343448] bg-[#191923] px-3 text-sm text-gray-100">
             <option value="all">Todas las tareas</option>
             <option value="unassigned">Sin lista</option>
             {lists.map(list => <option key={list.id} value={list.id}>{list.title}</option>)}
           </select>
-          <button type="button" aria-expanded={newListOpen} disabled={creatingList}
-            onClick={() => { setNewListOpen(open => !open); setListError(''); }}
+          <button type="button" aria-expanded={listFormOpen && !editingListId} disabled={savingList}
+            onClick={() => openListForm()}
             className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-violet-500/30 px-3 text-sm font-semibold text-violet-200 hover:bg-violet-500/15">
             <Plus className="size-4" />Nueva lista
           </button>
         </div>
-        {newListOpen && (
-          <form onSubmit={createList} className="flex flex-wrap gap-2">
+        {currentList && (
+          <div className="flex flex-wrap justify-end gap-2">
+            <button type="button" disabled={savingList} onClick={() => openListForm(currentList)}
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-violet-200 hover:bg-violet-500/15">
+              <Pencil aria-hidden="true" className="size-3.5" />Renombrar lista
+            </button>
+            <button type="button" disabled={savingList} onClick={() => void deleteList(currentList)}
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-red-300 hover:bg-red-500/10">
+              <Trash2 aria-hidden="true" className="size-3.5" />Eliminar lista
+            </button>
+          </div>
+        )}
+        {listFormOpen && (
+          <form onSubmit={saveList} className="flex flex-wrap gap-2">
             <input autoFocus aria-label="Nombre de la lista" placeholder="Ej. Compras" maxLength={80}
               value={listTitle} onChange={event => { setListTitle(event.target.value); setListError(''); }}
               className="min-h-10 min-w-0 flex-1 rounded-lg border border-[#343448] bg-[#191923] px-3 text-sm text-white" />
-            <button type="submit" disabled={creatingList || !listTitle.trim()}
+            <button type="submit" disabled={savingList || !listTitle.trim()}
               className="rounded-lg bg-violet-600 px-3 text-sm font-semibold text-white disabled:opacity-40">
-              {creatingList ? 'Guardando…' : 'Crear lista'}
+              {savingList ? 'Guardando…' : editingListId ? 'Guardar nombre' : 'Crear lista'}
             </button>
-            {listError && <p role="alert" className="basis-full text-sm text-red-300">{listError}</p>}
+            <button type="button" disabled={savingList} onClick={() => { setListFormOpen(false); setListError(''); }}
+              className="min-h-10 rounded-lg px-2 text-xs text-gray-300 hover:bg-white/10">Cancelar</button>
           </form>
         )}
+        {listError && <p role="alert" className="text-sm text-red-300">{listError}</p>}
         <form onSubmit={add} className="flex gap-2">
           <input aria-label="Nueva tarea" placeholder="Escribe un pendiente…" value={title} maxLength={250}
             onChange={event => setTitle(event.target.value)}
