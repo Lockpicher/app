@@ -1,6 +1,7 @@
 import {EditorTools,SelectionTools} from './EditorTools';
 import React, { useState, useEffect, useRef } from 'react';
-import { useEditor, EditorContent } from '@tiptap/react';
+import { useEditor, EditorContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
+import { Capacitor } from '@capacitor/core';
 import StarterKit from '@tiptap/starter-kit';
 import Underline from '@tiptap/extension-underline';
 import { TextStyle } from '@tiptap/extension-text-style';
@@ -105,6 +106,52 @@ import { useAI } from '../context/AIContext';
 import { ImageMagnifier } from './ImageMagnifier';
 import { getNoteColor, noteColors } from '../lib/noteColors';
 import { repairLegacyTaskNote } from '../lib/taskNote';
+
+function useNoteImage(source: string | null) {
+  const [result, setResult] = useState<{ source: string; url: string | null } | null>(null);
+  const privateOnNative = Boolean(source && Capacitor.isNativePlatform() && r2Storage.getNativeThumbnailUrl(source));
+
+  useEffect(() => {
+    if (!source || !privateOnNative) return;
+    const request = new AbortController();
+    let previewUrl: string | undefined;
+    r2Storage.fetchNativeThumbnail(source, request.signal).then(blob => {
+      if (request.signal.aborted) return;
+      previewUrl = URL.createObjectURL(blob);
+      setResult({ source, url: previewUrl });
+    }).catch(() => {
+      if (!request.signal.aborted) setResult({ source, url: null });
+    });
+    return () => {
+      request.abort();
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [source, privateOnNative]);
+
+  if (!privateOnNative) return { url: source, loading: false };
+  return result && result.source === source ? { url: result.url, loading: false } : { url: null, loading: true };
+}
+
+function NoteImageNode({ node }: NodeViewProps) {
+  const source = String(node.attrs.src || '');
+  const { url, loading } = useNoteImage(source);
+  return (
+    <NodeViewWrapper as="span" className="inline-block max-w-full align-middle">
+      {url ? <img src={url} alt={node.attrs.alt || ''} title={node.attrs.title || undefined}
+        width={node.attrs.width ?? undefined} height={node.attrs.height ?? undefined}
+        data-note-image-source={source} decoding="async" className="max-w-full" />
+        : <span role="status" className="inline-block rounded-lg bg-[#202032] px-3 py-2 text-sm text-gray-200">
+          {loading ? 'Cargando imagen…' : 'No se pudo cargar la imagen.'}
+        </span>}
+    </NodeViewWrapper>
+  );
+}
+
+const NativeNoteImage = Image.extend({
+  addNodeView() {
+    return ReactNodeViewRenderer(NoteImageNode);
+  },
+});
 
 interface RichNoteEditorProps {
   note: AppNote;
@@ -220,6 +267,7 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
   const [isDraggingFile, setIsDraggingFile] = useState(false);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
   const [lightboxImgUrl, setLightboxImgUrl] = useState<string | null>(null);
+  const lightboxImage = useNoteImage(lightboxImgUrl);
   useEffect(() => {
     if (!lightboxImgUrl) return;
     const closeImage = (event: KeyboardEvent) => {
@@ -256,7 +304,7 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
       TableCell,
       TaskList,
       TaskItem.configure({ nested: true }),
-      Image.configure({ inline: true, allowBase64: true }),
+      (Capacitor.isNativePlatform() ? NativeNoteImage : Image).configure({ inline: true, allowBase64: true }),
       AudioNode,
       Link.configure({
         openOnClick: false,
@@ -1700,7 +1748,7 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
           onClick={(e) => {
             const target = e.target as HTMLElement;
             if (target && target.tagName === 'IMG') {
-              const src = target.getAttribute('src');
+              const src = target.dataset.noteImageSource || target.getAttribute('src');
               if (src) setLightboxImgUrl(src);
             }
           }}
@@ -2216,14 +2264,18 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
           onClick={() => setLightboxImgUrl(null)}
           className="konnect-soft-overlay fixed inset-0 z-50 flex flex-col items-center bg-black/80 p-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-6">
           <div className="flex w-full max-w-5xl justify-end gap-2 pb-2">
-            <a href={lightboxImgUrl} target="_blank" rel="noopener noreferrer" onClick={event => event.stopPropagation()}
+            {lightboxImage.url && <a href={lightboxImage.url} target="_blank" rel="noopener noreferrer" onClick={event => event.stopPropagation()}
               className="inline-flex min-h-10 items-center gap-2 rounded-lg px-3 text-sm text-white hover:bg-white/10">
               <ExternalLink className="size-4" />Abrir original
-            </a>
+            </a>}
             <button type="button" autoFocus onClick={() => setLightboxImgUrl(null)}
               className="min-h-10 rounded-lg px-3 text-sm text-white hover:bg-white/10">Cerrar</button>
           </div>
-          <ImageMagnifier key={lightboxImgUrl} src={lightboxImgUrl} alt="Imagen de la nota" />
+          {lightboxImage.url
+            ? <ImageMagnifier key={lightboxImage.url} src={lightboxImage.url} alt="Imagen de la nota" />
+            : <p role="status" className="m-auto px-4 text-center text-sm text-gray-200">
+              {lightboxImage.loading ? 'Cargando imagen…' : 'No se pudo abrir la imagen.'}
+            </p>}
         </div>
       )}
 
