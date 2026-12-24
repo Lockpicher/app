@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import { AppAttachment } from './types';
 import { db, storage, insforge } from './insforge';
 
@@ -60,6 +61,13 @@ export interface R2MigrationResult {
 }
 
 const KONNECT_WEB_ORIGIN = 'https://app.kubbonet.com';
+
+function requestUploadApi(path: string, options: RequestInit) {
+  if (!Capacitor.isNativePlatform()) return fetch(path, options);
+  return fetch(KONNECT_WEB_ORIGIN + path, {
+    ...options, credentials: 'omit', redirect: 'error', cache: 'no-store',
+  });
+}
 
 function nativeThumbnailUrl(source: string): string | null {
   try {
@@ -179,7 +187,7 @@ export const r2Storage = {
 
   async getStatus(): Promise<R2Status> {
     try {
-      const res = await fetch('/api/r2/status', {
+      const res = await requestUploadApi('/api/r2/status', {
         headers: getAuthHeaders(),
         credentials: 'same-origin'
       });
@@ -259,7 +267,7 @@ export const r2Storage = {
         // por políticas de CORS en el bucket o restricciones del navegador.
         // Usamos el proxy de streaming del servidor local Vite como canal primario ultra fiable y rápido.
         const proxyUrl = `/api/r2/upload-proxy?folder=${encodeURIComponent(folder)}&filename=${encodeURIComponent(rawName)}`;
-        const proxyRes = await fetch(proxyUrl, {
+        const proxyRes = await requestUploadApi(proxyUrl, {
           method: 'POST',
           headers: getAuthHeaders({
             'Content-Type': mime
@@ -281,7 +289,7 @@ export const r2Storage = {
         }
 
         // Si el proxy falla, intentar vía URL firmada de PUT directo como fallback
-        const presignRes = await fetch('/api/r2/presign-upload', {
+        const presignRes = await requestUploadApi('/api/r2/presign-upload', {
           method: 'POST',
           headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
           credentials: 'same-origin',
@@ -320,25 +328,23 @@ export const r2Storage = {
       }
     }
 
-    // 2. Si no respondió o configured es false, diagnosticar la causa exacta
-    try {
-      const res = await fetch('/api/r2/status', {
-        headers: getAuthHeaders(),
-        credentials: 'same-origin'
-      });
-      if (res.status === 404) {
-        throw new Error('El backend de la aplicación no tiene desplegados los endpoints de Cloudflare R2 (/api/r2/*). Asegúrate de reconstruir y desplegar el contenedor Docker actualizado en EasyPanel.');
-      }
-      if (!res.ok) {
-        throw new Error(`El servidor respondió con estado HTTP ${res.status} al verificar la configuración de almacenamiento.`);
-      }
-    } catch (netErr: any) {
-      if (netErr.message && netErr.message.includes('EasyPanel')) {
-        throw netErr;
-      }
+    const response = await requestUploadApi('/api/r2/status', {
+      headers: getAuthHeaders(),
+      credentials: 'same-origin',
+    }).catch(() => null);
+    if (!response) throw new Error('No se pudo conectar al servidor de archivos de Konnect.');
+    if (response.status === 401 || response.status === 403) {
+      throw new Error('La sesión no pudo validar la subida. Vuelve a iniciar sesión.');
     }
-
-    throw new Error('Cloudflare R2 no está activo o configurado. Comprueba que las variables R2_ENDPOINT, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY y R2_BUCKET_NAME estén definidas en EasyPanel.');
+    if (!response.ok) throw new Error(`El servidor de archivos respondió con HTTP ${response.status}.`);
+    const statusBody = await response.json().catch(() => null) as R2Status | null;
+    if (!statusBody || typeof statusBody.configured !== 'boolean') {
+      throw new Error('El servidor no devolvió el estado de Cloudflare R2.');
+    }
+    if (statusBody.configured) {
+      throw new Error('El servidor de archivos está disponible. Vuelve a intentar la subida.');
+    }
+    throw new Error('El servidor de Konnect indica que Cloudflare R2 no está configurado.');
   },
 
   /**

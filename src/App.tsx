@@ -157,7 +157,17 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
     } catch {}
     return 'home';
   });
+  const viewHistory = useRef<ViewMode[]>([currentView]);
+  const androidBackPending = useRef(false);
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const stack = viewHistory.current;
+    if (stack[stack.length - 1] !== currentView) {
+      stack.push(currentView);
+      if (stack.length > 50) stack.shift();
+    }
+  }, [currentView]);
 
   useEffect(() => {
     try {
@@ -474,51 +484,54 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
     } catch {}
 
     const backListener = CapacitorApp.addListener('backButton', async () => {
-      if (mobileCreate) {
-        if (dismissMobileCapture.current) dismissMobileCapture.current();
-        else setMobileCreate(null);
-        return;
+      if (androidBackPending.current) return;
+      androidBackPending.current = true;
+      try {
+        if (mobileCreate) {
+          if (dismissMobileCapture.current) dismissMobileCapture.current();
+          else setMobileCreate(null);
+        } else if (isMobileMenuOpen) {
+          setIsMobileMenuOpen(false);
+        } else if (isNotebookModalOpen) {
+          setIsNotebookModalOpen(false);
+        } else if (isGlobalTaskModalOpen) {
+          setIsGlobalTaskModalOpen(false);
+        } else if (isQuickSwitcherOpen) {
+          setIsQuickSwitcherOpen(false);
+        } else if (isUploadModalOpen) {
+          setIsUploadModalOpen(false);
+        } else if (isGlobalVoiceModalOpen) {
+          setIsGlobalVoiceModalOpen(false);
+        } else if (isAuthModalOpen) {
+          setIsAuthModalOpen(false);
+        } else if (!window.dispatchEvent(new Event('konnect:android-back', { cancelable: true }))) {
+          return;
+        } else if (isEditingNote) {
+          if (editorGuard.current && !await editorGuard.current()) return;
+          const close = () => {
+            setSelectedNoteId(null);
+            setIsEditingNote(false);
+          };
+          if (sharedNoteId === selectedNoteId) transitionView(close);
+          else close();
+        } else if (isEditingCanvas) {
+          setSelectedCanvasId(null);
+          setIsEditingCanvas(false);
+          setCurrentView('canvases');
+        } else if (currentView === 'notebooks' && selectedNotebookId) {
+          setSelectedNotebookId(null);
+        } else if ((currentView === 'projects' || currentView === 'para_projects') && projectBoardId) {
+          setProjectBoardId(null);
+        } else {
+          const stack = viewHistory.current;
+          if (stack.length > 1) {
+            stack.pop();
+            setCurrentView(stack[stack.length - 1]);
+          }
+        }
+      } finally {
+        androidBackPending.current = false;
       }
-      if (isMobileMenuOpen) {
-        setIsMobileMenuOpen(false);
-        return;
-      }
-      if (selectedNoteId) {
-        if (editorGuard.current && !await editorGuard.current()) return;
-        const close = () => {
-          setSelectedNoteId(null);
-          setIsEditingNote(false);
-        };
-        if (sharedNoteId === selectedNoteId && isEditingNote) transitionView(close);
-        else close();
-        return;
-      }
-      if (selectedCanvasId) {
-        setSelectedCanvasId(null);
-        setIsEditingCanvas(false);
-        return;
-      }
-      if (isNotebookModalOpen) {
-        setIsNotebookModalOpen(false);
-        return;
-      }
-      if (isGlobalTaskModalOpen) {
-        setIsGlobalTaskModalOpen(false);
-        return;
-      }
-      if (isQuickSwitcherOpen) {
-        setIsQuickSwitcherOpen(false);
-        return;
-      }
-      if (isUploadModalOpen) {
-        setIsUploadModalOpen(false);
-        return;
-      }
-      if (currentView !== 'home' && currentView !== 'notebooks') {
-        setCurrentView('home');
-        return;
-      }
-      CapacitorApp.exitApp();
     });
 
     return () => {
@@ -535,7 +548,12 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
     isUploadModalOpen,
     currentView,
     sharedNoteId,
-    isEditingNote
+    isEditingNote,
+    isEditingCanvas,
+    selectedNotebookId,
+    projectBoardId,
+    isGlobalVoiceModalOpen,
+    isAuthModalOpen
   ]);
 
   // Handle shared content from Android Native Share / Web Share Target

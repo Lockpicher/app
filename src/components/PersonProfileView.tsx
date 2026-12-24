@@ -205,11 +205,12 @@ export const PersonProfileView: React.FC<PersonProfileViewProps> = ({
   const relationshipType = properties.relationship_type || 'personal';
   const address = properties.direccion || properties.address || '';
   const city = properties.ciudad || properties.city || '';
-  const country = properties.pais || properties.country || '';
+  const country = properties.pais || properties.country || 'Colombia';
   const website = properties.website || properties.sitio_web || '';
   const linkedin = properties.linkedin || '';
   const twitter = properties.twitter || '';
   const instagram = properties.instagram || '';
+  const facebook = properties.facebook || '';
 
   // Calculate Age and Next Birthday
   const currentAge = useMemo(() => {
@@ -269,11 +270,33 @@ export const PersonProfileView: React.FC<PersonProfileViewProps> = ({
     return allObjects.filter(o => o.object_type === 'company');
   }, [allObjects]);
 
-  // Clean WhatsApp number for link
-  const cleanWhatsappNumber = useMemo(() => {
-    if (!whatsapp) return '';
-    return whatsapp.replace(/[^0-9]/g, '');
-  }, [whatsapp]);
+  const colombia = ['colombia', 'co'].includes(String(country).trim().toLowerCase());
+  function contactNumber(value: string) {
+    const raw = value.trim();
+    if (!/^[+\d\s().-]+$/.test(raw)) return '';
+    const digits = raw.replace(/\D/g, '');
+    const international = raw.startsWith('+') ? digits : digits.startsWith('00') ? digits.slice(2) : null;
+    if (international) return /^[1-9]\d{7,14}$/.test(international) ? international : '';
+    if (!colombia) return '';
+    if (/^\d{10}$/.test(digits)) return '57' + digits;
+    return /^57\d{10}$/.test(digits) ? digits : '';
+  }
+  function socialLink(value: string, platform: 'instagram' | 'facebook') {
+    const raw = value.trim();
+    const domain = platform + '.com';
+    if (/^@?[\w.-]+$/.test(raw) && raw.toLowerCase() !== domain) return `https://www.${domain}/${raw.replace(/^@/, '')}`;
+    try {
+      const url = new URL(/^https?:\/\//i.test(raw) ? raw : 'https://' + raw);
+      const host = url.hostname.toLowerCase();
+      if (url.protocol !== 'https:' || (host !== domain && !host.endsWith('.' + domain))) return '';
+      return url.pathname === '/' && !url.search ? '' : url.href;
+    } catch {
+      return '';
+    }
+  }
+  const cleanWhatsappNumber = contactNumber(String(whatsapp));
+  const cleanPhone = contactNumber(String(phone));
+
 
   // Avatar initials if no photo
   const avatarInitials = useMemo(() => {
@@ -290,7 +313,7 @@ export const PersonProfileView: React.FC<PersonProfileViewProps> = ({
     'birthday', 'cumpleanos', 'fecha_nacimiento', 'photo_url', 'photourl',
     'photo_path', 'avatar_url', 'thumbnail_url', 'relationship_type',
     'empresa', 'empresa_id', 'website', 'sitio_web', 'direccion', 'address',
-    'ciudad', 'city', 'pais', 'country', 'linkedin', 'twitter', 'instagram'
+    'ciudad', 'city', 'pais', 'country', 'linkedin', 'twitter', 'instagram', 'facebook'
   ];
 
   const customPropertiesEntries = useMemo(() => {
@@ -613,7 +636,7 @@ export const PersonProfileView: React.FC<PersonProfileViewProps> = ({
 
               {phone && (
                 <a
-                  href={`tel:${phone}`}
+                  href={cleanPhone ? `tel:+${cleanPhone}` : `tel:${phone}`}
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#222234] hover:bg-[#2c2c42] border border-[#35354e] text-gray-300 text-xs font-medium transition"
                   title={`Llamar a ${phone}`}
                 >
@@ -860,7 +883,7 @@ export const PersonProfileView: React.FC<PersonProfileViewProps> = ({
                 />
                 {phone && (
                   <a
-                    href={`tel:${phone}`}
+                    href={cleanPhone ? `tel:+${cleanPhone}` : `tel:${phone}`}
                     className="p-2 rounded-xl bg-[#232334] text-emerald-400 hover:text-white border border-[#303046] flex items-center justify-center transition"
                     title="Llamar"
                   >
@@ -872,7 +895,7 @@ export const PersonProfileView: React.FC<PersonProfileViewProps> = ({
 
             {/* WhatsApp */}
             <div>
-              <label className="text-gray-400 font-medium block mb-1">WhatsApp (con código de país)</label>
+              <label className="text-gray-400 font-medium block mb-1">WhatsApp</label>
               <div className="flex gap-2">
                 <input
                   type="tel"
@@ -881,16 +904,16 @@ export const PersonProfileView: React.FC<PersonProfileViewProps> = ({
                     onPropertyChange('whatsapp', e.target.value);
                     onSaveStatusChange('dirty');
                   }}
-                  placeholder="573001234567"
-                  className="flex-1 bg-[#1a1a26] border border-[#2a2a3e] rounded-xl px-3 py-2 text-white outline-none focus:border-blue-500"
+                  placeholder={colombia ? "+57 300 123 4567" : "+ Código de país y número"}
+                  className="min-w-0 flex-1 bg-[#1a1a26] border border-[#2a2a3e] rounded-xl px-3 py-2 text-white outline-none focus:border-blue-500"
                 />
                 {cleanWhatsappNumber && (
                   <a
                     href={`https://wa.me/${cleanWhatsappNumber}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="p-2 rounded-xl bg-emerald-950/40 text-emerald-400 hover:text-white border border-emerald-800/40 flex items-center justify-center transition"
-                    title="Abrir WhatsApp"
+                    className="shrink-0 p-2 rounded-xl bg-emerald-950/40 text-emerald-400 hover:text-white border border-emerald-800/40 flex items-center justify-center transition"
+                    title="Abrir WhatsApp" aria-label="Abrir WhatsApp"
                   >
                     <MessageCircle className="w-3.5 h-3.5" />
                   </a>
@@ -1000,20 +1023,32 @@ export const PersonProfileView: React.FC<PersonProfileViewProps> = ({
               />
             </div>
 
-            {/* Instagram */}
-            <div>
-              <label className="text-gray-400 font-medium block mb-1">Instagram</label>
-              <input
-                type="text"
-                value={instagram}
-                onChange={e => {
-                  onPropertyChange('instagram', e.target.value);
-                  onSaveStatusChange('dirty');
-                }}
-                placeholder="@usuario..."
-                className="w-full bg-[#1a1a26] border border-[#2a2a3e] rounded-xl px-3 py-2 text-white outline-none focus:border-blue-500"
-              />
-            </div>
+            {([
+              ['instagram', 'Instagram', instagram, Instagram],
+              ['facebook', 'Facebook', facebook, ExternalLink],
+            ] as const).map(([platform, label, value, Icon]) => {
+              const href = socialLink(String(value), platform);
+              return (
+                <div key={platform}>
+                  <label className="mb-1 block font-medium text-gray-400" htmlFor={`contact-${object.id}-${platform}`}>{label}</label>
+                  <div className="flex gap-2">
+                    <input id={`contact-${object.id}-${platform}`} type="text" value={value}
+                      placeholder="@usuario o enlace"
+                      onChange={event => {
+                        onPropertyChange(platform, event.target.value);
+                        onSaveStatusChange('dirty');
+                      }}
+                      className="min-w-0 flex-1 rounded-xl border border-[#2a2a3e] bg-[#1a1a26] px-3 py-2 text-white outline-none focus:border-blue-500" />
+                    {href && (
+                      <a href={href} target="_blank" rel="noopener noreferrer" aria-label={`Abrir ${label}`} title={`Abrir ${label}`}
+                        className="grid min-w-10 shrink-0 place-items-center rounded-xl border border-blue-800/40 bg-blue-950/35 px-2 text-blue-300 hover:text-white">
+                        <Icon className="size-4" />
+                      </a>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
 
           </div>
         </div>

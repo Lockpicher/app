@@ -556,6 +556,18 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
     onClose();
   };
 
+  useEffect(() => {
+    const back = (event: Event) => {
+      event.preventDefault();
+      if (isAudioModalOpen) setIsAudioModalOpen(false);
+      else if (isLinkSelectorOpen) setIsLinkSelectorOpen(false);
+      else if (isDeleteModalOpen) setIsDeleteModalOpen(false);
+      else void closePanel();
+    };
+    window.addEventListener('konnect:android-back', back);
+    return () => window.removeEventListener('konnect:android-back', back);
+  });
+
   const followPageLink = async (id: string, type: string) => {
     const target = type === 'object' ? allObjects.find(item => item.id === id) : undefined;
     if (!target && !onNavigateToEntity) return;
@@ -780,7 +792,7 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
             : 'border-l lg:w-[85vw] xl:w-[75vw] 2xl:w-[70vw]'
         }`}
         style={{
-          paddingTop: isPage ? 'var(--safe-area-inset-top, env(safe-area-inset-top, 0px))' : undefined,
+          paddingTop: 'var(--safe-area-inset-top, env(safe-area-inset-top, 0px))',
           paddingBottom: 'calc(var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)) + 8px)'
         }}
       >
@@ -1293,84 +1305,6 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
                   </div>
                 </div>
 
-                {/* Propiedades clave en línea (Rol, Correo, Teléfono, Cumpleaños) */}
-                {keyProperties.length > 0 && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 pt-2">
-                    {keyProperties.map(field => {
-                      const val = properties[field.key] || (field.key === 'birthday' ? (properties.cumpleanos || properties.fecha_nacimiento || '') : '');
-                      const isDate = field.type === 'date' || field.key === 'birthday' || field.key === 'cumpleanos' || field.key === 'fecha_nacimiento';
-                      const isBirthday = field.key === 'birthday' || field.key === 'cumpleanos' || field.key === 'fecha_nacimiento' || (isDate && object.object_type === 'person');
-
-                      return (
-                        <div 
-                          key={field.key} 
-                          className="bg-[#181824] border border-[#262638] rounded-xl px-3 py-2 flex flex-col justify-between"
-                        >
-                          <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">
-                            {field.label}
-                          </span>
-                          {isDate ? (
-                            <DatePickerInput
-                              value={val}
-                              onChange={(newDate) => {
-                                setProperties(prev => ({ 
-                                  ...prev, 
-                                  [field.key]: newDate,
-                                  ...(isBirthday ? { birthday: newDate, cumpleanos: newDate, fecha_nacimiento: newDate } : {})
-                                }));
-                                setSaveStatus('dirty');
-                              }}
-                              isBirthday={isBirthday}
-                              compact={true}
-                              placeholder="Elegir fecha..."
-                            />
-                          ) : (
-                            <input
-                              type={field.type === 'email' ? 'email' : 'text'}
-                              value={val}
-                              onChange={(e) => {
-                                setProperties(prev => ({ ...prev, [field.key]: e.target.value }));
-                                setSaveStatus('dirty');
-                              }}
-                              placeholder="Toca para editar..."
-                              className="bg-transparent text-xs text-gray-200 outline-none placeholder-gray-600 mt-0.5 truncate"
-                            />
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-
-              {/* BARRA DE ACCIONES RÁPIDAS DE ESTADO VACÍO (Capacities Style) */}
-              <div className="flex items-center gap-2 flex-wrap py-1 border-y border-[#20202e] text-xs">
-                <button
-                  type="button"
-                  onClick={() => setIsLinkSelectorOpen(true)}
-                  className="text-blue-400 hover:text-blue-300 font-medium py-1 transition flex items-center gap-1"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Añadir vínculo</span>
-                </button>
-                <span className="text-gray-600">•</span>
-                <button
-                  type="button"
-                  onClick={() => setIsAddingInteraction(true)}
-                  className="text-amber-400 hover:text-amber-300 font-medium py-1 transition flex items-center gap-1"
-                >
-                  <MessageSquare className="w-3.5 h-3.5" />
-                  <span>Registrar interacción</span>
-                </button>
-                <span className="text-gray-600">•</span>
-                <button
-                  type="button"
-                  onClick={() => setIsAddingFieldOpen(true)}
-                  className="text-emerald-400 hover:text-emerald-300 font-medium py-1 transition flex items-center gap-1"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Añadir campo</span>
-                </button>
               </div>
 
               {/* 5. CONTENIDO: Notas enriquecidas con soporte TipTap, Formato e Imágenes */}
@@ -1639,6 +1573,85 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
                     <EditorContent editor={editor} className="outline-none" />
                   </div>
                 </div>
+              </div>
+
+                {/* Propiedades clave en línea (Rol, Correo, Teléfono, Cumpleaños) */}
+                {keyProperties.length > 0 && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 pt-2">
+                    {keyProperties.map(field => {
+                      const val = properties[field.key] || (field.key === 'birthday' ? (properties.cumpleanos || properties.fecha_nacimiento || '') : '');
+                      const isDate = field.type === 'date' || field.key === 'birthday' || field.key === 'cumpleanos' || field.key === 'fecha_nacimiento';
+                      const isBirthday = field.key === 'birthday' || field.key === 'cumpleanos' || field.key === 'fecha_nacimiento' || (isDate && object.object_type === 'person');
+
+                      return (
+                        <div 
+                          key={field.key} 
+                          className="bg-[#181824] border border-[#262638] rounded-xl px-3 py-2 flex flex-col justify-between"
+                        >
+                          <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">
+                            {field.label}
+                          </span>
+                          {isDate ? (
+                            <DatePickerInput
+                              value={val}
+                              onChange={(newDate) => {
+                                setProperties(prev => ({ 
+                                  ...prev, 
+                                  [field.key]: newDate,
+                                  ...(isBirthday ? { birthday: newDate, cumpleanos: newDate, fecha_nacimiento: newDate } : {})
+                                }));
+                                setSaveStatus('dirty');
+                              }}
+                              isBirthday={isBirthday}
+                              compact={true}
+                              placeholder="Elegir fecha..."
+                            />
+                          ) : (
+                            <input
+                              type={field.type === 'email' ? 'email' : 'text'}
+                              value={val}
+                              onChange={(e) => {
+                                setProperties(prev => ({ ...prev, [field.key]: e.target.value }));
+                                setSaveStatus('dirty');
+                              }}
+                              placeholder="Toca para editar..."
+                              className="bg-transparent text-xs text-gray-200 outline-none placeholder-gray-600 mt-0.5 truncate"
+                            />
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+              {/* BARRA DE ACCIONES RÁPIDAS DE ESTADO VACÍO (Capacities Style) */}
+              <div className="flex items-center gap-2 flex-wrap py-1 border-y border-[#20202e] text-xs">
+                <button
+                  type="button"
+                  onClick={() => setIsLinkSelectorOpen(true)}
+                  className="text-blue-400 hover:text-blue-300 font-medium py-1 transition flex items-center gap-1"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Añadir vínculo</span>
+                </button>
+                <span className="text-gray-600">•</span>
+                <button
+                  type="button"
+                  onClick={() => setIsAddingInteraction(true)}
+                  className="text-amber-400 hover:text-amber-300 font-medium py-1 transition flex items-center gap-1"
+                >
+                  <MessageSquare className="w-3.5 h-3.5" />
+                  <span>Registrar interacción</span>
+                </button>
+                <span className="text-gray-600">•</span>
+                <button
+                  type="button"
+                  onClick={() => setIsAddingFieldOpen(true)}
+                  className="text-emerald-400 hover:text-emerald-300 font-medium py-1 transition flex items-center gap-1"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Añadir campo</span>
+                </button>
               </div>
 
               {/* 6. LÍNEA DE TIEMPO DE INTERACCIONES Y REUNIONES */}

@@ -124,6 +124,7 @@
   }
 
   .konnect-note .writing-format {
+    position: relative;
     flex-shrink: 0;
     max-height: 24dvh;
     overflow-y: auto;
@@ -145,7 +146,7 @@
   }
 
   .konnect-note .writing-header {
-    padding-top: env(safe-area-inset-top, 0px);
+    padding-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
   }
 
   .konnect-note .writing-header > div:first-child {

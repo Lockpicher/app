@@ -1409,7 +1409,7 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
 
       {/* Zoho Notebook Style Rich Toolbar - Centered relative to document area */}
       {editor && (!desktop || expanded) && (
-        <div className="writing-format w-full border-b border-[#222232] bg-[#161622] sticky top-0 z-20">
+        <div className="writing-format order-last lg:order-none w-full border-b border-[#222232] bg-[#161622] sticky top-0 z-20">
           <div className="max-w-[840px] mx-auto px-2 sm:px-4 py-2 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
             {/* Formatting Tools - Centered, uniform spacing, wrapping without horizontal scroll */}
             <div className="konnect-format-buttons w-full flex-1 flex items-center justify-center flex-wrap gap-1 sm:gap-1.5 py-0.5">
@@ -1704,7 +1704,7 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
               if (src) setLightboxImgUrl(src);
             }
           }}
-          className="writing-scroll flex-1 overflow-y-auto px-4 sm:px-8 py-6 sm:py-10"
+          className="writing-scroll flex-1 overflow-y-auto px-4 sm:px-8 py-3 sm:py-10"
           style={noteColor ? { backgroundColor: `color-mix(in srgb, ${noteColor} 22%, #14141c)` } : undefined}
         >
           {/* Centered Document Column (840px max width) */}
