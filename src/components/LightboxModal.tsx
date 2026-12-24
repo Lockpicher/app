@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { AppAttachment } from '../lib/types';
 import { r2Storage } from '../lib/r2Client';
+import { useR2AudioSource } from '../lib/useR2AudioSource';
 import { ImageMagnifier } from './ImageMagnifier';
 import { isTextAttachment, getFileExtensionBadge } from './TextFileThumbnail';
 
@@ -51,6 +52,7 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
   const isAudio = Boolean(currentFile && (currentFile.mime_type?.startsWith('audio/') || /\.(mp3|wav|ogg|m4a|webm|oga)$/i.test(currentFile.file_name)));
   const isImage = Boolean(currentFile && (currentFile.mime_type?.startsWith('image/') || /\.(png|jpe?g|gif|webp|svg)$/i.test(currentFile.file_name)));
   const isText = Boolean(currentFile && isTextAttachment(currentFile));
+  const audioSource = useR2AudioSource(isOpen && isAudio && currentFile ? r2Storage.getDisplayUrl(currentFile) : null);
   const isPdf = Boolean(currentFile && (currentFile.mime_type === 'application/pdf' || /\.pdf$/i.test(currentFile.file_name)));
 
   // Load text file content when viewing text
@@ -229,7 +231,7 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
           {isImage && displayUrl && <ImageMagnifier key={currentFile.id} src={displayUrl} alt={currentFile.file_name} />}
 
           {/* 2. Videos */}
-          {isVideo && displayUrl && (
+          {isVideo && !isAudio && displayUrl && (
             <div className="w-full max-w-4xl bg-black rounded-xl overflow-hidden border border-gray-800 shadow-2xl">
               <video 
                 src={displayUrl} 
@@ -244,7 +246,7 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
           )}
 
           {/* 3. Audio */}
-          {isAudio && displayUrl && (
+          {isAudio && (
             <div className="bg-[#1c1c28] border border-[#2b2b3d] p-8 rounded-2xl max-w-lg w-full text-center space-y-4 shadow-2xl">
               <div className="w-16 h-16 rounded-2xl bg-cyan-950/60 border border-cyan-800/40 flex items-center justify-center mx-auto text-cyan-400">
                 <Music className="w-8 h-8" />
@@ -253,8 +255,10 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
                 <h4 className="text-base font-semibold text-white">{currentFile.display_name || currentFile.file_name}</h4>
                 <p className="text-xs text-gray-400 font-mono mt-1">{formatSize(currentFile.file_size)} • {currentFile.mime_type}</p>
               </div>
+              {audioSource.error && <p role="status" className="text-xs text-red-300">No se pudo cargar el audio.</p>}
+              {audioSource.loading && <p role="status" className="text-xs text-gray-400">Cargando audio…</p>}
               <audio 
-                src={displayUrl} 
+                src={audioSource.url} 
                 controls 
                 autoPlay
                 className="w-full mt-4" 

@@ -20,6 +20,7 @@ import {
   FastForward
 } from 'lucide-react';
 import { r2Storage } from '../../lib/r2Client';
+import { useR2AudioSource } from '../../lib/useR2AudioSource';
 
 declare module '@tiptap/core' {
   interface Commands<ReturnType> {
@@ -68,6 +69,7 @@ export const AudioPlayerNodeView: React.FC<NodeViewProps> = ({
   editor
 }) => {
   const { src, title = 'Nota de voz', duration = 0, size, mimeType } = node.attrs;
+  const source = useR2AudioSource(src);
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -128,7 +130,7 @@ export const AudioPlayerNodeView: React.FC<NodeViewProps> = ({
   }, []);
 
   const togglePlay = () => {
-    if (!audioRef.current || !src) return;
+    if (!audioRef.current || !source.url) return;
 
     if (isPlaying) {
       audioRef.current.pause();
@@ -314,10 +316,7 @@ export const AudioPlayerNodeView: React.FC<NodeViewProps> = ({
       });
       setCurrentTime(0);
       setIsPlaying(false);
-      if (audioRef.current) {
-        audioRef.current.src = res.url;
-        audioRef.current.load();
-      }
+      audioRef.current?.pause();
     } catch (err: any) {
       console.error('Error replacing audio:', err);
       setHasError(true);
@@ -338,10 +337,12 @@ export const AudioPlayerNodeView: React.FC<NodeViewProps> = ({
 
   return (
     <NodeViewWrapper className="audio-player-wrapper my-4">
+      {source.loading && <p role="status" className="text-xs text-gray-400">Cargando audio…</p>}
+      {source.error && <p role="status" className="text-xs text-red-300">No se pudo cargar el audio.</p>}
       {/* Hidden native audio element */}
       <audio
         ref={audioRef}
-        src={src}
+        src={source.url}
         preload="metadata"
         onTimeUpdate={handleTimeUpdate}
         onLoadedMetadata={handleLoadedMetadata}
@@ -404,7 +405,7 @@ export const AudioPlayerNodeView: React.FC<NodeViewProps> = ({
           <button
             type="button"
             onClick={togglePlay}
-            disabled={!src || isReplacing}
+            disabled={!source.url || isReplacing}
             className={`w-11 h-11 sm:w-12 sm:h-12 rounded-full flex items-center justify-center shrink-0 shadow-md transition transform active:scale-95 ${
               isPlaying
                 ? 'bg-amber-500 hover:bg-amber-400 text-black shadow-black/20 ring-2 ring-amber-400/40'
@@ -593,9 +594,9 @@ export const AudioPlayerNodeView: React.FC<NodeViewProps> = ({
             </div>
 
             {/* Download audio */}
-            {src && (
+            {source.url && (
               <a
-                href={src}
+                href={source.url}
                 download={title || 'nota-de-voz'}
                 target="_blank"
                 rel="noopener noreferrer"

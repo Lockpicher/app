@@ -214,40 +214,54 @@ export const NotebookNotesGrid: React.FC<NotebookNotesGridProps> = ({
   const [playingNoteId, setPlayingNoteId] = useState<string | null>(null);
   const [audioError, setAudioError] = useState('');
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioRequest = useRef<AbortController | null>(null);
+  const audioObjectUrl = useRef<string | null>(null);
 
-  useEffect(() => () => {
-    const audio = audioRef.current;
+  function clearAudioPreview() {
+    audioRequest.current?.abort();
+    audioRequest.current = null;
+    audioRef.current?.pause();
     audioRef.current = null;
-    audio?.pause();
-  }, []);
+    if (audioObjectUrl.current) URL.revokeObjectURL(audioObjectUrl.current);
+    audioObjectUrl.current = null;
+  }
+
+  useEffect(() => () => clearAudioPreview(), []);
 
   const toggleAudioPreview = async (note: AppNote) => {
     if (note.is_locked || !note.audio_url) return;
-    audioRef.current?.pause();
-    audioRef.current = null;
+    clearAudioPreview();
     setPlayingNoteId(null);
     setAudioError('');
     if (playingNoteId === note.id) return;
-
-    const audio = new Audio(note.audio_url);
-    audioRef.current = audio;
+    const request = new AbortController();
+    audioRequest.current = request;
     const resetPlayback = () => {
-      if (audioRef.current === audio) {
-        audioRef.current = null;
-        setPlayingNoteId(null);
-      }
+      if (audioRequest.current !== request) return;
+      clearAudioPreview();
+      setPlayingNoteId(null);
     };
-    audio.addEventListener('ended', resetPlayback, { once: true });
-    audio.addEventListener('error', () => {
-      if (audioRef.current !== audio) return;
-      setAudioError('No se pudo reproducir el audio.');
-      resetPlayback();
-    }, { once: true });
+
     try {
+      let source = note.audio_url;
+      if (r2Storage.isPrivateAudio(source)) {
+        const blob = await r2Storage.fetchPrivateAudio(source, request.signal);
+        if (request.signal.aborted) return;
+        source = URL.createObjectURL(blob);
+        audioObjectUrl.current = source;
+      }
+      const audio = new Audio(source);
+      audioRef.current = audio;
+      audio.addEventListener('ended', resetPlayback, { once: true });
+      audio.addEventListener('error', () => {
+        if (request.signal.aborted) return;
+        setAudioError('No se pudo reproducir el audio.');
+        resetPlayback();
+      }, { once: true });
       await audio.play();
-      if (audioRef.current === audio) setPlayingNoteId(note.id);
+      if (!request.signal.aborted) setPlayingNoteId(note.id);
     } catch {
-      if (audioRef.current !== audio) return;
+      if (request.signal.aborted) return;
       setAudioError('No se pudo reproducir el audio.');
       resetPlayback();
     }

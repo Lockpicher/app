@@ -1508,13 +1508,8 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
     if (type !== 'note' && editorGuard.current && !await editorGuard.current()) return;
     if (type === 'note') {
       const targetNote = notes.find(n => n.id === id);
-      if (targetNote) {
-        handleOpenNote(targetNote);
-      } else {
-        setSelectedNoteId(id);
-        setIsEditingNote(true);
-      }
-      setCurrentView('notebooks');
+      if (targetNote) await handleOpenNote(targetNote);
+      else alert('La nota vinculada no está disponible.');
     } else if (type === 'task') {
       const task = tasks.find(item => item.id === id);
       setIsEditingNote(false);
@@ -1536,12 +1531,14 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
       setIsEditingNote(false);
       setCurrentView('para_areas');
     } else if (type === 'object') {
-      setIsEditingNote(false);
       const foundObj = objects.find(o => o.id === id);
-      if (foundObj) {
-        setActiveObjectType(foundObj.object_type);
-        setObjectToOpenId(foundObj.id);
+      if (!foundObj) {
+        alert('El objeto vinculado no está disponible.');
+        return;
       }
+      setIsEditingNote(false);
+      setActiveObjectType(foundObj.object_type);
+      setObjectToOpenId(foundObj.id);
       setCurrentView('objects');
     } else if (type === 'notebook') {
       setIsEditingNote(false);

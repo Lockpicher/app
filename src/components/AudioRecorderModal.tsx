@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import React, { useState, useEffect, useRef } from 'react';
 import { 
   X, 
@@ -164,7 +165,9 @@ export const AudioRecorderModal: React.FC<AudioRecorderModalProps> = ({
     } catch (err: any) {
       console.error('Error accediendo al micrófono:', err);
       if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
-        setErrorMessage('Permiso denegado: Por favor habilita el acceso al micrófono en los ajustes de tu navegador para poder grabar.');
+        setErrorMessage(Capacitor.isNativePlatform()
+          ? 'Activa el permiso en Ajustes de Android → Aplicaciones → Konnect → Permisos → Micrófono.'
+          : 'Activa el permiso del micrófono para Konnect en tu navegador.');
       } else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
         setErrorMessage('No se detectó ningún micrófono conectado en este dispositivo.');
       } else {
@@ -245,16 +248,7 @@ export const AudioRecorderModal: React.FC<AudioRecorderModalProps> = ({
       let status: 'completed' | 'error' | 'none' = 'none';
 
       try {
-        const transcribeRes = await fetch('/api/transcribe', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            audio_url: uploadResult.url,
-            language_code: 'es'
-          })
-        });
+        const transcribeRes = await r2Storage.transcribeVoice(uploadResult.url);
 
         const transcribeData = await transcribeRes.json();
 

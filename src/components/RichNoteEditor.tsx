@@ -95,6 +95,7 @@ import {
 } from '../lib/types';
 import { db, storage } from '../lib/insforge';
 import { r2Storage } from '../lib/r2Client';
+import { useR2AudioSource } from '../lib/useR2AudioSource';
 import { hashPassword } from '../lib/security';
 import { AudioRecorderModal } from './AudioRecorderModal';
 import { UniversalLinkSelectorModal, UniversalLinkItem } from './UniversalLinkSelectorModal';
@@ -266,6 +267,7 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
   // Drag & drop file overlay
   const [isDraggingFile, setIsDraggingFile] = useState(false);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const noteAudio = useR2AudioSource(note.audio_url);
   const [lightboxImgUrl, setLightboxImgUrl] = useState<string | null>(null);
   const lightboxImage = useNoteImage(lightboxImgUrl);
   useEffect(() => {
@@ -944,11 +946,7 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
     try {
       setIsReTranscribing(true);
       setSttError(null);
-      const res = await fetch('/api/transcribe', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ audio_url: note.audio_url, language_code: 'es' })
-      });
+      const res = await r2Storage.transcribeVoice(note.audio_url);
       const data = await res.json();
       if (res.ok && data.text) {
         await onSave(note.id, {
@@ -1413,7 +1411,9 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
               <span className="text-[10px] uppercase font-bold tracking-wider text-red-300 block font-mono">
                 Nota de Voz Grabada
               </span>
-              <audio controls src={note.audio_url || undefined} className="h-8 max-w-xs mt-1" />
+              {noteAudio.url && <audio controls src={noteAudio.url} className="h-8 max-w-xs mt-1" />}
+              {noteAudio.loading && <p role="status" className="text-xs text-gray-400">Cargando audio…</p>}
+              {noteAudio.error && <p role="status" className="text-xs text-red-300">No se pudo cargar el audio.</p>}
             </div>
           </div>
 
@@ -1810,15 +1810,13 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
             <div 
               onClick={(e) => {
                 const target = e.target as HTMLElement;
-                const entityLink = target.closest('[data-entity-id]');
-                if (entityLink) {
+                const entityLink = target.closest('a');
+                const match = entityLink?.getAttribute('href')?.match(/^#entity\/([a-z]+)\/([\w-]+)$/);
+                const entityId = match?.[2] || entityLink?.getAttribute('data-entity-id');
+                if (entityId) {
                   e.preventDefault();
                   e.stopPropagation();
-                  const entityId = entityLink.getAttribute('data-entity-id');
-                  const entityType = entityLink.getAttribute('data-entity-type') || 'object';
-                  if (entityId) {
-                    onNavigateToEntity(entityId, entityType);
-                  }
+                  onNavigateToEntity(entityId, match?.[1] || entityLink?.getAttribute('data-entity-type') || 'object');
                   return;
                 }
 

@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import React, { useState, useEffect, useRef } from 'react';
 import { 
   X, 
@@ -214,7 +215,9 @@ export const AudioInsertModal: React.FC<AudioInsertModalProps> = ({
     } catch (err: any) {
       console.error('Mic access error:', err);
       if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
-        setErrorMessage('Permiso denegado: Habilita el acceso al micrófono en tu navegador para grabar.');
+        setErrorMessage(Capacitor.isNativePlatform()
+          ? 'Activa el permiso en Ajustes de Android → Aplicaciones → Konnect → Permisos → Micrófono.'
+          : 'Activa el permiso del micrófono para Konnect en tu navegador.');
       } else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
         setErrorMessage('No se encontró ningún micrófono conectado en este dispositivo.');
       } else {

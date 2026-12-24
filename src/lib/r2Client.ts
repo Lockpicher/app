@@ -82,6 +82,35 @@ function nativeThumbnailUrl(source: string): string | null {
 }
 
 export const r2Storage = {
+  isPrivateAudio(source: string) {
+    return nativeThumbnailUrl(source) !== null;
+  },
+
+  async fetchPrivateAudio(source: string, signal: AbortSignal): Promise<Blob> {
+    const serverUrl = nativeThumbnailUrl(source);
+    if (!serverUrl) throw new Error('Ruta de audio privada inválida.');
+    const native = Capacitor.isNativePlatform();
+    const path = new URL(serverUrl);
+    const response = await fetch(native ? serverUrl : path.pathname + path.search, {
+      headers: getAuthHeaders(), signal, redirect: 'error', cache: 'no-store',
+      credentials: native ? 'omit' : 'same-origin',
+    });
+    const mime = response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase();
+    if (!response.ok || !mime || !/^(audio\/|video\/|application\/octet-stream$)/.test(mime)) {
+      throw new Error('El servidor no entregó un archivo de audio válido.');
+    }
+    return response.blob();
+  },
+
+  transcribeVoice(source: string) {
+    return requestUploadApi('/api/transcribe', {
+      method: 'POST',
+      headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+      credentials: 'same-origin',
+      body: JSON.stringify({ audio_url: source, language_code: 'es' }),
+    });
+  },
+
   getNativeThumbnailUrl: nativeThumbnailUrl,
 
   async fetchNativeThumbnail(source: string, signal: AbortSignal): Promise<Blob> {
