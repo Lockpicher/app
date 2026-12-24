@@ -59,6 +59,8 @@ import { db } from '../lib/insforge';
 
 interface TasksViewProps {
   tasks: AppTask[];
+  projectTitle?: string;
+  projectId?: string;
   createdTaskId?: string | null;
   onDismissCreatedTask?: () => void;
   projects: AppProject[];
@@ -73,6 +75,8 @@ interface TasksViewProps {
 
 export const TasksView: React.FC<TasksViewProps> = ({
   tasks,
+  projectTitle,
+  projectId,
   createdTaskId,
   onDismissCreatedTask,
   projects,
@@ -99,7 +103,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
   const [folders, setFolders] = useState<KubbonetFolder[]>([]);
   const [lists, setLists] = useState<KubbonetList[]>([]);
   const [selectedScope, setSelectedScope] = useState<HierarchyScope>({ type: 'all' });
-  const [viewMode, setViewMode] = useState<'board' | 'list' | 'eisenhower'>(() => window.innerWidth < 768 ? 'list' : 'board');
+  const [viewMode, setViewMode] = useState<'board' | 'list' | 'eisenhower'>(() => projectTitle || window.innerWidth >= 768 ? 'board' : 'list');
   const [isClickUpSidebarOpen, setIsClickUpSidebarOpen] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
 
@@ -114,7 +118,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
   const [filterPriority, setFilterPriority] = useState<string>('all');
   const [filterEisenhower, setFilterEisenhower] = useState<string>('all');
   const [filterCategory, setFilterCategory] = useState<string>('all');
-  const [filterDateScope, setFilterDateScope] = useState<'all' | 'inbox' | 'today' | 'tomorrow' | 'week' | 'month' | 'pending'>(() => window.innerWidth < 768 ? 'today' : 'all');
+  const [filterDateScope, setFilterDateScope] = useState<'all' | 'inbox' | 'today' | 'tomorrow' | 'week' | 'month' | 'pending'>(() => !projectTitle && window.innerWidth < 768 ? 'today' : 'all');
   const [filterOnlyOverdue, setFilterOnlyOverdue] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
 
@@ -160,8 +164,8 @@ export const TasksView: React.FC<TasksViewProps> = ({
   };
 
   useEffect(() => {
-    loadHierarchy();
-  }, []);
+    if (!projectTitle) loadHierarchy();
+  }, [projectTitle]);
 
   // Columns definition for Kanban
   const columns: { id: TaskStatus; title: string; color: string; border: string; bg: string; dot: string }[] = [
@@ -464,7 +468,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
   return (
     <div className="flex-1 flex h-full bg-[#14141c] overflow-hidden">
       {/* ClickUp Hierarchy Left Sidebar */}
-      {isClickUpSidebarOpen && <ClickUpSidebar
+      {!projectTitle && isClickUpSidebarOpen && <ClickUpSidebar
         workspace={workspace}
         spaces={spaces}
         folders={folders}
@@ -493,7 +497,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
         {/* Top Header: Breadcrumbs, Scope Title & View Switcher */}
         <div className="px-3 sm:px-6 py-2.5 sm:py-3.5 bg-[#14141c] border-b border-[#222232] flex items-center justify-between flex-wrap gap-2.5 pt-[max(0.625rem,env(safe-area-inset-top,0px))] flex-shrink-0">
           <div className="space-y-0.5 min-w-0">
-            <div className="flex items-center gap-2">
+            {!projectTitle && <div className="flex items-center gap-2">
               <button
                 onClick={() => setIsClickUpSidebarOpen(!isClickUpSidebarOpen)}
                 aria-expanded={isClickUpSidebarOpen}
@@ -516,11 +520,11 @@ export const TasksView: React.FC<TasksViewProps> = ({
                   </React.Fragment>
                 ))}
               </div>
-            </div>
+            </div>}
 
             <div className="flex items-center gap-2">
               <h2 className="text-base sm:text-lg font-bold text-white tracking-wide flex items-center gap-2 truncate">
-                {selectedScope.type === 'all' ? 'Tareas' : scopeInfo.title}
+                {projectTitle || (selectedScope.type === 'all' ? 'Tareas' : scopeInfo.title)}
                 <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-[#202030] text-gray-400 border border-[#2b2b40]">
                   {filteredTasks.length} {filteredTasks.length === 1 ? 'tarea' : 'tareas'}
                 </span>
@@ -1299,6 +1303,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
         lists={lists}
         initialListId={getActiveListIdForNewTask()}
         initialStatus={modalInitialStatus}
+        initialProjectId={projectId}
         onSave={async (taskData) => {
           if (modalTask) {
             await onUpdateTask(modalTask.id, taskData);

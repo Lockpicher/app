@@ -6,6 +6,7 @@ import React, { useState, useEffect, useMemo, useRef, Suspense, lazy } from 'rea
 import { AppSkeletonScreen, EditorSkeleton } from './components/SkeletonLoader';
 
 const RemindersView = lazy(() => import('./components/RemindersView').then(m => ({ default: m.RemindersView })));
+import { PersonalTasksView } from './components/PersonalTasksView';
 const TasksView = lazy(() => import('./components/TasksView').then(m => ({ default: m.TasksView })));
 const ProjectsView = lazy(() => import('./components/ProjectsView').then(m => ({ default: m.ProjectsView })));
 const ObjectsView = lazy(() => import('./components/ObjectsView').then(m => ({ default: m.ObjectsView })));
@@ -217,9 +218,15 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
   const [createdTaskId, setCreatedTaskId] = useState<string | null>(null);
 
   useEffect(() => {
-    if (currentView !== 'tasks') setCreatedTaskId(null);
+    if (currentView !== 'tasks' && currentView !== 'projects' && currentView !== 'para_projects') setCreatedTaskId(null);
   }, [currentView]);
   const [targetProjectId, setTargetProjectId] = useState<string | null>(null);
+  const [projectBoardId, setProjectBoardId] = useState<string | null>(null);
+  const boardProject = projects.find(project => project.id === projectBoardId);
+
+  useEffect(() => {
+    if (currentView !== 'projects' && currentView !== 'para_projects') setProjectBoardId(null);
+  }, [currentView]);
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
   const [uploadAcceptFilter, setUploadAcceptFilter] = useState<string>('*/*');
   const [uploadTitleOverride, setUploadTitleOverride] = useState<string | undefined>(undefined);
@@ -1477,7 +1484,12 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
     } else if (type === 'task') {
       const task = tasks.find(item => item.id === id);
       setIsEditingNote(false);
-      setCurrentView('tasks');
+      if (task?.project_id && projects.some(project => project.id === task.project_id)) {
+        setProjectBoardId(task.project_id);
+        setCurrentView('projects');
+      } else {
+        setCurrentView('tasks');
+      }
       if (task) {
         setGlobalEditingTask(task);
         setIsGlobalTaskModalOpen(true);
@@ -2206,14 +2218,31 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
 
             {/* Tareas View */}
             {currentView === 'tasks' && (
+              <PersonalTasksView tasks={tasks.filter(task => !task.project_id || !projects.some(project => project.id === task.project_id))} createdTaskId={createdTaskId}
+                onCreate={handleCreateTask} onUpdate={handleUpdateTask}
+                onEdit={task => { setGlobalEditingTask(task); setIsGlobalTaskModalOpen(true); }} />
+            )}
+
+            {/* Proyectos View (Standard & PARA Projects) */}
+            {(currentView === 'projects' || currentView === 'para_projects') && (boardProject ? (
+              <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+                <div className="border-b border-[#252538] px-3 py-2 sm:px-6">
+                  <button type="button" onClick={() => setProjectBoardId(null)}
+                    className="min-h-9 rounded-lg px-2 text-sm font-semibold text-violet-300 hover:bg-violet-500/10">
+                    ← Todos los proyectos
+                  </button>
+                </div>
               <TasksView
-                tasks={tasks}
+                key={boardProject.id}
+                projectTitle={boardProject.title}
+                projectId={boardProject.id}
+                tasks={tasks.filter(task => task.project_id === boardProject.id)}
                 createdTaskId={createdTaskId}
                 onDismissCreatedTask={() => setCreatedTaskId(null)}
                 projects={projects}
                 notes={notes}
                 categories={categories}
-                onCreateTask={handleCreateTask}
+                onCreateTask={task => handleCreateTask({ ...task, project_id: boardProject.id })}
                 onUpdateTask={handleUpdateTask}
                 onDeleteTask={handleDeleteTask}
                 onNavigateToNote={(noteId) => {
@@ -2222,14 +2251,11 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
                   setCurrentView('notebooks');
                 }}
                 onNavigateToProject={(projId) => {
-                  setTargetProjectId(projId);
-                  setCurrentView('projects');
+                  setProjectBoardId(projId);
                 }}
               />
-            )}
-
-            {/* Proyectos View (Standard & PARA Projects) */}
-            {(currentView === 'projects' || currentView === 'para_projects') && (
+              </div>
+            ) : (
               <ProjectsView
                 projects={projects}
                 tasks={tasks}
@@ -2241,8 +2267,9 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
                 onSelectProject={id=>setTargetProjectId(id || null)}
                 onCreateTask={handleCreateTask}
                 initialSelectedProjectId={targetProjectId}
+                onOpenBoard={id => { setTargetProjectId(null); setProjectBoardId(id); }}
               />
-            )}
+            ))}
 
             {/* SISTEMA PARA: Bandeja de Entrada / Capturar */}
             {currentView === 'para_inbox' && (
@@ -2555,7 +2582,12 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
         onCreated={task => {
           setCreatedTaskId(task.id);
           setIsEditingNote(false);
-          setCurrentView('tasks');
+          if (task.project_id && projects.some(project => project.id === task.project_id)) {
+            setProjectBoardId(task.project_id);
+            setCurrentView('projects');
+          } else {
+            setCurrentView('tasks');
+          }
         }}
         onDelete={async (taskId) => {
           await handleDeleteTask(taskId);

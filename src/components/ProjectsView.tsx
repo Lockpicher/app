@@ -24,6 +24,7 @@ interface ProjectsViewProps {
   onUpdateProject: (id: string, updates: Partial<AppProject>) => Promise<void>;
   onDeleteProject: (id: string) => Promise<void>;
   onSelectProject: (projectId: string) => void;
+  onOpenBoard: (projectId: string) => void;
   onCreateTask?: (taskData: Partial<AppTask>) => Promise<AppTask | null | void>;
   initialSelectedProjectId?: string | null;
 }
@@ -37,6 +38,7 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
   onUpdateProject,
   onDeleteProject,
   onSelectProject,
+  onOpenBoard,
   onCreateTask,
   initialSelectedProjectId
 }) => {
@@ -215,10 +217,10 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
                   </div>
 
                   <button
-                    onClick={() => handleOpenEdit(project)}
-                    className="flex items-center gap-1 text-blue-400 hover:text-blue-300 text-xs font-medium transition"
+                    onClick={() => onOpenBoard(project.id)}
+                    className="flex min-h-9 items-center gap-1 rounded-lg bg-violet-500/15 px-2.5 text-xs font-semibold text-violet-200 hover:bg-violet-500/25"
                   >
-                    Editar & Adjuntos
+                    Abrir tablero
                     <ArrowUpRight className="w-3 h-3" />
                   </button>
                 </div>

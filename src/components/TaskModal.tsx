@@ -66,6 +66,7 @@ interface TaskModalProps {
   folders?: KubbonetFolder[];
   lists?: KubbonetList[];
   initialListId?: number | null;
+  initialProjectId?: string;
   initialStatus?: TaskStatus;
   onSave: (taskData: Partial<AppTask>) => Promise<AppTask | void | null>;
   onCreated?: (task: AppTask) => void;
@@ -92,6 +93,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   folders = [],
   lists = [],
   initialListId,
+  initialProjectId,
   initialStatus = 'todo',
   onSave,
   onCreated,
@@ -164,7 +166,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
         setPriority('medium');
         setEisenhower('none');
         setCategoryId('');
-        setProjectId('');
+        setProjectId(initialProjectId || '');
         setNoteId('');
         setListaId(initialListId ?? null);
         setScheduledDate('');
@@ -180,7 +182,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       setActiveTab('details');
       setDescViewMode('edit');
     }
-  }, [isOpen, task, initialStatus, initialListId]);
+  }, [isOpen, task, initialStatus, initialListId, initialProjectId]);
 
   // Load Subtasks
   const loadSubtasks = async (taskId: string) => {
@@ -911,6 +913,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                   <label className="text-xs font-semibold text-gray-300">Proyecto</label>
                   <select
                     value={projectId}
+                    disabled={!task && Boolean(initialProjectId)}
                     onChange={(e) => {
                       setProjectId(e.target.value);
                       setHasUnsavedChanges(true);
