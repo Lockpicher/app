@@ -75,6 +75,28 @@ function previewUrl(note: AppNote) {
   }
 }
 
+function noteImageSources(note: AppNote) {
+  if (note.is_locked) return [];
+  const embedded = Array.from((note.content || '').matchAll(/<img\b[^>]*\ssrc\s*=\s*["']([^"']+)["']/gi), match => match[1]);
+  const candidates = [note.thumbnail_url, ...embedded].flatMap(value => {
+    const url = value?.trim().replace(/&(?:amp|#38|#x26);/gi, '&');
+    if (!url || !/^(?:https?:\/\/|\/(?!\/)|data:image\/|blob:)/i.test(url)) return [];
+    return [url.replace(/^http:\/\/insforge\.kora\.ovh(?=\/|$)/i, 'https://insforge.kora.ovh')];
+  });
+  return Array.from(new Set(candidates));
+}
+
+function NoteThumbnail({ sources }: { sources: string[] }) {
+  const [index, setIndex] = useState(0);
+  const src = sources[index];
+  if (!src) return <span className="absolute inset-0 grid place-items-center bg-[#282338]" title="Vista previa no disponible">
+    <ImageIcon aria-hidden="true" className="size-7 text-violet-300" />
+  </span>;
+  return <img key={src} src={src} alt="" loading="lazy" decoding="async"
+    className="absolute inset-0 size-full object-cover"
+    onError={() => setIndex(current => current === index ? current + 1 : current)} />;
+}
+
 function noteTileColor(id: string) {
   let index = 0;
   for (const character of id) index = (index * 31 + character.charCodeAt(0)) % tileColors.length;
@@ -937,9 +959,8 @@ export const NotebookNotesGrid: React.FC<NotebookNotesGridProps> = ({
                 const url = locked ? undefined : linkPreviews.get(noteItem.id);
                 const link = !locked && (noteItem.note_type === 'link' || Boolean(url));
                 const file = !locked && noteItem.note_type === 'file';
-                const image = !locked && !voice && !tasks
-                  ? noteItem.thumbnail_url || noteItem.content?.match(/<img[^>]*\ssrc=["']([^"']+)["']/i)?.[1]
-                  : undefined;
+                const imageSources = voice || tasks ? [] : noteImageSources(noteItem);
+                const image = imageSources.length > 0;
                 const title = noteItem.title || 'Sin título';
                 const updated = new Date(noteItem.updated_at || noteItem.created_at);
                 const date = Number.isNaN(updated.getTime()) ? '' : tileDate.format(updated);
@@ -961,8 +982,7 @@ export const NotebookNotesGrid: React.FC<NotebookNotesGridProps> = ({
                       className={`absolute inset-0 flex w-full flex-col overflow-hidden rounded-xl border border-black/15 px-2.5 pb-2 pt-10 text-left sm:px-3.5 sm:pb-3 sm:pt-12 shadow-sm ring-offset-2 ring-offset-[#14141e] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 group-hover:shadow-lg ${image || locked ? 'text-white' : 'text-[#242036]'}`}>
                       {image && (
                         <>
-                          <img src={image} alt="" loading="lazy" decoding="async" className="absolute inset-0 size-full object-cover"
-                            onError={event => { event.currentTarget.hidden = true; }} />
+                          <NoteThumbnail key={JSON.stringify(imageSources)} sources={imageSources} />
                           <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-black via-black/10 to-black/40" />
                         </>
                       )}
