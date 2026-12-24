@@ -856,7 +856,7 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
       }
 
       // Capacities-style interactive chip HTML
-      const chipHtml = `<a href="#entity/${item.type}/${item.id}" data-entity-id="${item.id}" data-entity-type="${item.type}" class="inline-flex items-center gap-1 px-2 py-0.5 my-0.5 rounded-md text-xs font-semibold bg-blue-950/60 text-blue-300 border border-blue-800/50 hover:bg-blue-900/60 transition no-underline"><span>🔗</span><span>${item.title}</span></a> `;
+      const chipHtml = `<a href="#entity/${item.type}/${item.id}" target="_self" data-entity-id="${item.id}" data-entity-type="${item.type}" class="inline-flex items-center gap-1 px-2 py-0.5 my-0.5 rounded-md text-xs font-semibold bg-blue-950/60 text-blue-300 border border-blue-800/50 hover:bg-blue-900/60 transition no-underline"><span>🔗</span><span>${item.title}</span></a> `;
 
       editor
         .chain()
@@ -1808,8 +1808,9 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
 
             {/* TipTap Rich Text Area */}
             <div 
-              onClick={(e) => {
-                const target = e.target as HTMLElement;
+              onClickCapture={(e) => {
+                const target = e.target;
+                if (!(target instanceof Element)) return;
                 const entityLink = target.closest('a');
                 const match = entityLink?.getAttribute('href')?.match(/^#entity\/([a-z]+)\/([\w-]+)$/);
                 const entityId = match?.[2] || entityLink?.getAttribute('data-entity-id');
@@ -1817,9 +1818,9 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
                   e.preventDefault();
                   e.stopPropagation();
                   onNavigateToEntity(entityId, match?.[1] || entityLink?.getAttribute('data-entity-type') || 'object');
-                  return;
                 }
-
+              }}
+              onClick={() => {
                 if (editor && !editor.isFocused) {
                   editor.commands.focus('end');
                 }
