@@ -179,7 +179,9 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
   const [reminders, setReminders] = useState<AppReminder[]>([]);
   const [projects, setProjects] = useState<AppProject[]>([]);
   const [tasks, setTasks] = useState<AppTask[]>([]);
-  const [objects, setObjects] = useState<AppObject[]>([]);
+  const [storedObjects, setObjects] = useState<AppObject[]>([]);
+  const objects = useMemo(() => storedObjects.filter(item => item.object_type !== '__personal_task_list__'), [storedObjects]);
+  const personalTaskLists = useMemo(() => storedObjects.filter(item => item.object_type === '__personal_task_list__'), [storedObjects]);
   const [links, setLinks] = useState<AppLink[]>([]);
   const [attachments, setAttachments] = useState<AppAttachment[]>([]);
   const [folders, setFolders] = useState<AppFolder[]>([]);
@@ -1110,6 +1112,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
         }).catch(console.warn);
       }
     }
+    return created;
   };
 
   const handleUpdateObject = async (id: string, updates: Partial<AppObject>) => {
@@ -2219,6 +2222,8 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
             {/* Tareas View */}
             {currentView === 'tasks' && (
               <PersonalTasksView tasks={tasks.filter(task => !task.project_id || !projects.some(project => project.id === task.project_id))} createdTaskId={createdTaskId}
+                lists={personalTaskLists}
+                onCreateList={async title => (await handleCreateObject({ title, object_type: '__personal_task_list__' })) ?? null}
                 onCreate={handleCreateTask} onUpdate={handleUpdateTask}
                 onEdit={task => { setGlobalEditingTask(task); setIsGlobalTaskModalOpen(true); }} />
             )}
