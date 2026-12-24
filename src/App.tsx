@@ -1112,7 +1112,12 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
         }).catch(console.warn);
       }
     }
-    return created;
+  };
+
+  const createPersonalTaskList = async (title: string) => {
+    const list = await db.createObject({ title, object_type: '__personal_task_list__' });
+    if (list) setObjects(previous => [list, ...previous]);
+    return list;
   };
 
   const handleUpdateObject = async (id: string, updates: Partial<AppObject>) => {
@@ -2223,7 +2228,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
             {currentView === 'tasks' && (
               <PersonalTasksView tasks={tasks.filter(task => !task.project_id || !projects.some(project => project.id === task.project_id))} createdTaskId={createdTaskId}
                 lists={personalTaskLists}
-                onCreateList={async title => (await handleCreateObject({ title, object_type: '__personal_task_list__' })) ?? null}
+                onCreateList={createPersonalTaskList}
                 onCreate={handleCreateTask} onUpdate={handleUpdateTask}
                 onEdit={task => { setGlobalEditingTask(task); setIsGlobalTaskModalOpen(true); }} />
             )}
