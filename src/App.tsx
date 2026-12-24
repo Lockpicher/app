@@ -1138,6 +1138,14 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
     return list;
   };
 
+  const savePageBookmark = async (bookmark: Partial<AppBookmark> & { url: string }): Promise<'saved' | 'existing'> => {
+    if (bookmarks.some(item => item.url === bookmark.url)) return 'existing';
+    const saved = await db.createBookmark(bookmark);
+    if (!saved) throw new Error('No se pudo confirmar el marcador.');
+    setBookmarks(previous => [saved, ...previous]);
+    return 'saved';
+  };
+
   const handleUpdateObject = async (id: string, updates: Partial<AppObject>) => {
     const updated = await db.updateObject(id, updates);
     if (!updated) throw new Error('No se pudo guardar el objeto.');
@@ -2346,6 +2354,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
             {/* SISTEMA PARA: Recursos de Conocimiento */}
             {currentView === 'para_resources' && (
               <ObjectsView
+                onSavePageBookmark={savePageBookmark}
                 objects={objects.filter(o => o.para_category !== 'archive')}
                 projects={projects}
                 attachments={attachments}
@@ -2415,6 +2424,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
             {/* Objetos View */}
             {currentView === 'objects' && (
               <ObjectsView
+                onSavePageBookmark={savePageBookmark}
                 objects={objects}
                 openObjectId={objectToOpenId}
                 onOpenObjectHandled={() => setObjectToOpenId(null)}

@@ -88,6 +88,8 @@ import { PlaceProfileView } from './PlaceProfileView';
 import { TableGridPicker } from './TableGridPicker';
 import { TableToolbar } from './TableToolbar';
 import { AudioNode } from './tiptap/AudioNode';
+import { Node as TiptapNode } from '@tiptap/core';
+import type { AppBookmark } from '../lib/types';
 import { AudioInsertModal } from './AudioInsertModal';
 
 const labelStyles = [
@@ -104,6 +106,41 @@ function labelStyle(value: string) {
   for (const char of tagKey(value)) hash = (hash * 31 + char.charCodeAt(0)) % labelStyles.length;
   return labelStyles[hash];
 }
+
+const PageReference = TiptapNode.create({
+  name: 'pageReference',
+  group: 'block',
+  atom: true,
+  selectable: true,
+  draggable: true,
+  addAttributes() {
+    return {
+      entityId: { default: '', parseHTML: element => element.getAttribute('data-ref-id') || '' },
+      entityType: { default: '', parseHTML: element => element.getAttribute('data-ref-type') || '' },
+      title: { default: '', parseHTML: element => element.getAttribute('data-ref-title') || '' },
+      subtitle: { default: '', parseHTML: element => element.getAttribute('data-ref-subtitle') || '' },
+    };
+  },
+  parseHTML() {
+    return [{ tag: 'div[data-page-reference]' }];
+  },
+  renderHTML({ node }) {
+    const { entityId, entityType, title, subtitle } = node.attrs;
+    const valid = /^[a-z]+$/.test(entityType) && /^[\w-]+$/.test(entityId);
+    return ['div', {
+      'data-page-reference': '',
+      'data-ref-id': entityId, 'data-ref-type': entityType,
+      'data-ref-title': title, 'data-ref-subtitle': subtitle,
+      class: 'my-3 rounded-xl border border-violet-500/25 bg-violet-500/10',
+    }, [valid ? 'a' : 'span', {
+      ...(valid ? { href: `#entity/${entityType}/${entityId}` } : {}),
+      class: 'block px-3 py-2 no-underline text-violet-100 hover:bg-violet-500/10',
+    },
+      ['strong', { class: 'block break-words text-sm' }, title || 'Referencia'],
+      ['span', { class: 'block text-xs text-gray-300' }, subtitle || 'Elemento de Konnect'],
+    ]];
+  },
+});
 
 function tagKey(value: string) {
   return value.trim().replace(/\s+/g, ' ').toLocaleLowerCase('es');
@@ -128,6 +165,7 @@ interface ObjectPagePanelProps {
   onOpenNote?: (note: AppNote) => void;
   onNavigateToObject?: (object: AppObject) => void;
   onNavigateToEntity?: (id: string, type: string) => void;
+  onSavePageBookmark?: (bookmark: Partial<AppBookmark> & { url: string }) => Promise<'saved' | 'existing'>;
 }
 
 export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
@@ -148,7 +186,8 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
   customTypes = [],
   onOpenNote,
   onNavigateToObject,
-  onNavigateToEntity
+  onNavigateToEntity,
+  onSavePageBookmark
 }) => {
   if (!isOpen || !object) return null;
 
@@ -192,6 +231,7 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
   const [isLinkSelectorOpen, setIsLinkSelectorOpen] = useState(false);
   const [linkInitialQuery, setLinkInitialQuery] = useState('');
   const pageLinkRange = useRef<{ from: number; to: number } | null>(null);
+  const pageLinkStyle = useRef<'inline' | 'card'>('inline');
   const isPage = object.object_type === 'page';
   const [isAudioModalOpen, setIsAudioModalOpen] = useState(false);
 
@@ -321,6 +361,7 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
       TaskList,
       TaskItem.configure({ nested: true }),
       AudioNode,
+      PageReference,
       Link.configure({ openOnClick: false, HTMLAttributes: { class: 'text-blue-400 underline cursor-pointer' } })
     ],
     content: object.content || '',
@@ -393,6 +434,7 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
         const trigger = before.match(/(?:^|\s)(\[\[([^\]\n]{0,24})|@([^\s@]{0,19}))$/);
         if (trigger) {
           pageLinkRange.current = { from: from - trigger[1].length, to: from };
+          pageLinkStyle.current = 'inline';
           setLinkInitialQuery((trigger[2] ?? trigger[3]).trim());
           setIsLinkSelectorOpen(true);
         }
@@ -570,10 +612,11 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
     setSaveStatus('dirty');
   };
 
-  const openPageLinkSelector = () => {
+  const openPageLinkSelector = (style: 'inline' | 'card' = 'inline') => {
     if (!editor) return;
     const { from, to } = editor.state.selection;
     pageLinkRange.current = { from, to };
+    pageLinkStyle.current = style;
     setLinkInitialQuery('');
     setIsLinkSelectorOpen(true);
   };
@@ -615,7 +658,12 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
         if (!link) throw new Error('No se pudo crear el vínculo.');
         const range = pageLinkRange.current;
         pageLinkRange.current = null;
-        if (editor && range) {
+        if (editor && range && pageLinkStyle.current === 'card') {
+          editor.chain().focus().insertContentAt(range.to, {
+            type: 'pageReference',
+            attrs: { entityId: item.id, entityType: item.type, title: item.title, subtitle: item.subtitle },
+          }).run();
+        } else if (editor && range) {
           const label = editor.state.doc.textBetween(range.from, range.to);
           const text = label && !label.startsWith('[[') && !label.startsWith('@') ? label : item.title;
           editor.chain().focus().insertContentAt(range, [
@@ -1212,6 +1260,7 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
                 incomingLinks={incomingLinks}
                 onOpenLinkSelector={() => setIsLinkSelectorOpen(true)}
                 onInsertObjectLink={openPageLinkSelector}
+                onSaveBookmark={onSavePageBookmark}
                 onFollowObjectLink={followPageLink}
                 onOpenNote={onOpenNote}
                 onNavigateToObject={onNavigateToObject}

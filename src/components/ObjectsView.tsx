@@ -50,7 +50,10 @@ import { syncPersonBirthdayReminders } from '../lib/birthdays';
 import { db } from '../lib/insforge';
 import { r2Storage } from '../lib/r2Client';
 
+import type { AppBookmark } from '../lib/types';
+
 interface ObjectsViewProps {
+  onSavePageBookmark?: (bookmark: Partial<AppBookmark> & { url: string }) => Promise<'saved' | 'existing'>;
   objects: AppObject[];
   projects: AppProject[];
   attachments?: AppAttachment[];
@@ -88,6 +91,7 @@ export const ObjectsView: React.FC<ObjectsViewProps> = ({
   links = [],
   onOpenNote,
   onNavigateToEntity,
+  onSavePageBookmark,
   activeType,
   openObjectId,
   onOpenObjectHandled,
@@ -1888,6 +1892,7 @@ export const ObjectsView: React.FC<ObjectsViewProps> = ({
           onOpenNote={onOpenNote}
           onNavigateToObject={(o) => setSelectedDetailObject(o)}
           onNavigateToEntity={onNavigateToEntity}
+          onSavePageBookmark={onSavePageBookmark}
         />
       )}
     </div>

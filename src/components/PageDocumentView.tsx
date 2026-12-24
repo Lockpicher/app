@@ -56,6 +56,7 @@ import {
   AppAttachment,
   AppLink
 } from '../lib/types';
+import type { AppBookmark } from '../lib/types';
 import { db } from '../lib/insforge';
 import { r2Storage } from '../lib/r2Client';
 import { cleanPastedHtml, plainTextToHtml, uploadBase64ImagesToR2 } from '../lib/htmlPasteCleaner';
@@ -86,7 +87,8 @@ export interface PageDocumentViewProps {
   outgoingLinks: AppLink[];
   incomingLinks: AppLink[];
   onOpenLinkSelector: () => void;
-  onInsertObjectLink: () => void;
+  onInsertObjectLink: (style: 'inline' | 'card') => void;
+  onSaveBookmark?: (bookmark: Partial<AppBookmark> & { url: string }) => Promise<'saved' | 'existing'>;
   onFollowObjectLink: (id: string, type: string) => void;
   onOpenNote?: (note: AppNote) => void;
   onNavigateToObject?: (object: AppObject) => void;
@@ -130,6 +132,7 @@ export const PageDocumentView: React.FC<PageDocumentViewProps> = ({
   incomingLinks,
   onOpenLinkSelector,
   onInsertObjectLink,
+  onSaveBookmark,
   onFollowObjectLink,
   onOpenNote,
   onNavigateToObject,
@@ -147,6 +150,30 @@ export const PageDocumentView: React.FC<PageDocumentViewProps> = ({
   const summary = properties.summary || properties.resumen || description || '';
 
   const [urlInput, setUrlInput] = useState(sourceUrl);
+  const [bookmarkPending, setBookmarkPending] = useState(false);
+  const [bookmarkResult, setBookmarkResult] = useState('');
+  const bookmarkUrl = useMemo(() => {
+    try {
+      const url = new URL(urlInput.trim());
+      return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : '';
+    } catch {
+      return '';
+    }
+  }, [urlInput]);
+
+  async function saveBookmark() {
+    if (!onSaveBookmark || !bookmarkUrl || bookmarkPending) return;
+    setBookmarkPending(true);
+    setBookmarkResult('');
+    try {
+      const result = await onSaveBookmark({ url: bookmarkUrl, title: title.trim() || bookmarkUrl, description: description.trim() || undefined });
+      setBookmarkResult(result === 'existing' ? 'Esta URL ya está en Marcadores.' : 'Guardado en Marcadores.');
+    } catch {
+      setBookmarkResult('No se pudo guardar el marcador.');
+    } finally {
+      setBookmarkPending(false);
+    }
+  }
   const [isCopiedUrl, setIsCopiedUrl] = useState(false);
   const [isFetchingMetadata, setIsFetchingMetadata] = useState(false);
   const [metadataFeedback, setMetadataFeedback] = useState<string | null>(null);
@@ -684,9 +711,14 @@ export const PageDocumentView: React.FC<PageDocumentViewProps> = ({
                 <LinkIcon className="w-4 h-4" />
               </button>
 
-              <button type="button" onClick={onInsertObjectLink}
+              <button type="button" onClick={() => onInsertObjectLink('inline')}
                 className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-indigo-200 hover:bg-[#252538]">
                 <Share2 className="size-4" />Vincular objeto
+              </button>
+
+              <button type="button" onClick={() => onInsertObjectLink('card')}
+                className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-indigo-200 hover:bg-[#252538]">
+                <FileText className="size-4" />Insertar tarjeta
               </button>
 
               {/* Image Upload Trigger */}
@@ -821,7 +853,14 @@ export const PageDocumentView: React.FC<PageDocumentViewProps> = ({
             }} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-indigo-600 px-3 text-sm text-white">
               <Download className="size-4" />Importar página web
             </button>
+            {onSaveBookmark && bookmarkUrl && (
+              <button type="button" onClick={() => void saveBookmark()} disabled={bookmarkPending}
+                className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#303046] px-3 text-sm text-gray-200 disabled:opacity-50">
+                <LinkIcon className="size-4" />{bookmarkPending ? 'Guardando…' : 'Guardar como marcador'}
+              </button>
+            )}
           </div>
+          {bookmarkResult && <p role="status" className="text-sm text-gray-300">{bookmarkResult}</p>}
         {/* URL de Origen Bar */}
         <div className="bg-[#12121b] border border-[#2b2b3e] rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2 flex-1 min-w-0">
