@@ -245,10 +245,13 @@ export const NotebookNotesGrid: React.FC<NotebookNotesGridProps> = ({
     try {
       let source = note.audio_url;
       if (r2Storage.isPrivateAudio(source)) {
-        const blob = await r2Storage.fetchPrivateAudio(source, request.signal);
-        if (request.signal.aborted) return;
-        source = URL.createObjectURL(blob);
-        audioObjectUrl.current = source;
+        const resolved = await r2Storage.resolvePrivateAudio(source, request.signal);
+        if (request.signal.aborted) {
+          if (resolved.temporary) URL.revokeObjectURL(resolved.url);
+          return;
+        }
+        source = resolved.url;
+        if (resolved.temporary) audioObjectUrl.current = source;
       }
       const audio = new Audio(source);
       audioRef.current = audio;

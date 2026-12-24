@@ -1,6 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 import { AppAttachment } from './types';
 import { db, storage, insforge } from './insforge';
+import { auth } from './auth';
 
 function getAuthHeaders(extraHeaders: Record<string, string> = {}): Record<string, string> {
   const headers: Record<string, string> = { ...extraHeaders };
@@ -82,6 +83,49 @@ function nativeThumbnailUrl(source: string): string | null {
 }
 
 export const r2Storage = {
+  audioSource(source?: string | null, key?: string | null) {
+    const endpoint = source ? nativeThumbnailUrl(source) : null;
+    if (key && (!source || endpoint)) return '/api/r2/stream?' + new URLSearchParams({ key });
+    return source || '';
+  },
+
+  async resolvePrivateAudio(source: string, signal: AbortSignal, preferProxy = false): Promise<{ url: string; temporary: boolean }> {
+    const endpoint = nativeThumbnailUrl(source);
+    const key = endpoint ? new URL(endpoint).searchParams.get('key') : null;
+    if (!key) throw new Error('Falta la referencia del archivo de audio.');
+    const request = () => requestUploadApi('/api/r2/presign-download', {
+      method: 'POST', signal, redirect: 'error', cache: 'no-store', credentials: 'same-origin',
+      headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ key }),
+    });
+    if (preferProxy) {
+      const blob = await this.fetchPrivateAudio(source, signal);
+      return { url: URL.createObjectURL(blob), temporary: true };
+    }
+    try {
+      let response = await request();
+      if (response.status === 401 && !signal.aborted) {
+        await auth.ensureActiveSession();
+        response = await request();
+      }
+      if (response.status === 401 || response.status === 403) {
+        throw new Error('La sesión no tiene acceso a este audio.');
+      }
+      if (response.ok) {
+        const data = await response.json();
+        const url = new URL(data.url);
+        if (url.protocol === 'https:' && !url.username && !url.password) {
+          return { url: url.href, temporary: false };
+        }
+      }
+    } catch (error) {
+      if (signal.aborted) throw error;
+    }
+
+    const blob = await this.fetchPrivateAudio(source, signal);
+    return { url: URL.createObjectURL(blob), temporary: true };
+  },
+
   isPrivateAudio(source: string) {
     return nativeThumbnailUrl(source) !== null;
   },
@@ -96,6 +140,8 @@ export const r2Storage = {
       credentials: native ? 'omit' : 'same-origin',
     });
     const mime = response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase();
+    if (response.status === 401 || response.status === 403) throw new Error('La sesión no tiene acceso a este audio.');
+    if (response.status === 404) throw new Error('El archivo de audio ya no está disponible.');
     if (!response.ok || !mime || !/^(audio\/|video\/|application\/octet-stream$)/.test(mime)) {
       throw new Error('El servidor no entregó un archivo de audio válido.');
     }

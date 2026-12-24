@@ -69,7 +69,7 @@ export const AudioPlayerNodeView: React.FC<NodeViewProps> = ({
   editor
 }) => {
   const { src, title = 'Nota de voz', duration = 0, size, mimeType } = node.attrs;
-  const source = useR2AudioSource(src);
+  const source = useR2AudioSource(src, node.attrs.r2Key);
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -338,10 +338,16 @@ export const AudioPlayerNodeView: React.FC<NodeViewProps> = ({
   return (
     <NodeViewWrapper className="audio-player-wrapper my-4">
       {source.loading && <p role="status" className="text-xs text-gray-400">Cargando audio…</p>}
-      {source.error && <p role="status" className="text-xs text-red-300">No se pudo cargar el audio.</p>}
+      {source.error && (
+        <div className="flex flex-wrap items-center gap-2 text-xs text-red-300" role="status">
+          <span>{source.error}</span>
+          <button type="button" onClick={() => source.retry()} className="rounded-md border border-red-400/40 px-2 py-1 text-white">Reintentar</button>
+        </div>
+      )}
       {/* Hidden native audio element */}
       <audio
         ref={audioRef}
+        key={source.url}
         src={source.url}
         preload="metadata"
         onTimeUpdate={handleTimeUpdate}
@@ -379,9 +385,8 @@ export const AudioPlayerNodeView: React.FC<NodeViewProps> = ({
                 type="button"
                 onClick={() => {
                   setHasError(false);
-                  if (audioRef.current) {
-                    audioRef.current.load();
-                  }
+                  if (r2Storage.isPrivateAudio(r2Storage.audioSource(src, node.attrs.r2Key))) source.retry(true);
+                  else audioRef.current?.load();
                 }}
                 className="px-2 py-1 rounded bg-red-500/20 hover:bg-red-500/30 text-[11px] font-medium transition"
               >

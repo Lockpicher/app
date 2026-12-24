@@ -1,28 +1,46 @@
 import { useEffect, useState } from 'react';
 import { r2Storage } from './r2Client';
 
-export function useR2AudioSource(source?: string | null) {
-  const [result, setResult] = useState<{ source: string; url: string | null } | null>(null);
-  const isPrivate = Boolean(source && r2Storage.isPrivateAudio(source));
+export function useR2AudioSource(storedUrl?: string | null, key?: string | null) {
+  const source = r2Storage.audioSource(storedUrl, key);
+  const [retryCount, setRetryCount] = useState(0);
+  const [proxySource, setProxySource] = useState<string | null>(null);
+  const [result, setResult] = useState<{ source: string; attempt: number; url?: string; error?: string } | null>(null);
+  const isPrivate = r2Storage.isPrivateAudio(source);
+  const retry = (preferProxy = false) => {
+    setProxySource(preferProxy ? source : null);
+    setRetryCount(count => count + 1);
+  };
 
   useEffect(() => {
     if (!source || !isPrivate) return;
     const request = new AbortController();
-    let url: string | undefined;
-    r2Storage.fetchPrivateAudio(source, request.signal).then(blob => {
-      if (request.signal.aborted) return;
-      url = URL.createObjectURL(blob);
-      setResult({ source, url });
-    }).catch(() => {
-      if (!request.signal.aborted) setResult({ source, url: null });
+    let objectUrl: string | undefined;
+    r2Storage.resolvePrivateAudio(source, request.signal, proxySource === source).then(resolved => {
+      if (request.signal.aborted) {
+        if (resolved.temporary) URL.revokeObjectURL(resolved.url);
+        return;
+      }
+      if (resolved.temporary) objectUrl = resolved.url;
+      setResult({ source, attempt: retryCount, url: resolved.url });
+    }).catch((error: unknown) => {
+      if (!request.signal.aborted) {
+        setResult({
+          source, attempt: retryCount,
+          error: error instanceof Error && error.message !== 'Failed to fetch'
+            ? error.message : 'No se pudo conectar al servidor de audio.',
+        });
+      }
     });
     return () => {
       request.abort();
-      if (url) URL.revokeObjectURL(url);
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [source, isPrivate]);
+  }, [source, isPrivate, retryCount, proxySource]);
 
-  if (!isPrivate) return { url: source || undefined, loading: false, error: false };
-  if (result?.source === source && result) return { url: result.url || undefined, loading: false, error: !result.url };
-  return { url: undefined, loading: true, error: false };
+  if (!isPrivate) return { url: source || undefined, loading: false, error: undefined, retry };
+  if (result?.source === source && result.attempt === retryCount) {
+    return { url: result.url, loading: false, error: result.error, retry };
+  }
+  return { url: undefined, loading: true, error: undefined, retry };
 }
