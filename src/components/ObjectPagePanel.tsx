@@ -59,7 +59,8 @@ import {
   Atom,
   Plane,
   Mic,
-  Tag
+  Tag,
+  Search
 } from 'lucide-react';
 import { 
   AppObject, 
@@ -88,6 +89,21 @@ import { TableGridPicker } from './TableGridPicker';
 import { TableToolbar } from './TableToolbar';
 import { AudioNode } from './tiptap/AudioNode';
 import { AudioInsertModal } from './AudioInsertModal';
+
+const labelStyles = [
+  'bg-[#174238] text-emerald-100',
+  'bg-[#303d73] text-indigo-100',
+  'bg-[#503164] text-violet-100',
+  'bg-[#563841] text-rose-100',
+  'bg-[#514025] text-amber-100',
+  'bg-[#214458] text-sky-100',
+];
+
+function labelStyle(value: string) {
+  let hash = 0;
+  for (const char of tagKey(value)) hash = (hash * 31 + char.charCodeAt(0)) % labelStyles.length;
+  return labelStyles[hash];
+}
 
 function tagKey(value: string) {
   return value.trim().replace(/\s+/g, ' ').toLocaleLowerCase('es');
@@ -142,7 +158,17 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
   const [thumbnailUrl, setThumbnailUrl] = useState(object.thumbnail_url || '');
   const [properties, setProperties] = useState<Record<string, any>>(object.properties || {});
   const [tags, setTags] = useState(object.tags || []);
-  const [tagEditorOpen, setTagEditorOpen] = useState(false);
+  const [tagMenu, setTagMenu] = useState<'actions' | 'create' | 'browse' | null>(null);
+  const tagControl = useRef<HTMLDivElement>(null);
+  const tagTrigger = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!tagMenu) return;
+    const closeOutside = (event: PointerEvent) => {
+      if (event.target instanceof Node && !tagControl.current?.contains(event.target)) setTagMenu(null);
+    };
+    document.addEventListener('pointerdown', closeOutside);
+    return () => document.removeEventListener('pointerdown', closeOutside);
+  }, [tagMenu]);
   const [tagInput, setTagInput] = useState('');
   
   // Save & Status
@@ -408,7 +434,7 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
       setTitle(object.title || '');
       setTags(object.tags || []);
       setTagInput('');
-      setTagEditorOpen(false);
+      setTagMenu(null);
       setDescription(object.description || '');
       setThumbnailUrl(object.thumbnail_url || '');
       const rawProps = object.properties || {};
@@ -532,8 +558,9 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
     return catalog;
   }, [allObjects]);
   const activeTagKeys = new Set(tags.map(tagKey));
-  const suggestions = tagEditorOpen
-    ? Array.from(reusableTags).filter(([key]) => !activeTagKeys.has(key) && key.includes(tagKey(tagCandidate))).slice(0, 8)
+  const suggestions = tagMenu === 'browse'
+    ? Array.from(reusableTags).filter(([key]) => key.includes(tagKey(tagCandidate)))
+        .sort((left, right) => left[1].localeCompare(right[1], 'es'))
     : [];
   const addTag = (value: string) => {
     const key = tagKey(value);
@@ -870,57 +897,79 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
         {/* Scrollable Body: Split Layout (Desktop 2-col, Mobile stacked) */}
         <div className="flex-1 overflow-y-auto no-scrollbar">
           <div className="mx-auto max-w-6xl px-3 pt-3 sm:px-6 lg:px-8">
-            <div className="rounded-xl border border-[#2b2b3d] bg-[#181824] p-2.5 sm:px-3">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="mr-1 flex items-center gap-1.5 text-xs font-medium text-gray-300">
-                  <Tag aria-hidden="true" className="size-3.5 text-violet-300" />Etiquetas
+            <div ref={tagControl} className="relative flex flex-wrap items-center gap-1.5" onKeyDown={event => {
+              if (event.key !== 'Escape' || !tagMenu) return;
+              event.stopPropagation();
+              setTagMenu(null);
+              tagTrigger.current?.focus();
+            }}>
+              {tags.map((tag, index) => (
+                <span key={tag + index} className={`inline-flex max-w-full items-center gap-1 rounded-md px-2 py-1 text-[13px] font-medium ${labelStyle(tag)}`}>
+                  <span className="truncate">{tag}</span>
+                  {tagMenu && <button type="button" aria-label={`Quitar etiqueta ${tag}`}
+                    className="grid size-6 shrink-0 place-items-center rounded-md hover:bg-white/15"
+                    onClick={() => {
+                      setTags(previous => previous.filter((_, position) => position !== index));
+                      setSaveStatus('dirty');
+                    }}><X className="size-3" /></button>}
                 </span>
-                {tags.map((tag, index) => (
-                  <span key={tag + index} className="inline-flex max-w-full items-center gap-1 rounded-full bg-violet-500/15 px-2 py-1 text-xs text-violet-200">
-                    <span className="truncate">{tag}</span>
-                    {tagEditorOpen && <button type="button" aria-label={`Quitar etiqueta ${tag}`}
-                      className="grid size-6 shrink-0 place-items-center rounded-full hover:bg-violet-500/25"
-                      onClick={() => {
-                        setTags(previous => previous.filter((_, position) => position !== index));
-                        setSaveStatus('dirty');
-                      }}><X className="size-3" /></button>}
-                  </span>
-                ))}
-                <button type="button" aria-expanded={tagEditorOpen}
-                  className="rounded-lg px-2 py-1.5 text-xs font-semibold text-violet-300 hover:bg-violet-500/10"
-                  onClick={() => { setTagEditorOpen(open => !open); setTagInput(''); }}>
-                  {tagEditorOpen ? 'Listo' : '+ Agregar etiqueta'}
+              ))}
+              <div className="sm:relative">
+                <button type="button" ref={tagTrigger} aria-expanded={Boolean(tagMenu)}
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-md px-2 text-sm text-gray-300 hover:bg-white/10 hover:text-white"
+                  onClick={() => { setTagMenu(tagMenu ? null : 'actions'); setTagInput(''); }}>
+                  Etiquetas <Tag aria-hidden="true" className="size-3.5 text-violet-400" />
                 </button>
-              </div>
-              {tagEditorOpen && (
-                <div className="mt-2 space-y-2">
-                  <div className="flex items-stretch gap-2">
-                    <input type="text" autoFocus aria-label="Buscar o crear etiqueta" placeholder="Buscar o crear etiqueta…"
-                      value={tagInput} maxLength={60} onChange={event => setTagInput(event.target.value)}
-                      onKeyDown={event => {
-                        if (event.nativeEvent.isComposing) return;
-                        if (event.key === 'Enter') { event.preventDefault(); addTag(tagCandidate); }
-                        if (event.key === 'Escape') { event.stopPropagation(); setTagEditorOpen(false); }
-                      }}
-                      className="min-h-10 min-w-0 flex-1 rounded-lg border border-[#37374c] bg-[#12121b] px-3 text-sm text-white" />
-                    <button type="button" disabled={!tagCandidate || activeTagKeys.has(tagKey(tagCandidate))}
-                      onClick={() => addTag(tagCandidate)}
-                      className="rounded-lg bg-violet-700 px-3 text-xs font-semibold text-white hover:bg-violet-600 disabled:opacity-40">
-                      Agregar
-                    </button>
-                  </div>
-                  {suggestions.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5" role="group" aria-label="Etiquetas existentes">
-                      {suggestions.map(([key, label]) => (
-                        <button type="button" key={key} onClick={() => addTag(label)}
-                          className="min-h-8 max-w-full truncate rounded-full border border-[#3d3650] px-2.5 text-xs text-violet-200 hover:bg-violet-500/20">
-                          {label}
+                {tagMenu && (
+                  <div aria-label="Opciones de etiquetas" role="group"
+                    className="absolute left-0 top-full z-30 mt-1 w-72 max-w-full rounded-xl border border-[#353548] bg-[#1d1d28] p-1.5 shadow-xl sm:max-w-none">
+                    {tagMenu === 'actions' ? (
+                      <>
+                        <button type="button" onClick={() => { setTagInput(''); setTagMenu('create'); }}
+                          className="flex min-h-10 w-full items-center gap-2 rounded-md px-2 text-left text-sm text-gray-100 hover:bg-white/10">
+                          <Plus aria-hidden="true" className="size-4 text-gray-400" />Nueva etiqueta
                         </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
+                        <button type="button" onClick={() => { setTagInput(''); setTagMenu('browse'); }}
+                          className="flex min-h-10 w-full items-center gap-2 rounded-md px-2 text-left text-sm text-gray-100 hover:bg-white/10">
+                          <Search aria-hidden="true" className="size-4 text-gray-400" />Explorar todas las etiquetas
+                        </button>
+                      </>
+                    ) : (
+                      <div className="space-y-2 p-1.5">
+                        <input key={tagMenu} type={tagMenu === 'browse' ? 'search' : 'text'} autoFocus maxLength={60}
+                          aria-label={tagMenu === 'browse' ? 'Buscar etiquetas' : 'Nombre de la etiqueta'}
+                          placeholder={tagMenu === 'browse' ? 'Buscar etiquetas…' : 'Nombre de la etiqueta'}
+                          value={tagInput} onChange={event => setTagInput(event.target.value)}
+                          onKeyDown={event => {
+                            if (tagMenu === 'create' && event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                              event.preventDefault();
+                              addTag(tagCandidate);
+                            }
+                          }}
+                          className="min-h-10 w-full rounded-lg border border-[#37374c] bg-[#12121b] px-2.5 text-sm text-white" />
+                        {tagMenu === 'create' ? (
+                          <button type="button" disabled={!tagCandidate || activeTagKeys.has(tagKey(tagCandidate))}
+                            onClick={() => addTag(tagCandidate)}
+                            className="min-h-9 rounded-lg bg-violet-700 px-3 text-xs font-semibold text-white disabled:opacity-40">
+                            Agregar etiqueta
+                          </button>
+                        ) : (
+                          <div className="max-h-48 space-y-0.5 overflow-y-auto">
+                            {suggestions.map(([key, label]) => (
+                              <button type="button" key={key} disabled={activeTagKeys.has(key)} onClick={() => addTag(label)}
+                                className="flex min-h-9 w-full items-center justify-between gap-2 rounded-md px-1 text-left hover:bg-white/10 disabled:opacity-55">
+                                <span className={`truncate rounded-md px-2 py-0.5 text-xs ${labelStyle(label)}`}>{label}</span>
+                                {activeTagKeys.has(key) && <span className="text-[11px] text-gray-300">Agregada</span>}
+                              </button>
+                            ))}
+                            {!suggestions.length && <p className="px-1 py-2 text-xs text-gray-400">No hay etiquetas que coincidan.</p>}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
           {object.object_type === 'trip' ? (
