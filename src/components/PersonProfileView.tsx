@@ -145,6 +145,52 @@ export const PersonProfileView: React.FC<PersonProfileViewProps> = ({
 }) => {
   // Tabs: 'contacto' | 'cumpleanos' | 'interacciones' | 'notas' | 'relaciones' | 'archivos' | 'personalizadas'
   const [activeTab, setActiveTab] = useState<'contacto' | 'cumpleanos' | 'interacciones' | 'notas' | 'relaciones' | 'archivos' | 'personalizadas'>('contacto');
+  const linksSection = useRef<HTMLElement>(null);
+  const scrollToLinks = useRef(false);
+  const linkCount = outgoingLinks.length + incomingLinks.length + relationships.length;
+
+  function revealLinks() {
+    if (linksSection.current) {
+      linksSection.current.scrollIntoView({ block: 'start' });
+      linksSection.current.focus({ preventScroll: true });
+    } else {
+      scrollToLinks.current = true;
+      setActiveTab('relaciones');
+    }
+  }
+
+  useEffect(() => {
+    if (activeTab === 'relaciones' && scrollToLinks.current) {
+      scrollToLinks.current = false;
+      revealLinks();
+    }
+  }, [activeTab]);
+
+  function renderLinkedEntity(link: AppLink, incoming: boolean) {
+    const id = incoming ? link.from_id || link.source_id : link.to_id || link.target_id;
+    const type = (incoming ? link.from_type || link.source_type : link.to_type || link.target_type) || 'object';
+    const note = type === 'note' ? notes.find(item => item.id === id) : undefined;
+    const target = note ?? (
+      type === 'project' ? projects.find(item => item.id === id)
+      : type === 'area' ? areas.find(item => item.id === id)
+      : type === 'object' ? allObjects.find(item => item.id === id)
+      : undefined
+    );
+    const label = target?.title || (type === 'note' ? 'Nota no disponible' : 'Elemento vinculado');
+    const canOpen = Boolean(id && (type !== 'note' || note) && (onNavigateToEntity || (note && onOpenNote)));
+    const Icon = type === 'note' ? FileText : Share2;
+    return (
+      <button key={link.id} type="button" disabled={!canOpen} title={label}
+        onClick={() => {
+          if (note && onOpenNote) onOpenNote(note);
+          else if (id) onNavigateToEntity?.(id, type);
+        }}
+        className="inline-flex min-h-10 max-w-full items-center gap-2 rounded-xl border border-[#2d2d40] bg-[#1a1a26] px-3 text-left text-sm text-indigo-200 hover:bg-indigo-500/15 disabled:cursor-default disabled:opacity-60">
+        <Icon aria-hidden="true" className="size-4 shrink-0" />
+        <span className="break-words">{label}</span>
+      </button>
+    );
+  }
 
   // Photo uploading state
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
@@ -777,18 +823,20 @@ export const PersonProfileView: React.FC<PersonProfileViewProps> = ({
         </div>
 
         {/* Vínculos / Relaciones */}
-        <div className="p-3.5 rounded-2xl bg-[#161622] border border-[#262638] flex flex-col justify-between space-y-1 col-span-2 lg:col-span-1">
+        <button type="button" onClick={revealLinks} aria-label={`Ver vínculos (${linkCount})`}
+          className="p-3.5 rounded-2xl bg-[#161622] border border-[#262638] flex flex-col justify-between space-y-1 col-span-2 lg:col-span-1 text-left hover:border-indigo-400/60">
+
           <div className="flex items-center justify-between text-gray-400">
             <span className="text-[11px] font-semibold uppercase tracking-wider">Vínculos</span>
             <Share2 className="w-4 h-4 text-indigo-400" />
           </div>
           <div className="my-0.5 text-xl font-bold text-white">
-            {outgoingLinks.length + incomingLinks.length + relationships.length}
+            {linkCount}
           </div>
           <span className="text-[10px] text-gray-500">
-            Proyectos, notas y personas
+            Ver vínculos
           </span>
-        </div>
+        </button>
 
       </div>
 
@@ -802,7 +850,7 @@ export const PersonProfileView: React.FC<PersonProfileViewProps> = ({
             { id: 'cumpleanos', label: 'Cumpleaños & Fechas', icon: Cake },
             { id: 'interacciones', label: `Interacciones (${interactions.length})`, icon: Clock },
             { id: 'notas', label: 'Notas Personales', icon: FileText },
-            { id: 'relaciones', label: `Relaciones (${relationships.length + outgoingLinks.length})`, icon: Share2 },
+            { id: 'relaciones', label: `Relaciones (${linkCount})`, icon: Share2 },
             { id: 'archivos', label: `Archivos (${attachments.length})`, icon: Paperclip },
             { id: 'personalizadas', label: `Personalizadas (${customPropertiesEntries.length})`, icon: Sliders }
           ].map(tab => {
@@ -1431,12 +1479,12 @@ export const PersonProfileView: React.FC<PersonProfileViewProps> = ({
           </div>
 
           {/* Vínculos Universales (Proyectos, Notas, Lugares, Viajes) */}
-          <div className="p-5 sm:p-6 rounded-3xl bg-[#161622] border border-[#252536] space-y-4">
+          <section ref={linksSection} tabIndex={-1} aria-label="Vínculos" className="p-5 sm:p-6 rounded-3xl bg-[#161622] border border-[#252536] space-y-4 scroll-mt-4 outline-none">
             <div className="flex items-center justify-between border-b border-[#232332] pb-3">
               <div>
                 <h3 className="text-sm font-bold text-white flex items-center gap-2">
                   <Share2 className="w-4 h-4 text-indigo-400" />
-                  <span>Vínculos Universales & Backlinks ({outgoingLinks.length + incomingLinks.length})</span>
+                  <span>Vínculos ({outgoingLinks.length + incomingLinks.length})</span>
                 </h3>
                 <p className="text-[11px] text-gray-400">
                   Conexiones del grafo con proyectos, tareas y notas de Segundo Cerebro.
@@ -1458,17 +1506,7 @@ export const PersonProfileView: React.FC<PersonProfileViewProps> = ({
               <div className="space-y-2">
                 <span className="text-[11px] font-semibold text-gray-400 block">Enlaces salientes:</span>
                 <div className="flex flex-wrap gap-2">
-                  {outgoingLinks.map(link => (
-                    <button
-                      key={link.id}
-                      type="button"
-                      onClick={() => onNavigateToEntity && link.target_id && onNavigateToEntity(link.target_id, link.target_type || 'object')}
-                      className="px-2.5 py-1.5 rounded-xl bg-[#1a1a26] border border-[#2d2d40] text-xs text-blue-300 hover:text-white flex items-center gap-1.5 transition"
-                    >
-                      <Share2 className="w-3 h-3 text-blue-400" />
-                      <span>{link.target_id ? `${link.target_id.slice(0, 8)}...` : 'Enlace'}</span>
-                    </button>
-                  ))}
+                  {outgoingLinks.map(link => renderLinkedEntity(link, false))}
                 </div>
               </div>
             )}
@@ -1476,24 +1514,13 @@ export const PersonProfileView: React.FC<PersonProfileViewProps> = ({
             {/* Backlinks */}
             {incomingLinks.length > 0 && (
               <div className="space-y-2 pt-2 border-t border-[#232332]">
-                <span className="text-[11px] font-semibold text-gray-400 block">Mencionado en (Backlinks):</span>
+                <span className="text-[11px] font-semibold text-gray-400 block">Mencionado en</span>
                 <div className="flex flex-wrap gap-2">
-                  {incomingLinks.map(link => (
-                    <button
-                      key={link.id}
-                      type="button"
-                      onClick={() => onNavigateToEntity && link.source_id && onNavigateToEntity(link.source_id, link.source_type || 'object')}
-                      className="px-2.5 py-1.5 rounded-xl bg-[#1a1a26] border border-[#2d2d40] text-xs text-indigo-300 hover:text-white flex items-center gap-1.5 transition"
-                    >
-                      <Share2 className="w-3 h-3 text-indigo-400" />
-                      <span>{link.source_id ? `${link.source_id.slice(0, 8)}...` : 'Enlace'}</span>
-                    </button>
-                  ))}
+                  {incomingLinks.map(link => renderLinkedEntity(link, true))}
                 </div>
               </div>
             )}
-          </div>
-
+          </section>
         </div>
       )}
 
