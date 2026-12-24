@@ -967,6 +967,30 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
     }
   };
 
+  const handleConvertNoteToObject = async (note: AppNote) => {
+    const created = await db.createObject({
+      title: note.title || 'Nuevo objeto',
+      object_type: 'resource',
+      description: note.summary || note.plain_text?.slice(0, 240) || '',
+      content: note.content,
+      area_id: note.area_id || null,
+      project_id: note.project_id || null,
+      tags: note.tags || [],
+      properties: { source_note_id: note.id, source_note_type: note.note_type || 'text' }
+    });
+    if (!created) throw new Error('No se pudo convertir la nota en objeto.');
+    setObjects(previous => [created, ...previous]);
+    const archived = await db.updateNote(note.id, {
+      is_archived: true,
+      properties: { ...(note.properties || {}), converted_object_id: created.id }
+    });
+    if (archived) setNotes(previous => previous.map(item => item.id === note.id ? archived : item));
+    setIsEditingNote(false);
+    setActiveObjectType(created.object_type);
+    setObjectToOpenId(created.id);
+    setCurrentView('objects');
+  };
+
   const handleMoveNote = async (noteId: string, targetNotebookId: string) => {
     try {
       await sync.save(noteId, { notebook_id: targetNotebookId });
@@ -2016,6 +2040,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
                   }}
                   onNavigateToEntity={handleNavigateToEntity}
                   onCreateTaskFromNote={handleCreateTaskFromNote}
+                  onConvertToObject={handleConvertNoteToObject}
                 />
               </section>
             ))}

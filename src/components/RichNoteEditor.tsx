@@ -172,6 +172,7 @@ interface RichNoteEditorProps {
   onDelete: (noteId: string) => Promise<void>;
   onNavigateToEntity: (id: string, type: string) => void;
   onCreateTaskFromNote?: (title: string, noteId: string) => Promise<void>;
+  onConvertToObject?: (note: AppNote) => Promise<void>;
 }
 
 export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
@@ -188,7 +189,8 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
   onSave,
   onDelete,
   onNavigateToEntity,
-  onCreateTaskFromNote
+  onCreateTaskFromNote,
+  onConvertToObject
 }) => {
   const [expanded, setExpanded] = useState(false);
   const [wide, setWide] = useState(false);
@@ -1260,6 +1262,16 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
             </button>
 
             {/* Manual Save Button - Always visible, never hidden */}
+            {onConvertToObject && <button
+              type="button"
+              onClick={() => void onConvertToObject(note)}
+              className="flex items-center gap-1 px-2 sm:px-3 py-1.5 rounded-lg text-xs font-medium text-cyan-300 hover:text-cyan-200 bg-cyan-950/20 hover:bg-cyan-950/40 border border-cyan-900/40 transition active:scale-95"
+              title="Convertir esta captura en un objeto permanente"
+              aria-label="Convertir nota en objeto"
+            >
+              <Boxes className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Convertir en objeto</span>
+            </button>}
             <button
               type="button"
               onClick={handleSave}
