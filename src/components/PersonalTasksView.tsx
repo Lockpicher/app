@@ -18,6 +18,7 @@ interface Props {
 export function PersonalTasksView({ tasks, lists, onCreateList, onRenameList, onDeleteList, createdTaskId, onCreate, onUpdate, onEdit, onDelete }: Props) {
   const [selectedList, setSelectedList] = useState('all');
   const [listFormOpen, setListFormOpen] = useState(false);
+  const [manageListsOpen, setManageListsOpen] = useState(false);
   const [listTitle, setListTitle] = useState('');
   const [editingListId, setEditingListId] = useState<string | null>(null);
   const [listError, setListError] = useState('');
@@ -25,7 +26,6 @@ export function PersonalTasksView({ tasks, lists, onCreateList, onRenameList, on
   const listInFlight = useRef(false);
   const knownListIds = new Set(lists.map(list => list.id));
   const activeList = selectedList === 'unassigned' || knownListIds.has(selectedList) ? selectedList : 'all';
-  const currentList = lists.find(list => list.id === activeList);
 
   function openListForm(list?: AppObject) {
     setEditingListId(list?.id ?? null);
@@ -41,8 +41,8 @@ export function PersonalTasksView({ tasks, lists, onCreateList, onRenameList, on
     setListError('');
     try {
       await onDeleteList(list.id);
-      setSelectedList('unassigned');
-      setListFormOpen(false);
+      setSelectedList(previous => previous === list.id ? 'unassigned' : previous);
+      if (editingListId === list.id) setListFormOpen(false);
     } catch {
       setListError('No se pudo eliminar la lista. Inténtalo de nuevo.');
     } finally {
@@ -183,21 +183,48 @@ export function PersonalTasksView({ tasks, lists, onCreateList, onRenameList, on
             <Plus className="size-4" />Nueva lista
           </button>
         </div>
-        {currentList && (
-          <div className="flex flex-wrap justify-end gap-2">
-            <button type="button" disabled={savingList} onClick={() => openListForm(currentList)}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-violet-200 hover:bg-violet-500/15">
-              <Pencil aria-hidden="true" className="size-3.5" />Renombrar lista
-            </button>
-            <button type="button" disabled={savingList} onClick={() => void deleteList(currentList)}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-red-300 hover:bg-red-500/10">
-              <Trash2 aria-hidden="true" className="size-3.5" />Eliminar lista
-            </button>
-          </div>
-        )}
+        <div className="space-y-2">
+          <button type="button" aria-expanded={manageListsOpen} aria-controls="personal-list-manager"
+            onClick={() => setManageListsOpen(open => !open)}
+            className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-[#343448] bg-[#191923] px-3 text-left text-sm font-semibold text-violet-200 hover:bg-violet-500/10">
+            <span className="flex items-center gap-2"><ListChecks aria-hidden="true" className="size-4" />Administrar listas</span>
+            <span className="text-xs font-normal text-gray-300">{lists.length} {lists.length === 1 ? 'lista' : 'listas'}</span>
+          </button>
+          {manageListsOpen && (
+            <section id="personal-list-manager" aria-label="Administrar listas" className="rounded-xl border border-[#343448] bg-[#191923]">
+              {lists.length === 0 ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 p-3">
+                  <p className="text-sm text-gray-300">Todavía no hay listas guardadas.</p>
+                  <button type="button" disabled={savingList} onClick={() => openListForm()}
+                    className="min-h-10 rounded-lg px-2 text-sm font-medium text-violet-200 hover:bg-violet-500/15">
+                    Crear primera lista
+                  </button>
+                </div>
+              ) : (
+                <ul className="divide-y divide-[#343448]">
+                  {lists.map(list => (
+                    <li key={list.id} className="flex min-h-12 items-center gap-2 px-3">
+                      <span className="min-w-0 flex-1 break-words py-2 text-sm text-white">{list.title}</span>
+                      <button type="button" disabled={savingList} aria-label={`Renombrar ${list.title}`} title="Renombrar lista"
+                        onClick={() => openListForm(list)}
+                        className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2 text-xs text-violet-200 hover:bg-violet-500/15">
+                        <Pencil aria-hidden="true" className="size-4" /><span className="hidden sm:inline">Renombrar</span>
+                      </button>
+                      <button type="button" disabled={savingList} aria-label={`Eliminar lista ${list.title}`} title="Eliminar lista"
+                        onClick={() => void deleteList(list)}
+                        className="grid size-11 shrink-0 place-items-center rounded-lg text-red-300 hover:bg-red-500/10">
+                        <Trash2 aria-hidden="true" className="size-4" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
+        </div>
         {listFormOpen && (
           <form onSubmit={saveList} className="flex flex-wrap gap-2">
-            <input autoFocus aria-label="Nombre de la lista" placeholder="Ej. Compras" maxLength={80}
+            <input key={editingListId ?? 'new'} autoFocus aria-label="Nombre de la lista" placeholder="Ej. Compras" maxLength={80}
               value={listTitle} onChange={event => { setListTitle(event.target.value); setListError(''); }}
               className="min-h-10 min-w-0 flex-1 rounded-lg border border-[#343448] bg-[#191923] px-3 text-sm text-white" />
             <button type="submit" disabled={savingList || !listTitle.trim()}
