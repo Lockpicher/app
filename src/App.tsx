@@ -29,6 +29,7 @@ import { NotebooksView } from './components/NotebooksView';
 import { NotebookNotesGrid, type GalleryPosition } from './components/NotebookNotesGrid';
 import { RichNoteEditor } from './components/RichNoteEditor';
 import { HomeView } from './components/HomeView';
+import { UniversalLinkItem } from './components/UniversalLinkSelectorModal';
 
 import { NotebookModal } from './components/NotebookModal';
 
@@ -1272,6 +1273,23 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
     }
   };
 
+  const handleAssignEntityToArea = async (item: UniversalLinkItem, areaId: string) => {
+    const updates = { area_id: areaId };
+    if (item.type === 'note') {
+      const updated = await db.updateNote(item.id, updates);
+      if (updated) setNotes(prev => prev.map(n => n.id === item.id ? updated : n));
+    } else if (item.type === 'task') {
+      const updated = await db.updateTask(item.id, updates);
+      if (updated) setTasks(prev => prev.map(t => t.id === item.id ? updated : t));
+    } else if (item.type === 'object') {
+      const updated = await db.updateObject(item.id, updates);
+      if (updated) setObjects(prev => prev.map(o => o.id === item.id ? updated : o));
+    } else if (item.type === 'project') {
+      const updated = await db.updateProject(item.id, updates);
+      if (updated) setProjects(prev => prev.map(p => p.id === item.id ? updated : p));
+    }
+  };
+
   const handleQuickCapture = async (
     type: 'note' | 'task' | 'project' | 'person' | 'resource', 
     data: { title: string; content?: string; scheduledDate?: string },
@@ -2337,6 +2355,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
                 onCreateArea={handleCreateArea}
                 onUpdateArea={handleUpdateArea}
                 onDeleteArea={handleDeleteArea}
+                onAssignEntity={handleAssignEntityToArea}
                 onOpenProject={(project) => {
                   setCurrentView('projects');
                 }}

@@ -7,7 +7,7 @@ import {
   RotateCcw, 
   Filter, 
   Info,
-  Maximize2, FolderKanban, FileText, CheckSquare, Boxes
+  Maximize2
 } from 'lucide-react';
 import { AppNote, AppProject, AppTask, AppObject, AppLink } from '../lib/types';
 
@@ -25,8 +25,6 @@ interface Node {
   title: string;
   type: 'note' | 'project' | 'task' | 'object';
   color: string;
-  icon: keyof typeof glyphs;
-  label: string;
   radius: number;
   x: number;
   y: number;
@@ -34,40 +32,6 @@ interface Node {
   vy: number;
   knowledgeType?: string;
   paraCategory?: string;
-}
-
-const glyphs = {
-  folder: 'M3 7V5a1 1 0 011-1h5l3 3h8a1 1 0 011 1v11a1 1 0 01-1 1H4a1 1 0 01-1-1V7Z',
-  note: 'M6 3h8l4 4v14H6ZM14 3v5h4M9 12h6m-6 4h6',
-  task: 'M20 11v9H4V4h12m-7 7 4 4 8-9',
-  object: 'M12 2 21 7v10l-9 5-9-5V7l9-5Zm0 20V12m-9-5 9 5 9-5M7 5l9 5',
-  person: 'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2',
-  company: 'M3 21h18M6 21V3h12v18M9 7h1m4 0h1m-6 4h1m4 0h1m-6 4h1m4 0h1',
-  place: 'M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0Zm-5 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
-  book: 'M3 4h5a4 4 0 0 1 4 4v13a4 4 0 0 0-4-3H3Zm18 0h-5a4 4 0 0 0-4 4m0 13a4 4 0 0 1 4-3h5V4',
-  idea: 'M9 18v-2c0-2-4-3-4-7a7 7 0 0 1 14 0c0 4-4 5-4 7v2Zm1 4h4',
-  trip: 'M21 3 3 10l7 4 4 7 7-18Zm0 0L10 14',
-  meeting: 'M4 5h16v16H4ZM8 3v4m8-4v4M4 10h16m-11 5h6',
-  link: 'M10 13l4-4m-6 8-2 2a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 0m4-2 2-2a4 4 0 0 1 6 6l-4 4a4 4 0 0 1-6 0',
-  image: 'M3 4h18v16H3ZM3 17l6-6 5 5 3-3 4 4M16 8h1',
-  audio: 'M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0ZM5 11a7 7 0 0 0 14 0m-7 7v4m-3 0h6',
-  quote: 'M4 6h6v6H6q0 4-2 5Zm10 0h6v6h-4q0 4-2 5Z',
-} as const;
-
-const objectIcons: Record<string, [Node['icon'], string]> = {
-  person: ['person', '#38bdf8'], company: ['company', '#fb7185'],
-  page: ['note', '#818cf8'], place: ['place', '#34d399'],
-  book: ['book', '#c084fc'], trip: ['trip', '#2dd4bf'],
-  idea: ['idea', '#facc15'], concept: ['idea', '#eab308'],
-  atomic_note: ['note', '#22d3ee'], book_quote: ['quote', '#a78bfa'],
-  book_idea: ['idea', '#fbbf24'], resource: ['link', '#34d399'],
-  meeting: ['meeting', '#fb923c'],
-};
-
-function graphLabel(value: string) {
-  const title = value.replace(/\s+/g, ' ').trim();
-  const chars = Array.from(title);
-  return chars.length > 27 ? chars.slice(0, 26).join('') + '…' : title;
 }
 
 interface Edge {
@@ -97,16 +61,9 @@ export const GraphView: React.FC<GraphViewProps> = ({
 
   // Pan & Zoom
   const [transform, setTransform] = useState({ x: 0, y: 0, scale: 1 });
-  const gesture = useRef<{
-    pointerId: number;
-    x: number;
-    y: number;
-    originX: number;
-    originY: number;
-    node: Node | null;
-    moved: boolean;
-  } | null>(null);
-  const lastTap = useRef<{ nodeId: string; time: number; pointerType: string } | null>(null);
+  const [isDraggingCanvas, setIsDraggingCanvas] = useState(false);
+  const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
+  const [draggedNode, setDraggedNode] = useState<Node | null>(null);
   const [hoveredNode, setHoveredNode] = useState<Node | null>(null);
 
   // Internal Nodes and Edges state for physics
@@ -124,8 +81,6 @@ export const GraphView: React.FC<GraphViewProps> = ({
         rawNodes.push({
           id: p.id,
           title: p.title,
-          label: graphLabel(p.title),
-          icon: 'folder',
           type: 'project',
           color: '#3b82f6',
           radius: 14,
@@ -146,8 +101,6 @@ export const GraphView: React.FC<GraphViewProps> = ({
         rawNodes.push({
           id: n.id,
           title: n.title,
-          label: graphLabel(n.title),
-          icon: n.note_type === 'image' ? 'image' : n.note_type === 'audio' ? 'audio' : n.note_type === 'tasks' ? 'task' : n.note_type === 'link' ? 'link' : 'note',
           type: 'note',
           knowledgeType,
           paraCategory,
@@ -166,8 +119,6 @@ export const GraphView: React.FC<GraphViewProps> = ({
         rawNodes.push({
           id: t.id,
           title: t.title,
-          label: graphLabel(t.title),
-          icon: 'task',
           type: 'task',
           color: '#f59e0b',
           radius: 8,
@@ -181,14 +132,11 @@ export const GraphView: React.FC<GraphViewProps> = ({
 
     if (showObjects) {
       objects.forEach(o => {
-        const [icon, color] = Object.prototype.hasOwnProperty.call(objectIcons, o.object_type) ? objectIcons[o.object_type] : ['object', '#10b981'] as const;
         rawNodes.push({
           id: o.id,
           title: o.title,
-          label: graphLabel(o.title),
-          icon,
           type: 'object',
-          color,
+          color: '#10b981',
           radius: 9,
           x: (Math.random() - 0.5) * width,
           y: (Math.random() - 0.5) * height,
@@ -255,9 +203,8 @@ export const GraphView: React.FC<GraphViewProps> = ({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const paths = new Map(Object.entries(glyphs).map(([key, commands]) => [key, new Path2D(commands)]));
     // Physics constants
-    const repulsion = 4700;
+    const repulsion = 4000;
     const springLength = 120;
     const springK = 0.04;
     const damping = 0.85;
@@ -308,7 +255,7 @@ export const GraphView: React.FC<GraphViewProps> = ({
 
       // 3. Center Gravity & Position update
       for (const node of nodes) {
-        if (gesture.current?.node === node) continue;
+        if (draggedNode && node.id === draggedNode.id) continue;
         node.vx -= node.x * centerGravity;
         node.vy -= node.y * centerGravity;
         node.vx *= damping;
@@ -320,8 +267,7 @@ export const GraphView: React.FC<GraphViewProps> = ({
       // 4. Render
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.save();
-      ctx.scale(canvas.width / Math.max(1, canvas.clientWidth), canvas.height / Math.max(1, canvas.clientHeight));
-      ctx.translate(canvas.clientWidth / 2 + transform.x, canvas.clientHeight / 2 + transform.y);
+      ctx.translate(canvas.width / 2 + transform.x, canvas.height / 2 + transform.y);
       ctx.scale(transform.scale, transform.scale);
 
       // Draw Edges
@@ -341,64 +287,29 @@ export const GraphView: React.FC<GraphViewProps> = ({
       }
 
       ctx.setLineDash([]);
-      const occupied = nodes.map(node => ({
-        x: node.x - node.radius - 2,
-        y: node.y - node.radius - 2,
-        right: node.x + node.radius + 2,
-        bottom: node.y + node.radius + 2,
-      }));
-
+      // Draw Nodes
       for (const node of nodes) {
-        const hovered = hoveredNode?.id === node.id;
-        const radius = node.radius + (hovered ? 2 : 0);
-        ctx.fillStyle = '#15151f';
-        ctx.beginPath();
-        ctx.roundRect(node.x - radius, node.y - radius, radius * 2, radius * 2, 5);
-        ctx.fill();
-        ctx.fillStyle = node.color + (hovered ? '62' : '30');
-        ctx.fill();
-        ctx.strokeStyle = node.color + (hovered ? 'ff' : 'a0');
-        ctx.lineWidth = hovered ? 1.8 : 1.1;
-        ctx.stroke();
-
-        const path = paths.get(node.icon);
-        if (path) {
-          ctx.save();
-          const glyphScale = radius * 1.17 / 24;
-          ctx.translate(node.x - 12 * glyphScale, node.y - 12 * glyphScale);
-          ctx.scale(glyphScale, glyphScale);
-          ctx.lineWidth = 1.9;
-          ctx.lineJoin = 'round';
-          ctx.lineCap = 'round';
-          ctx.strokeStyle = '#f0eefa';
-          ctx.stroke(path);
-          ctx.restore();
+        const isHovered = hoveredNode?.id === node.id;
+        
+        // Glow effect on hover
+        if (isHovered) {
+          ctx.shadowBlur = 15;
+          ctx.shadowColor = node.color;
+        } else {
+          ctx.shadowBlur = 0;
         }
-      }
 
-      // Keep labels from overlapping each other or obscuring nearby nodes.
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      const focused = nodes.find(node => hoveredNode?.id === node.id);
-      const labelOrder = focused ? [focused, ...nodes.filter(node => node !== focused)] : nodes;
-      for (const node of labelOrder) {
-        const hovered = node === focused;
-        if (!hovered && transform.scale < 0.75) break;
-        if (!node.label) continue;
-        ctx.font = hovered ? '600 11px Inter, sans-serif' : '10px Inter, sans-serif';
-        const width = ctx.measureText(node.label).width + 10;
-        const y = node.y + node.radius + 12;
-        const box = { x: node.x - width / 2, y: y - 7, right: node.x + width / 2, bottom: y + 7 };
-        if (!hovered && occupied.some(other =>
-          box.x < other.right && box.right > other.x && box.y < other.bottom && box.bottom > other.y
-        )) continue;
-        occupied.push(box);
+        ctx.fillStyle = node.color;
         ctx.beginPath();
-        ctx.roundRect(box.x, box.y, width, 14, 4);
-        ctx.fillStyle = hovered ? '#292439' : '#171720db';
+        ctx.arc(node.x, node.y, isHovered ? node.radius + 3 : node.radius, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = hovered ? '#ffffff' : '#d4d1df';
-        ctx.fillText(node.label, node.x, y);
+
+        // Node Label
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = isHovered ? '#ffffff' : '#9ca3af';
+        ctx.font = isHovered ? 'bold 11px Inter, sans-serif' : '10px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(node.title, node.x, node.y + node.radius + 12);
       }
 
       ctx.restore();
@@ -407,16 +318,14 @@ export const GraphView: React.FC<GraphViewProps> = ({
 
     animationFrameId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(animationFrameId);
-  }, [transform, hoveredNode]);
+  }, [transform, draggedNode, hoveredNode]);
 
   // Handle Resize
   useEffect(() => {
     const handleResize = () => {
       if (canvasRef.current) {
-        const canvas = canvasRef.current;
-        const ratio = Math.min(window.devicePixelRatio || 1, 2);
-        canvas.width = Math.max(1, Math.round(canvas.clientWidth * ratio));
-        canvas.height = Math.max(1, Math.round(canvas.clientHeight * ratio));
+        canvasRef.current.width = canvasRef.current.parentElement?.clientWidth || 800;
+        canvasRef.current.height = canvasRef.current.parentElement?.clientHeight || 600;
       }
     };
     handleResize();
@@ -424,79 +333,64 @@ export const GraphView: React.FC<GraphViewProps> = ({
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  function findNode(event: React.PointerEvent<HTMLCanvasElement>) {
-    const canvas = event.currentTarget;
-    const bounds = canvas.getBoundingClientRect();
-    const x = (event.clientX - bounds.left - canvas.clientWidth / 2 - transform.x) / transform.scale;
-    const y = (event.clientY - bounds.top - canvas.clientHeight / 2 - transform.y) / transform.scale;
-    return nodesRef.current.find(node => {
-      const padding = Math.max(4, (event.pointerType === 'touch' ? 16 : 6) / transform.scale - node.radius);
-      return Math.abs(node.x - x) <= node.radius + padding && Math.abs(node.y - y) <= node.radius + padding;
-    }) ?? null;
-  }
+  // Mouse Interaction Helpers
+  const getCanvasCoords = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return { x: 0, y: 0 };
+    const rect = canvas.getBoundingClientRect();
+    const mouseX = e.clientX - rect.left;
+    const mouseY = e.clientY - rect.top;
+    const worldX = (mouseX - canvas.width / 2 - transform.x) / transform.scale;
+    const worldY = (mouseY - canvas.height / 2 - transform.y) / transform.scale;
+    return { x: worldX, y: worldY };
+  };
 
-  function startGesture(event: React.PointerEvent<HTMLCanvasElement>) {
-    if (event.button !== 0 || gesture.current) return;
-    const node = findNode(event);
-    gesture.current = {
-      pointerId: event.pointerId,
-      x: event.clientX,
-      y: event.clientY,
-      originX: node?.x ?? transform.x,
-      originY: node?.y ?? transform.y,
-      node,
-      moved: false,
-    };
-    event.currentTarget.setPointerCapture(event.pointerId);
-    setHoveredNode(node);
-  }
+  const handleMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const { x, y } = getCanvasCoords(e);
+    const clickedNode = nodesRef.current.find(n => {
+      const dist = Math.hypot(n.x - x, n.y - y);
+      return dist <= n.radius + 4;
+    });
 
-  function moveGesture(event: React.PointerEvent<HTMLCanvasElement>) {
-    const active = gesture.current;
-    if (!active) {
-      if (event.pointerType === 'mouse') setHoveredNode(findNode(event));
+    if (clickedNode) {
+      setDraggedNode(clickedNode);
+    } else {
+      setIsDraggingCanvas(true);
+      setDragStart({ x: e.clientX - transform.x, y: e.clientY - transform.y });
+    }
+  };
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const { x, y } = getCanvasCoords(e);
+
+    if (draggedNode) {
+      draggedNode.x = x;
+      draggedNode.y = y;
+      draggedNode.vx = 0;
+      draggedNode.vy = 0;
       return;
     }
-    if (active.pointerId !== event.pointerId) return;
-    const dx = event.clientX - active.x;
-    const dy = event.clientY - active.y;
-    if (!active.moved && Math.hypot(dx, dy) < 6) return;
-    active.moved = true;
-    lastTap.current = null;
-    if (active.node) {
-      active.node.x = active.originX + dx / transform.scale;
-      active.node.y = active.originY + dy / transform.scale;
-      active.node.vx = 0;
-      active.node.vy = 0;
-    } else {
-      setTransform(previous => ({ ...previous, x: active.originX + dx, y: active.originY + dy }));
-    }
-  }
 
-  function endGesture(event: React.PointerEvent<HTMLCanvasElement>) {
-    const active = gesture.current;
-    if (!active || active.pointerId !== event.pointerId) return;
-    gesture.current = null;
-    if (!active.node || active.moved || Math.hypot(event.clientX - active.x, event.clientY - active.y) >= 6) {
-      lastTap.current = null;
+    if (isDraggingCanvas) {
+      setTransform(prev => ({
+        ...prev,
+        x: e.clientX - dragStart.x,
+        y: e.clientY - dragStart.y
+      }));
       return;
     }
-    const time = performance.now();
-    const previous = lastTap.current;
-    const interval = event.pointerType === 'touch' ? 350 : 500;
-    if (previous?.nodeId === active.node.id && previous.pointerType === event.pointerType && time - previous.time <= interval) {
-      lastTap.current = null;
-      onNavigateToEntity(active.node.id, active.node.type);
-    } else {
-      lastTap.current = { nodeId: active.node.id, time, pointerType: event.pointerType };
-    }
-  }
 
-  function cancelGesture(event: React.PointerEvent<HTMLCanvasElement>) {
-    if (gesture.current?.pointerId !== event.pointerId) return;
-    gesture.current = null;
-    lastTap.current = null;
-  }
+    const hover = nodesRef.current.find(n => {
+      const dist = Math.hypot(n.x - x, n.y - y);
+      return dist <= n.radius + 4;
+    });
+    setHoveredNode(hover || null);
+  };
+
+  const handleMouseUp = () => {
+    setDraggedNode(null);
+    setIsDraggingCanvas(false);
+  };
 
   const handleWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
     e.preventDefault();
@@ -505,6 +399,18 @@ export const GraphView: React.FC<GraphViewProps> = ({
       ...prev,
       scale: Math.max(0.2, Math.min(3, prev.scale * zoomFactor))
     }));
+  };
+
+  const handleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const { x, y } = getCanvasCoords(e);
+    const clicked = nodesRef.current.find(n => {
+      const dist = Math.hypot(n.x - x, n.y - y);
+      return dist <= n.radius + 4;
+    });
+
+    if (clicked) {
+      onNavigateToEntity(clicked.id, clicked.type);
+    }
   };
 
   return (
@@ -527,7 +433,7 @@ export const GraphView: React.FC<GraphViewProps> = ({
               showProjects ? 'bg-blue-950/60 text-blue-300 border border-blue-800/40' : 'text-gray-400 bg-transparent opacity-50'
             }`}
           >
-            <FolderKanban aria-hidden="true" className="size-3 text-blue-400" />
+            <span className="w-2 h-2 rounded-full bg-blue-500" />
             Proyectos
           </button>
 
@@ -537,7 +443,7 @@ export const GraphView: React.FC<GraphViewProps> = ({
               showNotes ? 'bg-purple-950/60 text-purple-300 border border-purple-800/40' : 'text-gray-400 bg-transparent opacity-50'
             }`}
           >
-            <FileText aria-hidden="true" className="size-3 text-purple-400" />
+            <span className="w-2 h-2 rounded-full bg-purple-500" />
             Notas
           </button>
 
@@ -547,7 +453,7 @@ export const GraphView: React.FC<GraphViewProps> = ({
               showTasks ? 'bg-amber-950/60 text-amber-300 border border-amber-800/40' : 'text-gray-400 bg-transparent opacity-50'
             }`}
           >
-            <CheckSquare aria-hidden="true" className="size-3 text-amber-400" />
+            <span className="w-2 h-2 rounded-full bg-amber-500" />
             Tareas
           </button>
 
@@ -557,7 +463,7 @@ export const GraphView: React.FC<GraphViewProps> = ({
               showObjects ? 'bg-emerald-950/60 text-emerald-300 border border-emerald-800/40' : 'text-gray-400 bg-transparent opacity-50'
             }`}
           >
-            <Boxes aria-hidden="true" className="size-3 text-emerald-400" />
+            <span className="w-2 h-2 rounded-full bg-emerald-500" />
             Objetos
           </button>
         </div>
@@ -610,23 +516,22 @@ export const GraphView: React.FC<GraphViewProps> = ({
       <div className="flex-1 w-full h-full cursor-grab active:cursor-grabbing">
         <canvas
           ref={canvasRef}
-          onPointerDown={startGesture}
-          onPointerMove={moveGesture}
-          onPointerUp={endGesture}
-          onPointerCancel={cancelGesture}
-          onLostPointerCapture={cancelGesture}
+          onMouseDown={handleMouseDown}
+          onMouseMove={handleMouseMove}
+          onMouseUp={handleMouseUp}
           onWheel={handleWheel}
-          className="w-full h-full block touch-none"
+          onClick={handleClick}
+          className="w-full h-full block"
         />
       </div>
 
       {/* Hovered Node Tooltip */}
       {hoveredNode && (
-        <div className="absolute bottom-6 left-6 z-10 bg-[#1c1c28] border border-purple-500/40 p-3 rounded-lg shadow-2xl text-xs space-y-1 max-w-[calc(100%_-_3rem)] sm:max-w-sm pointer-events-none">
-          <div className="font-semibold text-white break-words line-clamp-4">{hoveredNode.title}</div>
+        <div className="absolute bottom-6 left-6 z-10 bg-[#1c1c28] border border-purple-500/40 p-3 rounded-lg shadow-2xl text-xs space-y-1">
+          <div className="font-semibold text-white">{hoveredNode.title}</div>
           <div className="text-[10px] text-gray-400 uppercase font-mono">Tipo: {hoveredNode.type}</div>
           {hoveredNode.type === 'note' && <div className="text-[10px] text-gray-400">Zettelkasten: {hoveredNode.knowledgeType || 'Sin clasificar'} · PARA: {hoveredNode.paraCategory || 'Inbox'}</div>}
-          <div className="text-[10px] text-purple-300 font-medium">Doble clic o doble toque para abrir</div>
+          <div className="text-[10px] text-purple-300 font-medium">Haz clic para abrir</div>
         </div>
       )}
     </div>

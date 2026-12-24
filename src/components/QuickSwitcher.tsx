@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useDebounce } from '../lib/useDebounce';
-import { Search, FileText, CheckSquare, FolderKanban, Boxes, ArrowRight, Book, HardDrive, Layers, User, Palette, Atom, Plane, Sparkles, MapPin, X } from 'lucide-react';
+import { Search, FileText, CheckSquare, FolderKanban, Boxes, ArrowRight, Book, HardDrive, Layers, User, Palette, Atom, Plane, Sparkles, MapPin } from 'lucide-react';
 import { AppNote, AppTask, AppProject, AppObject, AppNotebook, AppAttachment, AppCanvas, DEFAULT_OBJECT_TYPES } from '../lib/types';
 import { db } from '../lib/insforge';
 import { searchKnowledgeBase } from '../lib/aiKnowledgeService';
@@ -114,15 +114,15 @@ export const QuickSwitcher: React.FC<QuickSwitcherProps> = ({
 
   return (
     <div 
-      className="konnect-search-overlay fixed inset-0 bg-black/70 backdrop-blur-sm flex items-start justify-center pt-24 px-4 z-50"
+      className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-start justify-center pt-24 px-4 z-50"
       onClick={onClose}
     >
       <div 
-        className="konnect-search-panel bg-[#181822] border border-[#2f2f42] rounded-xl max-w-xl w-full shadow-2xl overflow-hidden flex flex-col"
+        className="bg-[#181822] border border-[#2f2f42] rounded-xl max-w-xl w-full shadow-2xl overflow-hidden flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Search Bar Input */}
-        <div className="konnect-search-bar flex items-center gap-3 px-4 py-3.5 border-b border-[#29293a]">
+        <div className="flex items-center gap-3 px-4 py-3.5 border-b border-[#29293a]">
           <Search className="w-5 h-5 text-gray-400" />
           <input
             type="text"
@@ -134,19 +134,17 @@ export const QuickSwitcher: React.FC<QuickSwitcherProps> = ({
             }}
             onKeyDown={handleKeyDown}
             placeholder="Buscar notas, tareas, proyectos y objetos... (Enter para abrir)"
-            aria-label="Buscar en Konnect"
-            className="w-full min-w-0 bg-transparent text-white placeholder-gray-500 text-sm outline-none"
+            className="w-full bg-transparent text-white placeholder-gray-500 text-sm outline-none"
           />
           <div className="flex items-center gap-1 shrink-0">
             <button type="button" onClick={() => setSearchMode('exact')} className={`text-[10px] px-2 py-1 rounded-md border transition ${searchMode === 'exact' ? 'bg-blue-950/60 border-blue-700/50 text-blue-200' : 'border-transparent text-gray-500 hover:text-gray-300'}`}>Exacta</button>
             <button type="button" onClick={() => setSearchMode('contextual')} className={`text-[10px] px-2 py-1 rounded-md border transition ${searchMode === 'contextual' ? 'bg-purple-950/60 border-purple-700/50 text-purple-200' : 'border-transparent text-gray-500 hover:text-gray-300'}`}>Contextual</button>
-            <button type="button" onClick={onClose} className="konnect-search-dismiss lg:hidden" aria-label="Cerrar búsqueda"><X size={18} /></button>
-            <kbd className="hidden lg:block text-[10px] bg-[#121217] px-2 py-0.5 rounded border border-[#343442] text-gray-400">ESC</kbd>
+            <kbd className="text-[10px] bg-[#121217] px-2 py-0.5 rounded border border-[#343442] text-gray-400">ESC</kbd>
           </div>
         </div>
 
         {/* Results List */}
-        <div className="min-h-0 max-h-80 overscroll-contain overflow-y-auto p-2 divide-y divide-[#232332]">
+        <div className="max-h-80 overflow-y-auto p-2 divide-y divide-[#232332]">
           {filtered.length === 0 ? (
             <div className="py-6 text-center text-xs text-gray-400">
               {searchMode === 'contextual' ? 'No se encontraron resultados relacionados.' : `No se encontraron coincidencias para "${query}".`}

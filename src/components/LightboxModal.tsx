@@ -4,6 +4,8 @@ import {
   ChevronLeft, 
   ChevronRight, 
   Download, 
+  ZoomIn, 
+  ZoomOut, 
   Calendar, 
   HardDrive, 
   Tag, 
@@ -18,8 +20,6 @@ import {
 } from 'lucide-react';
 import { AppAttachment } from '../lib/types';
 import { r2Storage } from '../lib/r2Client';
-import { useR2AudioSource } from '../lib/useR2AudioSource';
-import { ImageMagnifier } from './ImageMagnifier';
 import { isTextAttachment, getFileExtensionBadge } from './TextFileThumbnail';
 
 interface LightboxModalProps {
@@ -40,7 +40,7 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
   onNavigateToEntity
 }) => {
   // CRITICAL: Declare all hooks at the very top to satisfy React Rules of Hooks
-
+  const [zoom, setZoom] = useState(1);
   const [textContent, setTextContent] = useState<string | null>(null);
   const [isLoadingText, setIsLoadingText] = useState(false);
   const [copiedText, setCopiedText] = useState(false);
@@ -52,7 +52,6 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
   const isAudio = Boolean(currentFile && (currentFile.mime_type?.startsWith('audio/') || /\.(mp3|wav|ogg|m4a|webm|oga)$/i.test(currentFile.file_name)));
   const isImage = Boolean(currentFile && (currentFile.mime_type?.startsWith('image/') || /\.(png|jpe?g|gif|webp|svg)$/i.test(currentFile.file_name)));
   const isText = Boolean(currentFile && isTextAttachment(currentFile));
-  const audioSource = useR2AudioSource(isOpen && isAudio && currentFile ? r2Storage.getDisplayUrl(currentFile) : null);
   const isPdf = Boolean(currentFile && (currentFile.mime_type === 'application/pdf' || /\.pdf$/i.test(currentFile.file_name)));
 
   // Load text file content when viewing text
@@ -96,11 +95,11 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
       if (e.key === 'ArrowLeft' && currentIndex > 0) {
-
+        setZoom(1);
         onNavigate(currentIndex - 1);
       }
       if (e.key === 'ArrowRight' && files && currentIndex < files.length - 1) {
-
+        setZoom(1);
         onNavigate(currentIndex + 1);
       }
     };
@@ -117,7 +116,7 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
   const handlePrev = (e: React.MouseEvent) => {
     e.stopPropagation();
     if (hasPrev) {
-
+      setZoom(1);
       onNavigate(currentIndex - 1);
     }
   };
@@ -125,7 +124,7 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
   const handleNext = (e: React.MouseEvent) => {
     e.stopPropagation();
     if (hasNext) {
-
+      setZoom(1);
       onNavigate(currentIndex + 1);
     }
   };
@@ -159,7 +158,7 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
 
   return (
     <div 
-      className="fixed inset-0 z-50 bg-black/90 konnect-soft-overlay flex flex-col justify-between overflow-hidden select-none"
+      className="fixed inset-0 z-50 bg-black/95 backdrop-blur-md flex flex-col justify-between overflow-hidden select-none"
       onClick={onClose}
     >
       {/* Top Header */}
@@ -182,6 +181,35 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
 
         {/* Right: Controls */}
         <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
+          {/* Zoom controls for images */}
+          {isImage && (
+            <div className="hidden sm:flex items-center gap-1 bg-[#181824] p-0.5 rounded-lg border border-[#282838] mr-1">
+              <button 
+                onClick={() => setZoom(prev => Math.max(0.5, prev - 0.25))}
+                className="w-8 h-8 flex items-center justify-center rounded-md hover:bg-[#252538] text-gray-300 hover:text-white transition"
+                title="Alejar"
+                aria-label="Alejar"
+              >
+                <ZoomOut className="w-4 h-4" />
+              </button>
+              <button 
+                onClick={() => setZoom(1)}
+                className="px-2 h-8 flex items-center justify-center rounded-md text-xs text-gray-300 hover:text-white font-mono"
+                title="Restablecer zoom"
+              >
+                {Math.round(zoom * 100)}%
+              </button>
+              <button 
+                onClick={() => setZoom(prev => Math.min(3, prev + 0.25))}
+                className="w-8 h-8 flex items-center justify-center rounded-md hover:bg-[#252538] text-gray-300 hover:text-white transition"
+                title="Acercar"
+                aria-label="Acercar"
+              >
+                <ZoomIn className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+
           {/* Download Original File Button */}
           {displayUrl && (
             <a 
@@ -227,11 +255,21 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
         )}
 
         {/* Media render */}
-        <div className={isImage ? 'flex h-full min-h-0 w-full max-w-[85vw] p-2' : 'max-w-full max-h-full flex items-center justify-center overflow-auto p-2'}>
-          {isImage && displayUrl && <ImageMagnifier key={currentFile.id} src={displayUrl} alt={currentFile.file_name} />}
+        <div className="max-w-full max-h-full flex items-center justify-center overflow-auto p-2">
+          {/* 1. Images */}
+          {isImage && displayUrl && (
+            <img 
+              loading="lazy" 
+              decoding="async" 
+              src={displayUrl} 
+              alt={currentFile.file_name}
+              style={{ transform: `scale(${zoom})`, transition: 'transform 0.15s ease-out' }}
+              className="max-h-[75vh] max-w-[85vw] object-contain rounded-lg shadow-2xl select-none"
+            />
+          )}
 
           {/* 2. Videos */}
-          {isVideo && !isAudio && displayUrl && (
+          {isVideo && displayUrl && (
             <div className="w-full max-w-4xl bg-black rounded-xl overflow-hidden border border-gray-800 shadow-2xl">
               <video 
                 src={displayUrl} 
@@ -246,7 +284,7 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
           )}
 
           {/* 3. Audio */}
-          {isAudio && (
+          {isAudio && displayUrl && (
             <div className="bg-[#1c1c28] border border-[#2b2b3d] p-8 rounded-2xl max-w-lg w-full text-center space-y-4 shadow-2xl">
               <div className="w-16 h-16 rounded-2xl bg-cyan-950/60 border border-cyan-800/40 flex items-center justify-center mx-auto text-cyan-400">
                 <Music className="w-8 h-8" />
@@ -255,10 +293,8 @@ export const LightboxModal: React.FC<LightboxModalProps> = ({
                 <h4 className="text-base font-semibold text-white">{currentFile.display_name || currentFile.file_name}</h4>
                 <p className="text-xs text-gray-400 font-mono mt-1">{formatSize(currentFile.file_size)} • {currentFile.mime_type}</p>
               </div>
-              {audioSource.error && <p role="status" className="text-xs text-red-300">No se pudo cargar el audio.</p>}
-              {audioSource.loading && <p role="status" className="text-xs text-gray-400">Cargando audio…</p>}
               <audio 
-                src={audioSource.url} 
+                src={displayUrl} 
                 controls 
                 autoPlay
                 className="w-full mt-4" 

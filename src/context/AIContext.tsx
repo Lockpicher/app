@@ -14,7 +14,6 @@ import {
 import { db } from '../lib/insforge';
 
 export interface EditorBridge {
-  noteId: string;
   getEditorContent: () => string;
   getSelectedText: () => string;
   applyEdit: (proposed: string, mode: 'replace_all' | 'replace_selection' | 'insert_at_cursor' | 'append') => Promise<void> | void;
@@ -27,7 +26,6 @@ interface AIContextType {
   aiMode: AIMode;
   setAIMode: (mode: AIMode) => void;
   activeContext: AIContextData;
-  getActiveContext: () => AIContextData;
   isDetachedContext: boolean;
   setIsDetachedContext: (detached: boolean) => void;
   registerEditorBridge: (bridge: EditorBridge) => () => void;
@@ -84,13 +82,13 @@ export const AIContextProvider: React.FC<AIProviderProps> = ({
   const [pendingQuickPrompt, setPendingQuickPrompt] = useState<{ text: string; mode: AIMode } | null>(null);
 
   // Active Editor Bridge (registered by RichNoteEditor, ObjectPagePanel, etc.)
-  const bridges = useRef(new Map<string, EditorBridge>());
+  const editorBridgeRef = useRef<EditorBridge | null>(null);
 
   const registerEditorBridge = useCallback((bridge: EditorBridge) => {
-    bridges.current.set(bridge.noteId, bridge);
+    editorBridgeRef.current = bridge;
     return () => {
-      if (bridges.current.get(bridge.noteId) === bridge) {
-        bridges.current.delete(bridge.noteId);
+      if (editorBridgeRef.current === bridge) {
+        editorBridgeRef.current = null;
       }
     };
   }, []);
@@ -139,8 +137,8 @@ export const AIContextProvider: React.FC<AIProviderProps> = ({
 
     // 1. Note is active and being edited
     if (activeNote) {
-      const liveContent = bridges.current.get(activeNote.id)?.getEditorContent() || activeNote.content || '';
-      const selectedText = bridges.current.get(activeNote.id)?.getSelectedText() || '';
+      const liveContent = editorBridgeRef.current?.getEditorContent() || activeNote.content || '';
+      const selectedText = editorBridgeRef.current?.getSelectedText() || '';
       const nb = notebooks.find(n => n.id === activeNote.notebook_id) || activeNotebook;
 
       return {
@@ -156,11 +154,12 @@ export const AIContextProvider: React.FC<AIProviderProps> = ({
           is_favorite: activeNote.is_favorite
         },
         applyEdit: (proposed, mode) => {
-          const bridge = bridges.current.get(activeNote.id);
-          if (bridge) {
-            return bridge.applyEdit(proposed, mode);
+          if (editorBridgeRef.current) {
+            return editorBridgeRef.current.applyEdit(proposed, mode);
           }
-          throw new Error('Abre la nota en el editor para aplicar cambios.');
+          if (onUpdateNote && activeNote.id) {
+            return onUpdateNote(activeNote.id, { content: proposed });
+          }
         }
       };
     }
@@ -346,7 +345,6 @@ export const AIContextProvider: React.FC<AIProviderProps> = ({
         aiMode,
         setAIMode,
         activeContext,
-        getActiveContext: computeActiveContext,
         isDetachedContext,
         setIsDetachedContext,
         registerEditorBridge,

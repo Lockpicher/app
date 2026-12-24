@@ -66,8 +66,6 @@ const PORT = process.env.PORT || 3000;
 
 // Rate limiter para /api/transcribe: 10 peticiones por minuto por IP
 const transcribeLimiter = createRateLimiter({ windowMs: 60 * 1000, max: 10 });
-const realtimeTokenByAccount = createRateLimiter({ windowMs: 60 * 1000, max: 8 });
-const realtimeTokenByIp = createRateLimiter({ windowMs: 60 * 1000, max: 20 });
 
 // SOC 2 / ISO 27001 Rate Limiters
 const authLimiter = createRateLimiter({ windowMs: 60 * 1000, max: 10 }); // 10 intentos de auth por minuto por IP
@@ -743,46 +741,6 @@ const server = http.createServer(async (req, res) => {
   // ==========================================
   // 2. ELEVENLABS SPEECH-TO-TEXT ENDPOINT
   // ==========================================
-  if (pathname === '/api/dictation/token') {
-    const noStore = { 'Cache-Control': 'no-store' };
-    if (req.method !== 'POST') return sendJson(res, 405, { error: 'Método no permitido.' }, noStore);
-    if (!realtimeTokenByIp(getClientIp(req))) {
-      return sendJson(res, 429, { error: 'Demasiados intentos de dictado. Espera un minuto.' }, noStore);
-    }
-    const bearer = req.headers.authorization?.match(/^Bearer\s+(\S+)$/i)?.[1];
-    if (!bearer) return sendJson(res, 401, { error: 'Inicia sesión para dictar.' }, noStore);
-    const auth = await authenticateRequest(null, { token: bearer });
-    if (!auth.ok || !auth.user?.id) {
-      return sendJson(res, auth.ok ? 401 : auth.status, { error: 'No se pudo verificar tu sesión.' }, noStore);
-    }
-    if (!realtimeTokenByAccount(auth.user.id)) {
-      return sendJson(res, 429, { error: 'Demasiados intentos de dictado. Espera un minuto.' }, noStore);
-    }
-    const key = process.env.ELEVENLABS_API_KEY;
-    if (!key) return sendJson(res, 503, { error: 'ElevenLabs falta en la configuración del servidor.' }, noStore);
-    try {
-      const upstream = await fetch('https://api.elevenlabs.io/v1/single-use-token/realtime_scribe?max_session_duration_seconds=125', {
-        method: 'POST',
-        headers: { 'xi-api-key': key },
-        redirect: 'error',
-        signal: AbortSignal.timeout(10000)
-      });
-      if (!upstream.ok) {
-        const error = upstream.status === 401 || upstream.status === 403
-          ? 'ElevenLabs rechazó la clave o sus permisos para dictado en vivo.'
-          : 'ElevenLabs no pudo iniciar el dictado. Revisa el saldo y los límites de tu cuenta.';
-        return sendJson(res, upstream.status === 429 ? 429 : 502, { error }, noStore);
-      }
-      const { token } = await upstream.json();
-      if (typeof token !== 'string' || !token) {
-        return sendJson(res, 502, { error: 'ElevenLabs no devolvió un token válido.' }, noStore);
-      }
-      return sendJson(res, 200, { token }, noStore);
-    } catch {
-      return sendJson(res, 502, { error: 'No se pudo conectar con ElevenLabs.' }, noStore);
-    }
-  }
-
   if (pathname === '/api/transcribe') {
     if (req.method !== 'POST') {
       return sendJson(res, 405, { error: 'Method Not Allowed' });

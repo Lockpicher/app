@@ -24,7 +24,6 @@ interface ProjectsViewProps {
   onUpdateProject: (id: string, updates: Partial<AppProject>) => Promise<void>;
   onDeleteProject: (id: string) => Promise<void>;
   onSelectProject: (projectId: string) => void;
-  onOpenBoard: (projectId: string) => void;
   onCreateTask?: (taskData: Partial<AppTask>) => Promise<AppTask | null | void>;
   initialSelectedProjectId?: string | null;
 }
@@ -38,7 +37,6 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
   onUpdateProject,
   onDeleteProject,
   onSelectProject,
-  onOpenBoard,
   onCreateTask,
   initialSelectedProjectId
 }) => {
@@ -61,7 +59,6 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
   };
 
   const handleOpenEdit = (project: AppProject) => {
-    onSelectProject(project.id);
     setSelectedProject(project);
     setIsModalOpen(true);
   };
@@ -217,10 +214,10 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
                   </div>
 
                   <button
-                    onClick={() => onOpenBoard(project.id)}
-                    className="flex min-h-9 items-center gap-1 rounded-lg bg-violet-500/15 px-2.5 text-xs font-semibold text-violet-200 hover:bg-violet-500/25"
+                    onClick={() => handleOpenEdit(project)}
+                    className="flex items-center gap-1 text-blue-400 hover:text-blue-300 text-xs font-medium transition"
                   >
-                    Abrir tablero
+                    Editar & Adjuntos
                     <ArrowUpRight className="w-3 h-3" />
                   </button>
                 </div>
@@ -233,7 +230,7 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
       {/* Complete Project Modal (Edit, Attachments, Tasks) */}
       <ProjectModal
         isOpen={isModalOpen}
-        onClose={() => {setIsModalOpen(false);onSelectProject('')}}
+        onClose={() => setIsModalOpen(false)}
         project={selectedProject}
         tasks={tasks}
         notes={notes}

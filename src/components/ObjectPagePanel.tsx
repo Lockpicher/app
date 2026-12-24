@@ -58,9 +58,7 @@ import {
   Redo2,
   Atom,
   Plane,
-  Mic,
-  Tag,
-  Search
+  Mic
 } from 'lucide-react';
 import { 
   AppObject, 
@@ -88,63 +86,7 @@ import { PlaceProfileView } from './PlaceProfileView';
 import { TableGridPicker } from './TableGridPicker';
 import { TableToolbar } from './TableToolbar';
 import { AudioNode } from './tiptap/AudioNode';
-import { Node as TiptapNode } from '@tiptap/core';
-import type { AppBookmark } from '../lib/types';
 import { AudioInsertModal } from './AudioInsertModal';
-
-const labelStyles = [
-  'bg-[#174238] text-emerald-100',
-  'bg-[#303d73] text-indigo-100',
-  'bg-[#503164] text-violet-100',
-  'bg-[#563841] text-rose-100',
-  'bg-[#514025] text-amber-100',
-  'bg-[#214458] text-sky-100',
-];
-
-function labelStyle(value: string) {
-  let hash = 0;
-  for (const char of tagKey(value)) hash = (hash * 31 + char.charCodeAt(0)) % labelStyles.length;
-  return labelStyles[hash];
-}
-
-const PageReference = TiptapNode.create({
-  name: 'pageReference',
-  group: 'block',
-  atom: true,
-  selectable: true,
-  draggable: true,
-  addAttributes() {
-    return {
-      entityId: { default: '', parseHTML: element => element.getAttribute('data-ref-id') || '' },
-      entityType: { default: '', parseHTML: element => element.getAttribute('data-ref-type') || '' },
-      title: { default: '', parseHTML: element => element.getAttribute('data-ref-title') || '' },
-      subtitle: { default: '', parseHTML: element => element.getAttribute('data-ref-subtitle') || '' },
-    };
-  },
-  parseHTML() {
-    return [{ tag: 'div[data-page-reference]' }];
-  },
-  renderHTML({ node }) {
-    const { entityId, entityType, title, subtitle } = node.attrs;
-    const valid = /^[a-z]+$/.test(entityType) && /^[\w-]+$/.test(entityId);
-    return ['div', {
-      'data-page-reference': '',
-      'data-ref-id': entityId, 'data-ref-type': entityType,
-      'data-ref-title': title, 'data-ref-subtitle': subtitle,
-      class: 'my-3 rounded-xl border border-violet-500/25 bg-violet-500/10',
-    }, [valid ? 'a' : 'span', {
-      ...(valid ? { href: `#entity/${entityType}/${entityId}` } : {}),
-      class: 'block px-3 py-2 no-underline text-violet-100 hover:bg-violet-500/10',
-    },
-      ['strong', { class: 'block break-words text-sm' }, title || 'Referencia'],
-      ['span', { class: 'block text-xs text-gray-300' }, subtitle || 'Elemento de Konnect'],
-    ]];
-  },
-});
-
-function tagKey(value: string) {
-  return value.trim().replace(/\s+/g, ' ').toLocaleLowerCase('es');
-}
 
 interface ObjectPagePanelProps {
   object: AppObject | null;
@@ -165,7 +107,6 @@ interface ObjectPagePanelProps {
   onOpenNote?: (note: AppNote) => void;
   onNavigateToObject?: (object: AppObject) => void;
   onNavigateToEntity?: (id: string, type: string) => void;
-  onSavePageBookmark?: (bookmark: Partial<AppBookmark> & { url: string }) => Promise<'saved' | 'existing'>;
 }
 
 export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
@@ -186,8 +127,7 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
   customTypes = [],
   onOpenNote,
   onNavigateToObject,
-  onNavigateToEntity,
-  onSavePageBookmark
+  onNavigateToEntity
 }) => {
   if (!isOpen || !object) return null;
 
@@ -196,33 +136,12 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
   const [description, setDescription] = useState(object.description || '');
   const [thumbnailUrl, setThumbnailUrl] = useState(object.thumbnail_url || '');
   const [properties, setProperties] = useState<Record<string, any>>(object.properties || {});
-  const [tags, setTags] = useState(object.tags || []);
-  const [tagMenu, setTagMenu] = useState<'actions' | 'create' | 'browse' | null>(null);
-  const tagControl = useRef<HTMLDivElement>(null);
-  const tagTrigger = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (!tagMenu) return;
-    const closeOutside = (event: PointerEvent) => {
-      if (event.target instanceof Node && !tagControl.current?.contains(event.target)) setTagMenu(null);
-    };
-    document.addEventListener('pointerdown', closeOutside);
-    return () => document.removeEventListener('pointerdown', closeOutside);
-  }, [tagMenu]);
-  const [tagInput, setTagInput] = useState('');
   
   // Save & Status
-  const savingRef = useRef(false);
+  const [isSaving, setIsSaving] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
-  const [saveStatus, changeSaveStatus] = useState<'saved' | 'saving' | 'dirty' | 'error'>('saved');
-  const revision = useRef(0);
-  const setSaveStatus = (status: 'saved' | 'saving' | 'dirty' | 'error') => {
-    if (status === 'dirty') {
-      revision.current += 1;
-      if (savingRef.current) return;
-    }
-    changeSaveStatus(status);
-  };
+  const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'dirty'>('saved');
 
   // Links & Backlinks
   const [outgoingLinks, setOutgoingLinks] = useState<AppLink[]>([]);
@@ -230,9 +149,6 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
   const [isLoadingLinks, setIsLoadingLinks] = useState(false);
   const [isLinkSelectorOpen, setIsLinkSelectorOpen] = useState(false);
   const [linkInitialQuery, setLinkInitialQuery] = useState('');
-  const pageLinkRange = useRef<{ from: number; to: number } | null>(null);
-  const pageLinkStyle = useRef<'inline' | 'card'>('inline');
-  const isPage = object.object_type === 'page';
   const [isAudioModalOpen, setIsAudioModalOpen] = useState(false);
 
   // Interactions (timeline)
@@ -344,7 +260,7 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
   // TipTap Note Content Editor inside Object
   const editor = useEditor({
     extensions: [
-      StarterKit.configure({ heading: { levels: [1, 2, 3] }, link: false, underline: false }),
+      StarterKit.configure({ heading: { levels: [1, 2, 3] } }),
       Underline,
       Highlight.configure({ multicolor: true }),
       Table.configure({ resizable: true }),
@@ -361,7 +277,6 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
       TaskList,
       TaskItem.configure({ nested: true }),
       AudioNode,
-      PageReference,
       Link.configure({ openOnClick: false, HTMLAttributes: { class: 'text-blue-400 underline cursor-pointer' } })
     ],
     content: object.content || '',
@@ -426,20 +341,6 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
       }
     },
     onUpdate: ({ editor: curEditor }) => {
-      if (isPage) {
-        setSaveStatus('dirty');
-        const { $from, from, empty } = curEditor.state.selection;
-        if (!empty || !$from.parent.isTextblock || curEditor.isActive('link')) return;
-        const before = $from.parent.textBetween(0, $from.parentOffset, '', '\uFFFC');
-        const trigger = before.match(/(?:^|\s)(\[\[([^\]\n]{0,24})|@([^\s@]{0,19}))$/);
-        if (trigger) {
-          pageLinkRange.current = { from: from - trigger[1].length, to: from };
-          pageLinkStyle.current = 'inline';
-          setLinkInitialQuery((trigger[2] ?? trigger[3]).trim());
-          setIsLinkSelectorOpen(true);
-        }
-        return;
-      }
       setSaveStatus('dirty');
 
       // Trigger universal link on [[ or @
@@ -474,9 +375,6 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
   useEffect(() => {
     if (object) {
       setTitle(object.title || '');
-      setTags(object.tags || []);
-      setTagInput('');
-      setTagMenu(null);
       setDescription(object.description || '');
       setThumbnailUrl(object.thumbnail_url || '');
       const rawProps = object.properties || {};
@@ -489,7 +387,7 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
     }
     if (editor && object?.content !== undefined) {
       if (editor.getHTML() !== object.content) {
-        editor.commands.setContent(object.content || '', { emitUpdate: false });
+        editor.commands.setContent(object.content || '');
       }
     }
   }, [object.id]);
@@ -535,13 +433,12 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
       }
     }, 900);
     return () => clearTimeout(timer);
-  }, [saveStatus, title, description, properties, thumbnailUrl, tags]);
+  }, [saveStatus, title, description, properties, thumbnailUrl]);
 
   const handleSave = async () => {
-    if (savingRef.current) return false;
-    const savingRevision = revision.current;
+    if (isSaving) return;
     try {
-      savingRef.current = true;
+      setIsSaving(true);
       setSaveStatus('saving');
       const htmlContent = editor ? editor.getHTML() : object.content;
 
@@ -555,13 +452,12 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
         } : {})
       };
 
-      await onUpdate(object.id, {
+      const updated = await onUpdate(object.id, {
         title: title.trim() || 'Objeto sin título',
         description: description.trim() || undefined,
         content: htmlContent,
         thumbnail_url: thumbnailUrl.trim() || undefined,
-        properties: propsToSave,
-        tags
+        properties: propsToSave
       });
 
       if (object.object_type === 'person') {
@@ -576,104 +472,19 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
         }
       }
 
-      const saved = savingRevision === revision.current;
-      changeSaveStatus(saved ? 'saved' : 'dirty');
-      return saved;
+      setSaveStatus('saved');
     } catch (err: any) {
       console.error('Error saving object:', err);
-      setSaveStatus('error');
-      return false;
+      setSaveStatus('dirty');
     } finally {
-      savingRef.current = false;
+      setIsSaving(false);
     }
-  };
-
-  const tagCandidate = tagInput.trim().replace(/^#+\s*/, '').replace(/\s+/g, ' ');
-  const reusableTags = useMemo(() => {
-    const catalog = new Map<string, string>();
-    for (const item of allObjects) {
-      for (const label of item.tags || []) {
-        const key = tagKey(label);
-        if (key && !catalog.has(key)) catalog.set(key, label.trim());
-      }
-    }
-    return catalog;
-  }, [allObjects]);
-  const activeTagKeys = new Set(tags.map(tagKey));
-  const suggestions = tagMenu === 'browse'
-    ? Array.from(reusableTags).filter(([key]) => key.includes(tagKey(tagCandidate)))
-        .sort((left, right) => left[1].localeCompare(right[1], 'es'))
-    : [];
-  const addTag = (value: string) => {
-    const key = tagKey(value);
-    if (!key || activeTagKeys.has(key)) return;
-    setTags(previous => previous.some(tag => tagKey(tag) === key) ? previous : [...previous, reusableTags.get(key) || value]);
-    setTagInput('');
-    setSaveStatus('dirty');
-  };
-
-  const openPageLinkSelector = (style: 'inline' | 'card' = 'inline') => {
-    if (!editor) return;
-    const { from, to } = editor.state.selection;
-    pageLinkRange.current = { from, to };
-    pageLinkStyle.current = style;
-    setLinkInitialQuery('');
-    setIsLinkSelectorOpen(true);
-  };
-
-  const closePanel = async () => {
-    if (saveStatus !== 'saved' && !await handleSave()) return;
-    onClose();
-  };
-
-  useEffect(() => {
-    const back = (event: Event) => {
-      event.preventDefault();
-      if (isAudioModalOpen) setIsAudioModalOpen(false);
-      else if (isLinkSelectorOpen) setIsLinkSelectorOpen(false);
-      else if (isDeleteModalOpen) setIsDeleteModalOpen(false);
-      else void closePanel();
-    };
-    window.addEventListener('konnect:android-back', back);
-    return () => window.removeEventListener('konnect:android-back', back);
-  });
-
-  const followPageLink = async (id: string, type: string) => {
-    const target = type === 'object' ? allObjects.find(item => item.id === id) : undefined;
-    if (!target && !onNavigateToEntity) return;
-    if (saveStatus !== 'saved' && !await handleSave()) return;
-    if (target && onNavigateToObject) {
-      onNavigateToObject(target);
-      return;
-    }
-    onClose();
-    onNavigateToEntity?.(id, type);
   };
 
   // Link selector callback
   const handleSelectLink = async (item: UniversalLinkItem, relationLabel = 'related') => {
     try {
-      const link = await db.createUniversalLink(object.id, 'object', item.id, item.type, relationLabel);
-      if (isPage) {
-        if (!link) throw new Error('No se pudo crear el vínculo.');
-        const range = pageLinkRange.current;
-        pageLinkRange.current = null;
-        if (editor && range && pageLinkStyle.current === 'card') {
-          editor.chain().focus().insertContentAt(range.to, {
-            type: 'pageReference',
-            attrs: { entityId: item.id, entityType: item.type, title: item.title, subtitle: item.subtitle },
-          }).run();
-        } else if (editor && range) {
-          const label = editor.state.doc.textBetween(range.from, range.to);
-          const text = label && !label.startsWith('[[') && !label.startsWith('@') ? label : item.title;
-          editor.chain().focus().insertContentAt(range, [
-            { type: 'text', text, marks: [{ type: 'link', attrs: { href: `#entity/${item.type}/${item.id}` } }] },
-            { type: 'text', text: ' ' }
-          ]).run();
-        }
-        await loadLinks();
-        return;
-      }
+      await db.createUniversalLink(object.id, 'object', item.id, item.type, relationLabel);
       await loadLinks();
 
       // If TipTap has an open cursor, insert chip if user was typing [[
@@ -695,7 +506,6 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
       }
     } catch (err) {
       console.error('Error creating link:', err);
-      if (isPage) alert('No se pudo crear el vínculo. Inténtalo de nuevo.');
     }
   };
 
@@ -849,20 +659,19 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
 
   return (
     <div 
-      className="fixed inset-0 z-40 flex justify-center bg-black/80 backdrop-blur-sm animate-in fade-in duration-150 lg:items-center lg:p-6"
+      className="fixed inset-0 z-40 bg-black/80 backdrop-blur-sm flex justify-end animate-in fade-in duration-150"
       role="dialog"
       aria-modal="true"
       aria-label={`Página de ${title}`}
     >
       {/* Backdrop */}
-      <div className="hidden lg:block absolute inset-0 cursor-pointer" onClick={closePanel} />
+      <div className="hidden lg:block absolute inset-0 cursor-pointer" onClick={onClose} />
 
-      {/* Object panel */}
+      {/* Main Panel Container: Fullscreen on mobile, 85vw/90vw split on desktop */}
       <div 
-        className="relative flex h-full min-h-0 w-full flex-col overflow-hidden border-[#242436] bg-[#121217] shadow-2xl select-none lg:h-[min(100%,56rem)] lg:max-w-6xl lg:rounded-2xl lg:border"
+        className="relative w-full lg:w-[85vw] xl:w-[75vw] 2xl:w-[70vw] h-full bg-[#121217] border-l border-[#242436] flex flex-col shadow-2xl overflow-hidden select-none"
         style={{
-          paddingTop: 'var(--safe-area-inset-top, env(safe-area-inset-top, 0px))',
-          paddingBottom: 'calc(var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)) + 8px)'
+          paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 8px)'
         }}
       >
         {/* Top Sticky Bar: Back, Status, and Delete */}
@@ -870,7 +679,7 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
-              onClick={closePanel}
+              onClick={onClose}
               className="p-1.5 rounded-lg text-gray-400 hover:text-white bg-[#1e1e2c] transition"
               title="Volver"
               aria-label="Cerrar panel"
@@ -896,11 +705,10 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
 
           <div className="flex items-center gap-2 flex-shrink-0">
             {/* Auto-save status */}
-            <span className="text-xs text-gray-400 font-mono">
+            <span className="text-xs text-gray-400 font-mono hidden sm:inline">
               {saveStatus === 'saved' && <span className="text-emerald-400">Guardado</span>}
               {saveStatus === 'saving' && <span className="text-blue-400 animate-pulse">Guardando...</span>}
               {saveStatus === 'dirty' && <span className="text-amber-400">Pendiente</span>}
-              {saveStatus === 'error' && <button type="button" className="text-red-300 underline" onClick={() => void handleSave()}>Reintentar guardado</button>}
             </span>
 
             {/* Vincular button */}
@@ -927,7 +735,7 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
 
             <button
               type="button"
-              onClick={closePanel}
+              onClick={onClose}
               className="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-[#20202e] transition"
               title="Cerrar"
             >
@@ -938,82 +746,6 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
 
         {/* Scrollable Body: Split Layout (Desktop 2-col, Mobile stacked) */}
         <div className="flex-1 overflow-y-auto no-scrollbar">
-          <div className="mx-auto max-w-6xl px-3 pt-3 sm:px-6 lg:px-8">
-            <div ref={tagControl} className="relative flex flex-wrap items-center gap-1.5" onKeyDown={event => {
-              if (event.key !== 'Escape' || !tagMenu) return;
-              event.stopPropagation();
-              setTagMenu(null);
-              tagTrigger.current?.focus();
-            }}>
-              {tags.map((tag, index) => (
-                <span key={tag + index} className={`inline-flex max-w-full items-center gap-1 rounded-md px-2 py-1 text-[13px] font-medium ${labelStyle(tag)}`}>
-                  <span className="truncate">{tag}</span>
-                  {tagMenu && <button type="button" aria-label={`Quitar etiqueta ${tag}`}
-                    className="grid size-6 shrink-0 place-items-center rounded-md hover:bg-white/15"
-                    onClick={() => {
-                      setTags(previous => previous.filter((_, position) => position !== index));
-                      setSaveStatus('dirty');
-                    }}><X className="size-3" /></button>}
-                </span>
-              ))}
-              <div className="sm:relative">
-                <button type="button" ref={tagTrigger} aria-expanded={Boolean(tagMenu)}
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-md px-2 text-sm text-gray-300 hover:bg-white/10 hover:text-white"
-                  onClick={() => { setTagMenu(tagMenu ? null : 'actions'); setTagInput(''); }}>
-                  Etiquetas <Tag aria-hidden="true" className="size-3.5 text-violet-400" />
-                </button>
-                {tagMenu && (
-                  <div aria-label="Opciones de etiquetas" role="group"
-                    className="absolute left-0 top-full z-30 mt-1 w-72 max-w-full rounded-xl border border-[#353548] bg-[#1d1d28] p-1.5 shadow-xl sm:max-w-none">
-                    {tagMenu === 'actions' ? (
-                      <>
-                        <button type="button" onClick={() => { setTagInput(''); setTagMenu('create'); }}
-                          className="flex min-h-10 w-full items-center gap-2 rounded-md px-2 text-left text-sm text-gray-100 hover:bg-white/10">
-                          <Plus aria-hidden="true" className="size-4 text-gray-400" />Nueva etiqueta
-                        </button>
-                        <button type="button" onClick={() => { setTagInput(''); setTagMenu('browse'); }}
-                          className="flex min-h-10 w-full items-center gap-2 rounded-md px-2 text-left text-sm text-gray-100 hover:bg-white/10">
-                          <Search aria-hidden="true" className="size-4 text-gray-400" />Explorar todas las etiquetas
-                        </button>
-                      </>
-                    ) : (
-                      <div className="space-y-2 p-1.5">
-                        <input key={tagMenu} type={tagMenu === 'browse' ? 'search' : 'text'} autoFocus maxLength={60}
-                          aria-label={tagMenu === 'browse' ? 'Buscar etiquetas' : 'Nombre de la etiqueta'}
-                          placeholder={tagMenu === 'browse' ? 'Buscar etiquetas…' : 'Nombre de la etiqueta'}
-                          value={tagInput} onChange={event => setTagInput(event.target.value)}
-                          onKeyDown={event => {
-                            if (tagMenu === 'create' && event.key === 'Enter' && !event.nativeEvent.isComposing) {
-                              event.preventDefault();
-                              addTag(tagCandidate);
-                            }
-                          }}
-                          className="min-h-10 w-full rounded-lg border border-[#37374c] bg-[#12121b] px-2.5 text-sm text-white" />
-                        {tagMenu === 'create' ? (
-                          <button type="button" disabled={!tagCandidate || activeTagKeys.has(tagKey(tagCandidate))}
-                            onClick={() => addTag(tagCandidate)}
-                            className="min-h-9 rounded-lg bg-violet-700 px-3 text-xs font-semibold text-white disabled:opacity-40">
-                            Agregar etiqueta
-                          </button>
-                        ) : (
-                          <div className="max-h-48 space-y-0.5 overflow-y-auto">
-                            {suggestions.map(([key, label]) => (
-                              <button type="button" key={key} disabled={activeTagKeys.has(key)} onClick={() => addTag(label)}
-                                className="flex min-h-9 w-full items-center justify-between gap-2 rounded-md px-1 text-left hover:bg-white/10 disabled:opacity-55">
-                                <span className={`truncate rounded-md px-2 py-0.5 text-xs ${labelStyle(label)}`}>{label}</span>
-                                {activeTagKeys.has(key) && <span className="text-[11px] text-gray-300">Agregada</span>}
-                              </button>
-                            ))}
-                            {!suggestions.length && <p className="px-1 py-2 text-xs text-gray-400">No hay etiquetas que coincidan.</p>}
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
           {object.object_type === 'trip' ? (
             <div className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-6xl mx-auto">
               {/* Header: Foto/Icono, Portada opcional, Título y Descripción */}
@@ -1217,7 +949,7 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
               />
             </div>
           ) : object.object_type === 'page' ? (
-            <div className="p-3 sm:p-6 lg:p-8 space-y-6 max-w-6xl mx-auto">
+            <div className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-6xl mx-auto">
               <PageDocumentView
                 object={object}
                 properties={properties}
@@ -1253,9 +985,6 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
                 outgoingLinks={outgoingLinks}
                 incomingLinks={incomingLinks}
                 onOpenLinkSelector={() => setIsLinkSelectorOpen(true)}
-                onInsertObjectLink={openPageLinkSelector}
-                onSaveBookmark={onSavePageBookmark}
-                onFollowObjectLink={followPageLink}
                 onOpenNote={onOpenNote}
                 onNavigateToObject={onNavigateToObject}
                 onNavigateToEntity={onNavigateToEntity}
@@ -1397,6 +1126,84 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
                   </div>
                 </div>
 
+                {/* Propiedades clave en línea (Rol, Correo, Teléfono, Cumpleaños) */}
+                {keyProperties.length > 0 && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 pt-2">
+                    {keyProperties.map(field => {
+                      const val = properties[field.key] || (field.key === 'birthday' ? (properties.cumpleanos || properties.fecha_nacimiento || '') : '');
+                      const isDate = field.type === 'date' || field.key === 'birthday' || field.key === 'cumpleanos' || field.key === 'fecha_nacimiento';
+                      const isBirthday = field.key === 'birthday' || field.key === 'cumpleanos' || field.key === 'fecha_nacimiento' || (isDate && object.object_type === 'person');
+
+                      return (
+                        <div 
+                          key={field.key} 
+                          className="bg-[#181824] border border-[#262638] rounded-xl px-3 py-2 flex flex-col justify-between"
+                        >
+                          <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">
+                            {field.label}
+                          </span>
+                          {isDate ? (
+                            <DatePickerInput
+                              value={val}
+                              onChange={(newDate) => {
+                                setProperties(prev => ({ 
+                                  ...prev, 
+                                  [field.key]: newDate,
+                                  ...(isBirthday ? { birthday: newDate, cumpleanos: newDate, fecha_nacimiento: newDate } : {})
+                                }));
+                                setSaveStatus('dirty');
+                              }}
+                              isBirthday={isBirthday}
+                              compact={true}
+                              placeholder="Elegir fecha..."
+                            />
+                          ) : (
+                            <input
+                              type={field.type === 'email' ? 'email' : 'text'}
+                              value={val}
+                              onChange={(e) => {
+                                setProperties(prev => ({ ...prev, [field.key]: e.target.value }));
+                                setSaveStatus('dirty');
+                              }}
+                              placeholder="Toca para editar..."
+                              className="bg-transparent text-xs text-gray-200 outline-none placeholder-gray-600 mt-0.5 truncate"
+                            />
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* BARRA DE ACCIONES RÁPIDAS DE ESTADO VACÍO (Capacities Style) */}
+              <div className="flex items-center gap-2 flex-wrap py-1 border-y border-[#20202e] text-xs">
+                <button
+                  type="button"
+                  onClick={() => setIsLinkSelectorOpen(true)}
+                  className="text-blue-400 hover:text-blue-300 font-medium py-1 transition flex items-center gap-1"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Añadir vínculo</span>
+                </button>
+                <span className="text-gray-600">•</span>
+                <button
+                  type="button"
+                  onClick={() => setIsAddingInteraction(true)}
+                  className="text-amber-400 hover:text-amber-300 font-medium py-1 transition flex items-center gap-1"
+                >
+                  <MessageSquare className="w-3.5 h-3.5" />
+                  <span>Registrar interacción</span>
+                </button>
+                <span className="text-gray-600">•</span>
+                <button
+                  type="button"
+                  onClick={() => setIsAddingFieldOpen(true)}
+                  className="text-emerald-400 hover:text-emerald-300 font-medium py-1 transition flex items-center gap-1"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Añadir campo</span>
+                </button>
               </div>
 
               {/* 5. CONTENIDO: Notas enriquecidas con soporte TipTap, Formato e Imágenes */}
@@ -1665,85 +1472,6 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
                     <EditorContent editor={editor} className="outline-none" />
                   </div>
                 </div>
-              </div>
-
-                {/* Propiedades clave en línea (Rol, Correo, Teléfono, Cumpleaños) */}
-                {keyProperties.length > 0 && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 pt-2">
-                    {keyProperties.map(field => {
-                      const val = properties[field.key] || (field.key === 'birthday' ? (properties.cumpleanos || properties.fecha_nacimiento || '') : '');
-                      const isDate = field.type === 'date' || field.key === 'birthday' || field.key === 'cumpleanos' || field.key === 'fecha_nacimiento';
-                      const isBirthday = field.key === 'birthday' || field.key === 'cumpleanos' || field.key === 'fecha_nacimiento' || (isDate && object.object_type === 'person');
-
-                      return (
-                        <div 
-                          key={field.key} 
-                          className="bg-[#181824] border border-[#262638] rounded-xl px-3 py-2 flex flex-col justify-between"
-                        >
-                          <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">
-                            {field.label}
-                          </span>
-                          {isDate ? (
-                            <DatePickerInput
-                              value={val}
-                              onChange={(newDate) => {
-                                setProperties(prev => ({ 
-                                  ...prev, 
-                                  [field.key]: newDate,
-                                  ...(isBirthday ? { birthday: newDate, cumpleanos: newDate, fecha_nacimiento: newDate } : {})
-                                }));
-                                setSaveStatus('dirty');
-                              }}
-                              isBirthday={isBirthday}
-                              compact={true}
-                              placeholder="Elegir fecha..."
-                            />
-                          ) : (
-                            <input
-                              type={field.type === 'email' ? 'email' : 'text'}
-                              value={val}
-                              onChange={(e) => {
-                                setProperties(prev => ({ ...prev, [field.key]: e.target.value }));
-                                setSaveStatus('dirty');
-                              }}
-                              placeholder="Toca para editar..."
-                              className="bg-transparent text-xs text-gray-200 outline-none placeholder-gray-600 mt-0.5 truncate"
-                            />
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-
-              {/* BARRA DE ACCIONES RÁPIDAS DE ESTADO VACÍO (Capacities Style) */}
-              <div className="flex items-center gap-2 flex-wrap py-1 border-y border-[#20202e] text-xs">
-                <button
-                  type="button"
-                  onClick={() => setIsLinkSelectorOpen(true)}
-                  className="text-blue-400 hover:text-blue-300 font-medium py-1 transition flex items-center gap-1"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Añadir vínculo</span>
-                </button>
-                <span className="text-gray-600">•</span>
-                <button
-                  type="button"
-                  onClick={() => setIsAddingInteraction(true)}
-                  className="text-amber-400 hover:text-amber-300 font-medium py-1 transition flex items-center gap-1"
-                >
-                  <MessageSquare className="w-3.5 h-3.5" />
-                  <span>Registrar interacción</span>
-                </button>
-                <span className="text-gray-600">•</span>
-                <button
-                  type="button"
-                  onClick={() => setIsAddingFieldOpen(true)}
-                  className="text-emerald-400 hover:text-emerald-300 font-medium py-1 transition flex items-center gap-1"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Añadir campo</span>
-                </button>
               </div>
 
               {/* 6. LÍNEA DE TIEMPO DE INTERACCIONES Y REUNIONES */}
@@ -2176,11 +1904,7 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
       {/* Universal Link Selector Modal */}
       <UniversalLinkSelectorModal
         isOpen={isLinkSelectorOpen}
-        onClose={() => {
-          pageLinkRange.current = null;
-          setLinkInitialQuery('');
-          setIsLinkSelectorOpen(false);
-        }}
+        onClose={() => setIsLinkSelectorOpen(false)}
         initialQuery={linkInitialQuery}
         onSelect={handleSelectLink}
         notes={notes}

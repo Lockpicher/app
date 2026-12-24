@@ -419,7 +419,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
     <div 
       ref={containerRef}
       onScroll={handleScroll}
-      className="flex-1 flex flex-col h-full min-h-0 bg-[#111116] overflow-y-auto overscroll-contain text-gray-100 pb-8 home-workspace"
+      className="flex-1 flex flex-col h-full bg-[#111116] overflow-y-auto text-gray-100 select-none pb-8 home-workspace"
       style={{
         paddingBottom: 'calc(24px + env(safe-area-inset-bottom, 0px))'
       }}
@@ -541,8 +541,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 onChange={(e) => setCaptureText(e.target.value)}
                 placeholder={captureType === 'task' ? 'Capturar tarea rápida...' : 'Capturar idea o nota rápida...'}
                 disabled={isCapturing}
-                aria-label="Captura rápida"
-                className="konnect-quick-input w-full bg-transparent text-sm text-gray-100 placeholder-gray-500 focus:outline-none pr-16"
+                className="w-full bg-transparent text-sm text-gray-100 placeholder-gray-500 focus:outline-none pr-16"
               />
 
               {/* Botones internos de acción: Dictado por voz y Enviar */}

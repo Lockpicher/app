@@ -177,7 +177,7 @@ export const MobileDrawer: React.FC<MobileDrawerProps> = ({
   };
 
   return (
-    <div className="konnect-mobile-sheet fixed inset-0 z-50 lg:hidden flex flex-col justify-end" role="dialog" aria-modal="true" aria-label="Menú Más">
+    <div className="fixed inset-0 z-50 lg:hidden flex flex-col justify-end" role="dialog" aria-modal="true" aria-label="Menú Más">
       {/* Backdrop */}
       <div 
         onClick={onClose} 
@@ -190,7 +190,7 @@ export const MobileDrawer: React.FC<MobileDrawerProps> = ({
         style={{
           transform: `translateY(${dragOffset}px)`,
           transition: isDraggingRef.current ? 'none' : 'transform 200ms ease-out',
-          maxHeight: 'min(88dvh, 100%)',
+          maxHeight: '88dvh',
           paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 16px)'
         }}
         className="relative w-full bg-[#141419] border-t border-[#242434] rounded-t-3xl flex flex-col z-10 shadow-2xl overflow-hidden select-none animate-in slide-in-from-bottom duration-200"
@@ -219,7 +219,7 @@ export const MobileDrawer: React.FC<MobileDrawerProps> = ({
         </div>
 
         {/* Scrollable Rows Body */}
-        <div className="flex-1 min-h-0 overscroll-contain overflow-y-auto px-3 py-3 space-y-4 no-scrollbar">
+        <div className="flex-1 overflow-y-auto px-3 py-3 space-y-4 no-scrollbar">
 
           {/* Grupo 1: Captura & Organización (SISTEMA PARA) */}
           <div className="space-y-1">

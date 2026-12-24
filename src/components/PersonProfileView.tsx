@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Editor, EditorContent } from '@tiptap/react';
-import { Capacitor } from '@capacitor/core';
 import { 
   User, 
   Mail, 
@@ -63,39 +62,6 @@ import {
 } from '../lib/birthdays';
 import { TableGridPicker } from './TableGridPicker';
 import { TableToolbar } from './TableToolbar';
-
-function LinkedImage({ sources, fallback }: { sources: string[]; fallback: React.ReactNode }) {
-  const [index, setIndex] = useState(0);
-  const [preview, setPreview] = useState<{ source: string; url: string } | null>(null);
-  const source = sources[index];
-  const nativePrivate = Boolean(source && Capacitor.isNativePlatform() && r2Storage.getNativeThumbnailUrl(source));
-  const url = nativePrivate ? (preview?.source === source ? preview?.url : undefined) : source;
-
-  useEffect(() => {
-    if (!nativePrivate || !source) return;
-    const request = new AbortController();
-    let objectUrl: string | undefined;
-    r2Storage.fetchNativeThumbnail(source, request.signal).then(blob => {
-      if (request.signal.aborted) return;
-      objectUrl = URL.createObjectURL(blob);
-      setPreview({ source, url: objectUrl });
-    }).catch(() => {
-      if (!request.signal.aborted) setIndex(current => current === index ? current + 1 : current);
-    });
-    return () => {
-      request.abort();
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [index, nativePrivate, source]);
-
-  return (
-    <span className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-lg bg-indigo-500/10">
-      {url ? <img key={url} src={url} alt="" loading="lazy" decoding="async"
-        className="size-full object-cover" onError={() => setIndex(current => current === index ? current + 1 : current)} />
-        : fallback}
-    </span>
-  );
-}
 
 export interface PersonProfileViewProps {
   object: AppObject;
@@ -179,61 +145,6 @@ export const PersonProfileView: React.FC<PersonProfileViewProps> = ({
 }) => {
   // Tabs: 'contacto' | 'cumpleanos' | 'interacciones' | 'notas' | 'relaciones' | 'archivos' | 'personalizadas'
   const [activeTab, setActiveTab] = useState<'contacto' | 'cumpleanos' | 'interacciones' | 'notas' | 'relaciones' | 'archivos' | 'personalizadas'>('contacto');
-  const linksSection = useRef<HTMLElement>(null);
-  const scrollToLinks = useRef(false);
-
-  function revealLinks() {
-    if (linksSection.current) {
-      linksSection.current.scrollIntoView({ block: 'start' });
-      linksSection.current.focus({ preventScroll: true });
-    } else {
-      scrollToLinks.current = true;
-      setActiveTab('relaciones');
-    }
-  }
-
-  useEffect(() => {
-    if (activeTab === 'relaciones' && scrollToLinks.current) {
-      scrollToLinks.current = false;
-      revealLinks();
-    }
-  }, [activeTab]);
-
-  function renderLinkedEntity(link: AppLink, incoming: boolean) {
-    const id = incoming ? link.from_id || link.source_id : link.to_id || link.target_id;
-    const type = (incoming ? link.from_type || link.source_type : link.to_type || link.target_type) || 'object';
-    const note = type === 'note' ? notes.find(item => item.id === id) : undefined;
-    const target = note ?? (
-      type === 'project' ? projects.find(item => item.id === id)
-      : type === 'area' ? areas.find(item => item.id === id)
-      : type === 'object' ? allObjects.find(item => item.id === id)
-      : undefined
-    );
-    const label = target?.title || (type === 'note' ? 'Nota no disponible' : 'Elemento vinculado');
-    const canOpen = Boolean(id && (type !== 'note' || note) && (onNavigateToEntity || (note && onOpenNote)));
-    const Icon = type === 'note' ? FileText : Share2;
-    const savedThumbnail = target && 'thumbnail_url' in target ? target.thumbnail_url : null;
-    const embeddedThumbnail = note && !note.is_locked
-      ? note.content?.match(/<img\b[^>]*\ssrc\s*=\s*["']([^"']+)["']/i)?.[1]
-      : null;
-    const sources = note?.is_locked ? [] : [...new Set([savedThumbnail, embeddedThumbnail].flatMap(value => {
-      const url = typeof value === 'string' ? value.trim().replace(/&amp;/gi, '&') : '';
-      if (!/^(?:https?:\/\/|\/(?!\/)|data:image\/)/i.test(url)) return [];
-      return [url.replace(/^http:\/\/insforge\.kora\.ovh(?=\/|$)/i, 'https://insforge.kora.ovh')];
-    }))];
-    return (
-      <button key={link.id} type="button" disabled={!canOpen} title={label}
-        onClick={() => {
-          if (note && onOpenNote) onOpenNote(note);
-          else if (id) onNavigateToEntity?.(id, type);
-        }}
-        className="inline-flex min-h-10 max-w-full items-center gap-2 rounded-xl border border-[#2d2d40] bg-[#1a1a26] px-3 text-left text-sm text-indigo-200 hover:bg-indigo-500/15 disabled:cursor-default disabled:opacity-60">
-        <LinkedImage key={JSON.stringify(sources)} sources={sources}
-          fallback={<Icon aria-hidden="true" className="size-4 text-indigo-300" />} />
-        <span className="min-w-0 break-words">{label}</span>
-      </button>
-    );
-  }
 
   // Photo uploading state
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
@@ -247,7 +158,6 @@ export const PersonProfileView: React.FC<PersonProfileViewProps> = ({
 
   // Personal Relationships state (colleague, family, friend...)
   const [relationships, setRelationships] = useState<PersonRelationship[]>([]);
-  const linkCount = outgoingLinks.length + incomingLinks.length + relationships.length;
   const [isRelModalOpen, setIsRelModalOpen] = useState(false);
   const [newRelTargetId, setNewRelTargetId] = useState('');
   const [newRelType, setNewRelType] = useState('Colega de trabajo');
@@ -295,12 +205,11 @@ export const PersonProfileView: React.FC<PersonProfileViewProps> = ({
   const relationshipType = properties.relationship_type || 'personal';
   const address = properties.direccion || properties.address || '';
   const city = properties.ciudad || properties.city || '';
-  const country = properties.pais || properties.country || 'Colombia';
+  const country = properties.pais || properties.country || '';
   const website = properties.website || properties.sitio_web || '';
   const linkedin = properties.linkedin || '';
   const twitter = properties.twitter || '';
   const instagram = properties.instagram || '';
-  const facebook = properties.facebook || '';
 
   // Calculate Age and Next Birthday
   const currentAge = useMemo(() => {
@@ -360,33 +269,11 @@ export const PersonProfileView: React.FC<PersonProfileViewProps> = ({
     return allObjects.filter(o => o.object_type === 'company');
   }, [allObjects]);
 
-  const colombia = ['colombia', 'co'].includes(String(country).trim().toLowerCase());
-  function contactNumber(value: string) {
-    const raw = value.trim();
-    if (!/^[+\d\s().-]+$/.test(raw)) return '';
-    const digits = raw.replace(/\D/g, '');
-    const international = raw.startsWith('+') ? digits : digits.startsWith('00') ? digits.slice(2) : null;
-    if (international) return /^[1-9]\d{7,14}$/.test(international) ? international : '';
-    if (!colombia) return '';
-    if (/^\d{10}$/.test(digits)) return '57' + digits;
-    return /^57\d{10}$/.test(digits) ? digits : '';
-  }
-  function socialLink(value: string, platform: 'instagram' | 'facebook') {
-    const raw = value.trim();
-    const domain = platform + '.com';
-    if (/^@?[\w.-]+$/.test(raw) && raw.toLowerCase() !== domain) return `https://www.${domain}/${raw.replace(/^@/, '')}`;
-    try {
-      const url = new URL(/^https?:\/\//i.test(raw) ? raw : 'https://' + raw);
-      const host = url.hostname.toLowerCase();
-      if (url.protocol !== 'https:' || (host !== domain && !host.endsWith('.' + domain))) return '';
-      return url.pathname === '/' && !url.search ? '' : url.href;
-    } catch {
-      return '';
-    }
-  }
-  const cleanWhatsappNumber = contactNumber(String(whatsapp));
-  const cleanPhone = contactNumber(String(phone));
-
+  // Clean WhatsApp number for link
+  const cleanWhatsappNumber = useMemo(() => {
+    if (!whatsapp) return '';
+    return whatsapp.replace(/[^0-9]/g, '');
+  }, [whatsapp]);
 
   // Avatar initials if no photo
   const avatarInitials = useMemo(() => {
@@ -403,7 +290,7 @@ export const PersonProfileView: React.FC<PersonProfileViewProps> = ({
     'birthday', 'cumpleanos', 'fecha_nacimiento', 'photo_url', 'photourl',
     'photo_path', 'avatar_url', 'thumbnail_url', 'relationship_type',
     'empresa', 'empresa_id', 'website', 'sitio_web', 'direccion', 'address',
-    'ciudad', 'city', 'pais', 'country', 'linkedin', 'twitter', 'instagram', 'facebook'
+    'ciudad', 'city', 'pais', 'country', 'linkedin', 'twitter', 'instagram'
   ];
 
   const customPropertiesEntries = useMemo(() => {
@@ -726,7 +613,7 @@ export const PersonProfileView: React.FC<PersonProfileViewProps> = ({
 
               {phone && (
                 <a
-                  href={cleanPhone ? `tel:+${cleanPhone}` : `tel:${phone}`}
+                  href={`tel:${phone}`}
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#222234] hover:bg-[#2c2c42] border border-[#35354e] text-gray-300 text-xs font-medium transition"
                   title={`Llamar a ${phone}`}
                 >
@@ -867,20 +754,18 @@ export const PersonProfileView: React.FC<PersonProfileViewProps> = ({
         </div>
 
         {/* Vínculos / Relaciones */}
-        <button type="button" onClick={revealLinks} aria-label={`Ver vínculos (${linkCount})`}
-          className="p-3.5 rounded-2xl bg-[#161622] border border-[#262638] flex flex-col justify-between space-y-1 col-span-2 lg:col-span-1 text-left hover:border-indigo-400/60">
-
+        <div className="p-3.5 rounded-2xl bg-[#161622] border border-[#262638] flex flex-col justify-between space-y-1 col-span-2 lg:col-span-1">
           <div className="flex items-center justify-between text-gray-400">
             <span className="text-[11px] font-semibold uppercase tracking-wider">Vínculos</span>
             <Share2 className="w-4 h-4 text-indigo-400" />
           </div>
           <div className="my-0.5 text-xl font-bold text-white">
-            {linkCount}
+            {outgoingLinks.length + incomingLinks.length + relationships.length}
           </div>
           <span className="text-[10px] text-gray-500">
-            Ver vínculos
+            Proyectos, notas y personas
           </span>
-        </button>
+        </div>
 
       </div>
 
@@ -894,7 +779,7 @@ export const PersonProfileView: React.FC<PersonProfileViewProps> = ({
             { id: 'cumpleanos', label: 'Cumpleaños & Fechas', icon: Cake },
             { id: 'interacciones', label: `Interacciones (${interactions.length})`, icon: Clock },
             { id: 'notas', label: 'Notas Personales', icon: FileText },
-            { id: 'relaciones', label: `Relaciones (${linkCount})`, icon: Share2 },
+            { id: 'relaciones', label: `Relaciones (${relationships.length + outgoingLinks.length})`, icon: Share2 },
             { id: 'archivos', label: `Archivos (${attachments.length})`, icon: Paperclip },
             { id: 'personalizadas', label: `Personalizadas (${customPropertiesEntries.length})`, icon: Sliders }
           ].map(tab => {
@@ -975,7 +860,7 @@ export const PersonProfileView: React.FC<PersonProfileViewProps> = ({
                 />
                 {phone && (
                   <a
-                    href={cleanPhone ? `tel:+${cleanPhone}` : `tel:${phone}`}
+                    href={`tel:${phone}`}
                     className="p-2 rounded-xl bg-[#232334] text-emerald-400 hover:text-white border border-[#303046] flex items-center justify-center transition"
                     title="Llamar"
                   >
@@ -987,7 +872,7 @@ export const PersonProfileView: React.FC<PersonProfileViewProps> = ({
 
             {/* WhatsApp */}
             <div>
-              <label className="text-gray-400 font-medium block mb-1">WhatsApp</label>
+              <label className="text-gray-400 font-medium block mb-1">WhatsApp (con código de país)</label>
               <div className="flex gap-2">
                 <input
                   type="tel"
@@ -996,16 +881,16 @@ export const PersonProfileView: React.FC<PersonProfileViewProps> = ({
                     onPropertyChange('whatsapp', e.target.value);
                     onSaveStatusChange('dirty');
                   }}
-                  placeholder={colombia ? "+57 300 123 4567" : "+ Código de país y número"}
-                  className="min-w-0 flex-1 bg-[#1a1a26] border border-[#2a2a3e] rounded-xl px-3 py-2 text-white outline-none focus:border-blue-500"
+                  placeholder="573001234567"
+                  className="flex-1 bg-[#1a1a26] border border-[#2a2a3e] rounded-xl px-3 py-2 text-white outline-none focus:border-blue-500"
                 />
                 {cleanWhatsappNumber && (
                   <a
                     href={`https://wa.me/${cleanWhatsappNumber}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="shrink-0 p-2 rounded-xl bg-emerald-950/40 text-emerald-400 hover:text-white border border-emerald-800/40 flex items-center justify-center transition"
-                    title="Abrir WhatsApp" aria-label="Abrir WhatsApp"
+                    className="p-2 rounded-xl bg-emerald-950/40 text-emerald-400 hover:text-white border border-emerald-800/40 flex items-center justify-center transition"
+                    title="Abrir WhatsApp"
                   >
                     <MessageCircle className="w-3.5 h-3.5" />
                   </a>
@@ -1115,32 +1000,20 @@ export const PersonProfileView: React.FC<PersonProfileViewProps> = ({
               />
             </div>
 
-            {([
-              ['instagram', 'Instagram', instagram, Instagram],
-              ['facebook', 'Facebook', facebook, ExternalLink],
-            ] as const).map(([platform, label, value, Icon]) => {
-              const href = socialLink(String(value), platform);
-              return (
-                <div key={platform}>
-                  <label className="mb-1 block font-medium text-gray-400" htmlFor={`contact-${object.id}-${platform}`}>{label}</label>
-                  <div className="flex gap-2">
-                    <input id={`contact-${object.id}-${platform}`} type="text" value={value}
-                      placeholder="@usuario o enlace"
-                      onChange={event => {
-                        onPropertyChange(platform, event.target.value);
-                        onSaveStatusChange('dirty');
-                      }}
-                      className="min-w-0 flex-1 rounded-xl border border-[#2a2a3e] bg-[#1a1a26] px-3 py-2 text-white outline-none focus:border-blue-500" />
-                    {href && (
-                      <a href={href} target="_blank" rel="noopener noreferrer" aria-label={`Abrir ${label}`} title={`Abrir ${label}`}
-                        className="grid min-w-10 shrink-0 place-items-center rounded-xl border border-blue-800/40 bg-blue-950/35 px-2 text-blue-300 hover:text-white">
-                        <Icon className="size-4" />
-                      </a>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
+            {/* Instagram */}
+            <div>
+              <label className="text-gray-400 font-medium block mb-1">Instagram</label>
+              <input
+                type="text"
+                value={instagram}
+                onChange={e => {
+                  onPropertyChange('instagram', e.target.value);
+                  onSaveStatusChange('dirty');
+                }}
+                placeholder="@usuario..."
+                className="w-full bg-[#1a1a26] border border-[#2a2a3e] rounded-xl px-3 py-2 text-white outline-none focus:border-blue-500"
+              />
+            </div>
 
           </div>
         </div>
@@ -1523,12 +1396,12 @@ export const PersonProfileView: React.FC<PersonProfileViewProps> = ({
           </div>
 
           {/* Vínculos Universales (Proyectos, Notas, Lugares, Viajes) */}
-          <section ref={linksSection} tabIndex={-1} aria-label="Vínculos" className="p-5 sm:p-6 rounded-3xl bg-[#161622] border border-[#252536] space-y-4 scroll-mt-4 outline-none">
+          <div className="p-5 sm:p-6 rounded-3xl bg-[#161622] border border-[#252536] space-y-4">
             <div className="flex items-center justify-between border-b border-[#232332] pb-3">
               <div>
                 <h3 className="text-sm font-bold text-white flex items-center gap-2">
                   <Share2 className="w-4 h-4 text-indigo-400" />
-                  <span>Vínculos ({outgoingLinks.length + incomingLinks.length})</span>
+                  <span>Vínculos Universales & Backlinks ({outgoingLinks.length + incomingLinks.length})</span>
                 </h3>
                 <p className="text-[11px] text-gray-400">
                   Conexiones del grafo con proyectos, tareas y notas de Segundo Cerebro.
@@ -1550,7 +1423,17 @@ export const PersonProfileView: React.FC<PersonProfileViewProps> = ({
               <div className="space-y-2">
                 <span className="text-[11px] font-semibold text-gray-400 block">Enlaces salientes:</span>
                 <div className="flex flex-wrap gap-2">
-                  {outgoingLinks.map(link => renderLinkedEntity(link, false))}
+                  {outgoingLinks.map(link => (
+                    <button
+                      key={link.id}
+                      type="button"
+                      onClick={() => onNavigateToEntity && link.target_id && onNavigateToEntity(link.target_id, link.target_type || 'object')}
+                      className="px-2.5 py-1.5 rounded-xl bg-[#1a1a26] border border-[#2d2d40] text-xs text-blue-300 hover:text-white flex items-center gap-1.5 transition"
+                    >
+                      <Share2 className="w-3 h-3 text-blue-400" />
+                      <span>{link.target_id ? `${link.target_id.slice(0, 8)}...` : 'Enlace'}</span>
+                    </button>
+                  ))}
                 </div>
               </div>
             )}
@@ -1558,13 +1441,24 @@ export const PersonProfileView: React.FC<PersonProfileViewProps> = ({
             {/* Backlinks */}
             {incomingLinks.length > 0 && (
               <div className="space-y-2 pt-2 border-t border-[#232332]">
-                <span className="text-[11px] font-semibold text-gray-400 block">Mencionado en</span>
+                <span className="text-[11px] font-semibold text-gray-400 block">Mencionado en (Backlinks):</span>
                 <div className="flex flex-wrap gap-2">
-                  {incomingLinks.map(link => renderLinkedEntity(link, true))}
+                  {incomingLinks.map(link => (
+                    <button
+                      key={link.id}
+                      type="button"
+                      onClick={() => onNavigateToEntity && link.source_id && onNavigateToEntity(link.source_id, link.source_type || 'object')}
+                      className="px-2.5 py-1.5 rounded-xl bg-[#1a1a26] border border-[#2d2d40] text-xs text-indigo-300 hover:text-white flex items-center gap-1.5 transition"
+                    >
+                      <Share2 className="w-3 h-3 text-indigo-400" />
+                      <span>{link.source_id ? `${link.source_id.slice(0, 8)}...` : 'Enlace'}</span>
+                    </button>
+                  ))}
                 </div>
               </div>
             )}
-          </section>
+          </div>
+
         </div>
       )}
 

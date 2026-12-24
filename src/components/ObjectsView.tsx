@@ -50,10 +50,7 @@ import { syncPersonBirthdayReminders } from '../lib/birthdays';
 import { db } from '../lib/insforge';
 import { r2Storage } from '../lib/r2Client';
 
-import type { AppBookmark } from '../lib/types';
-
 interface ObjectsViewProps {
-  onSavePageBookmark?: (bookmark: Partial<AppBookmark> & { url: string }) => Promise<'saved' | 'existing'>;
   objects: AppObject[];
   projects: AppProject[];
   attachments?: AppAttachment[];
@@ -69,8 +66,6 @@ interface ObjectsViewProps {
   onOpenNote?: (note: AppNote) => void;
   onNavigateToEntity?: (id: string, type: string) => void;
   activeType?: string;
-  openObjectId?: string | null;
-  onOpenObjectHandled?: () => void;
   onSelectType?: (typeId: string) => void;
   customTypes?: ObjectTypeDefinition[];
   onCustomTypesChange?: (types: ObjectTypeDefinition[]) => void;
@@ -91,10 +86,7 @@ export const ObjectsView: React.FC<ObjectsViewProps> = ({
   links = [],
   onOpenNote,
   onNavigateToEntity,
-  onSavePageBookmark,
   activeType,
-  openObjectId,
-  onOpenObjectHandled,
   onSelectType,
   customTypes: externalCustomTypes,
   onCustomTypesChange
@@ -128,14 +120,6 @@ export const ObjectsView: React.FC<ObjectsViewProps> = ({
   const [isCreatingObject, setIsCreatingObject] = useState(false);
   const [isTypeBuilderOpen, setIsTypeBuilderOpen] = useState(false);
   const [selectedDetailObject, setSelectedDetailObject] = useState<AppObject | null>(null);
-
-  useEffect(() => {
-    if (!openObjectId) return;
-    const object = objects.find(item => item.id === openObjectId);
-    if (!object) return;
-    setSelectedDetailObject(object);
-    onOpenObjectHandled?.();
-  }, [openObjectId, objects, onOpenObjectHandled]);
 
   // Custom object types from InsForge
   const [internalCustomTypes, setInternalCustomTypes] = useState<ObjectTypeDefinition[]>([]);
@@ -230,7 +214,10 @@ export const ObjectsView: React.FC<ObjectsViewProps> = ({
     try {
       setIsUploadingNewFiles(true);
 
-      const defaultContent = newType === 'page' ? '<p></p>' : undefined;
+      // Default rich starter content for pages
+      const defaultContent = newType === 'page' 
+        ? `<h1>${newTitle.trim()}</h1><p>${newDescription.trim() || 'Comienza a escribir tu contenido enriquecido...'}</p>`
+        : undefined;
 
       const payload: Partial<AppObject> = {
         title: newTitle.trim(),
@@ -408,7 +395,6 @@ export const ObjectsView: React.FC<ObjectsViewProps> = ({
         const matchTitle = obj.title.toLowerCase().includes(q);
         const matchDesc = obj.description?.toLowerCase().includes(q);
         const matchProps = JSON.stringify(obj.properties || {}).toLowerCase().includes(q);
-        const matchTag = (obj.tags || []).some(tag => tag.toLocaleLowerCase('es').includes(q.replace(/^#/, '')));
 
         // Also check if any linked entity title matches query (e.g. search "Google" finds people linked to Google)
         const linkedEntityIds = links
@@ -418,7 +404,7 @@ export const ObjectsView: React.FC<ObjectsViewProps> = ({
         const matchLinkedEntity = objects.some(o => linkedEntityIds.includes(o.id) && o.title.toLowerCase().includes(q)) ||
                                   projects.some(p => (linkedEntityIds.includes(p.id) || obj.project_id === p.id) && p.title.toLowerCase().includes(q));
 
-        if (!matchTitle && !matchDesc && !matchProps && !matchLinkedEntity && !matchTag) return false;
+        if (!matchTitle && !matchDesc && !matchProps && !matchLinkedEntity) return false;
       }
 
       // 4. Book-specific filters when viewing books
@@ -1892,7 +1878,6 @@ export const ObjectsView: React.FC<ObjectsViewProps> = ({
           onOpenNote={onOpenNote}
           onNavigateToObject={(o) => setSelectedDetailObject(o)}
           onNavigateToEntity={onNavigateToEntity}
-          onSavePageBookmark={onSavePageBookmark}
         />
       )}
     </div>

@@ -23,17 +23,8 @@ import {
   Bookmark
 } from 'lucide-react';
 import { ViewMode } from '../lib/types';
-import { useLiveDictation } from '../lib/useLiveDictation';
-
-type CaptureKind = 'note' | 'task';
-type CreateSurface = CaptureKind | 'options' | null;
-type CaptureData = { title: string; content?: string; scheduledDate?: string };
 
 interface MobileBottomNavProps {
-  createSurface: CreateSurface;
-  onChangeCreateSurface: (surface: CreateSurface) => void;
-  captureDismissRef: React.MutableRefObject<(() => void) | null>;
-  onCapture: (type: CaptureKind, data: CaptureData) => Promise<void>;
   currentView: ViewMode;
   onSelectView: (view: ViewMode) => void;
   onOpenQuickCreate: (type: 'note' | 'task' | 'page' | 'project' | 'notebook' | 'person' | 'object' | 'file' | 'media' | 'voice' | 'canvas' | 'bookmark') => void;
@@ -47,24 +38,19 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   currentView,
   onSelectView,
   onOpenQuickCreate,
-  createSurface,
-  onChangeCreateSurface,
-  captureDismissRef,
-  onCapture,
   onOpenSearch,
   onOpenMore,
   isMoreOpen = false,
   isEditorOpen = false
 }) => {
-  const isMenuOpen = createSurface === 'options';
-  const closeMenu = () => onChangeCreateSurface(null);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
   // Close create menu when clicking outside
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        closeMenu();
+        setIsMenuOpen(false);
       }
     };
     if (isMenuOpen) {
@@ -176,18 +162,10 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
 
   return (
     <>
-      {(createSurface === 'note' || createSurface === 'task') && (
-        <MobileCapture
-          type={createSurface}
-          changeSurface={onChangeCreateSurface}
-          dismissRef={captureDismissRef}
-          onSave={onCapture}
-        />
-      )}
       {/* Create Sheet / Menu Overlay for Mobile */}
       {isMenuOpen && (
         <div 
-          className="konnect-mobile-sheet fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex flex-col justify-end lg:hidden animate-in fade-in duration-150"
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex flex-col justify-end lg:hidden animate-in fade-in duration-150"
           role="dialog"
           aria-modal="true"
           aria-label="Menú de creación rápida"
@@ -209,7 +187,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
               </div>
               <button
                 type="button"
-                onClick={() => closeMenu()}
+                onClick={() => setIsMenuOpen(false)}
                 className="p-1.5 rounded-lg text-gray-400 hover:text-white bg-[#20202e] border border-[#2c2c3e] transition"
                 aria-label="Cerrar menú de creación"
               >
@@ -225,7 +203,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
                     key={opt.id}
                     type="button"
                     onClick={() => {
-                      closeMenu();
+                      setIsMenuOpen(false);
                       onOpenQuickCreate(opt.id);
                     }}
                     className={`py-3.5 px-3 rounded-2xl border transition flex flex-col items-center justify-center text-center group active:scale-[0.97] min-h-[88px] ${opt.bg}`}
@@ -247,10 +225,10 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
 
       {/* Fixed Bottom Navigation Bar (64px + safe-area, 48px touch targets, 56px elevated FAB) */}
       <nav 
-        className="konnect-bottom-nav lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#141419]/95 backdrop-blur-md border-t border-[#23232c] flex items-center justify-between px-3 shadow-2xl select-none"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#141419]/95 backdrop-blur-md border-t border-[#23232c] flex items-center justify-between px-3 shadow-2xl select-none"
         style={{
           paddingBottom: 'env(safe-area-inset-bottom, 0px)',
-          height: 'var(--konnect-nav-space)'
+          height: 'calc(64px + env(safe-area-inset-bottom, 0px))'
         }}
         aria-label="Navegación inferior"
       >
@@ -286,14 +264,14 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
         <div className="flex-1 flex items-center justify-center">
           <button
             type="button"
-            onClick={() => onChangeCreateSurface(createSurface ? null : 'note')}
+            onClick={() => setIsMenuOpen(prev => !prev)}
             className="w-14 h-14 rounded-full bg-blue-600 hover:bg-blue-500 text-white flex items-center justify-center shadow-xl shadow-blue-900/50 active:scale-95 transition-transform transform -translate-y-5 border-2 border-[#141419]"
-            title="Capturar una nota o tarea"
+            title="Crear nueva tarea, nota, cuaderno, página u objeto"
             aria-label="Crear nuevo elemento"
-            aria-expanded={createSurface !== null}
+            aria-expanded={isMenuOpen}
             aria-haspopup="dialog"
           >
-            <Plus className={`w-7 h-7 stroke-[2.5] transition-transform duration-200 ${createSurface ? 'rotate-45' : 'rotate-0'}`} />
+            <Plus className={`w-7 h-7 stroke-[2.5] transition-transform duration-200 ${isMenuOpen ? 'rotate-45' : 'rotate-0'}`} />
           </button>
         </div>
 
@@ -330,145 +308,3 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
     </>
   );
 };
-
-interface MobileCaptureProps {
-  type: CaptureKind;
-  changeSurface: (surface: CreateSurface) => void;
-  dismissRef: React.MutableRefObject<(() => void) | null>;
-  onSave: (type: CaptureKind, data: CaptureData) => Promise<void>;
-}
-
-function MobileCapture({type, changeSurface, dismissRef, onSave}: MobileCaptureProps) {
-  const [title, setTitle] = useState('');
-  const [content, setContent] = useState('');
-  const [scheduledDate, setScheduledDate] = useState('');
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState('');
-  const saving = useRef(false);
-  const dictation = useLiveDictation();
-  const isDictating = dictation.status !== 'idle';
-  const titleTooLong = title.trim().length > 250;
-  const canSave = !isDictating && !titleTooLong && Boolean(title.trim() || (type === 'note' && content.trim()));
-
-  function record() {
-    if (isDictating) {
-      dictation.stop();
-      return;
-    }
-    const field = type === 'note' ? setContent : setTitle;
-    void dictation.start(text => field(previous => previous.trimEnd() ? previous.trimEnd() + ' ' + text : text));
-  }
-
-  function leave(surface: CreateSurface) {
-    if (saving.current) return;
-    if ((title.trim() || content.trim() || scheduledDate || isDictating) && !window.confirm('¿Descartar esta captura sin guardar?')) return;
-    changeSurface(surface);
-  }
-
-  useEffect(() => {
-    const dismiss = () => leave(null);
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !event.defaultPrevented) {
-        event.preventDefault();
-        dismiss();
-      }
-    };
-    dismissRef.current = dismiss;
-    window.addEventListener('keydown', handleEscape);
-    return () => {
-      if (dismissRef.current === dismiss) dismissRef.current = null;
-      window.removeEventListener('keydown', handleEscape);
-    };
-  }, [title, content, scheduledDate, isDictating, dismissRef, changeSurface]);
-
-  async function submit(event: React.FormEvent) {
-    event.preventDefault();
-    if (!canSave || saving.current) return;
-    saving.current = true;
-    setPending(true);
-    setError('');
-    try {
-      await onSave(type, {
-        title: title.trim(),
-        content: type === 'note' ? content.trim() : undefined,
-        scheduledDate: type === 'task' ? scheduledDate || undefined : undefined,
-      });
-      changeSurface(null);
-    } catch {
-      setError('No se pudo guardar. Tu captura sigue aquí para que puedas reintentar.');
-    } finally {
-      saving.current = false;
-      setPending(false);
-    }
-  }
-
-  const field = 'w-full min-h-11 rounded-xl border border-[#34344a] bg-[#12121a] px-3 py-2 text-base text-gray-100';
-  return (
-    <div className="konnect-mobile-sheet fixed inset-0 z-[70] flex flex-col justify-end bg-black/60 lg:hidden"
-      role="dialog" aria-modal="true" aria-labelledby="quick-capture-title"
-      onClick={event => { if (event.target === event.currentTarget) leave(null); }}>
-      <form onSubmit={submit}
-        className="flex max-h-full min-h-0 flex-col rounded-t-3xl border border-[#2e2e42] bg-[#181822] text-gray-100">
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#29293a] px-4 py-2">
-          <h2 id="quick-capture-title" className="text-sm font-semibold">Captura rápida</h2>
-          <button type="button" disabled={pending} onClick={() => leave(null)}
-            aria-label="Cerrar captura" className="grid size-11 place-items-center rounded-lg text-gray-300 hover:bg-[#29293a]">
-            <X className="size-5" />
-          </button>
-        </div>
-        <div className="min-h-0 space-y-3 overflow-y-auto overscroll-contain px-4 py-3">
-          <div className="flex gap-2" aria-label="Tipo de captura">
-            {(['note', 'task'] as const).map(kind => (
-              <button key={kind} type="button" disabled={pending || isDictating} aria-pressed={type === kind}
-                onClick={() => {setError(''); changeSurface(kind)}}
-                className={`min-h-11 rounded-xl px-4 text-sm font-medium ${kind === type ? 'bg-violet-600 text-white' : 'border border-[#34344a] text-gray-300'}`}>
-                {kind === 'note' ? 'Nota' : 'Tarea'}
-              </button>
-            ))}
-          </div>
-          <label className="block space-y-1 text-xs text-gray-300">
-            <span>{type === 'note' ? 'Título opcional' : 'Título'}</span>
-            <input autoFocus={type === 'task'} className={field} value={title} maxLength={250}
-              required={type === 'task'} disabled={pending} onChange={event => setTitle(event.target.value)}
-              placeholder={type === 'note' ? 'Título de la nota' : '¿Qué necesitas hacer?'} />
-          </label>
-          {type === 'note' ? (
-            <label className="block space-y-1 text-xs text-gray-300">
-              <span>Nota</span>
-              <textarea autoFocus rows={3} className={field} value={content} disabled={pending}
-                onChange={event => setContent(event.target.value)} placeholder="Escribe una idea o pega un enlace" />
-            </label>
-          ) : (
-            <label className="block space-y-1 text-xs text-gray-300">
-              <span>Día de ejecución opcional</span>
-              <input type="date" className={field} value={scheduledDate} disabled={pending}
-                onChange={event => setScheduledDate(event.target.value)} />
-            </label>
-          )}
-          <div className="flex flex-wrap items-center gap-2">
-            <button type="button" disabled={pending || dictation.status === 'finishing'} onClick={record}
-              className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-3 text-sm font-semibold disabled:opacity-60 ${isDictating ? 'border-rose-600/70 text-rose-300' : 'border-[#34344a] text-violet-300'}`}>
-              <Mic className="size-4" />
-              {dictation.status === 'listening' ? 'Detener dictado'
-                : dictation.status === 'starting' ? 'Cancelar conexión'
-                : dictation.status === 'finishing' ? 'Terminando dictado…' : 'Dictar en vivo'}
-            </button>
-            {dictation.status === 'listening' && <span role="status" className="text-xs text-rose-300">Escuchando</span>}
-          </div>
-          {dictation.partial && <p className="break-words rounded-lg bg-[#12121a] p-3 text-sm text-gray-300">{dictation.partial}</p>}
-          {dictation.error && <p role="alert" className="text-xs text-red-300">{dictation.error}</p>}
-          {titleTooLong && <p role="alert" className="text-xs text-amber-300">Acorta el título a 250 caracteres para guardar.</p>}
-          {error && <p role="alert" className="text-xs text-red-300">{error}</p>}
-        </div>
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[#29293a] px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom,0px))]">
-          <button type="button" disabled={pending} onClick={() => leave('options')}
-            className="min-h-11 rounded-lg px-2 text-sm text-gray-300 hover:bg-[#29293a]">Más tipos</button>
-          <button type="submit" disabled={pending || !canSave}
-            className="min-h-11 rounded-xl bg-violet-600 px-4 text-sm font-semibold text-white disabled:opacity-50">
-            {pending ? 'Guardando…' : 'Guardar en bandeja'}
-          </button>
-        </div>
-      </form>
-    </div>
-  );
-}

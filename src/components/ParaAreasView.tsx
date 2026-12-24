@@ -21,6 +21,7 @@ import {
   AlertCircle,
   ExternalLink
 } from 'lucide-react';
+import { UniversalLinkSelectorModal, UniversalLinkItem } from './UniversalLinkSelectorModal';
 import { 
   AppArea, 
   AppProject, 
@@ -41,6 +42,7 @@ interface ParaAreasViewProps {
   onOpenProject?: (project: AppProject) => void;
   onOpenNote?: (note: AppNote) => void;
   onOpenObject?: (obj: AppObject) => void;
+  onAssignEntity?: (item: UniversalLinkItem, areaId: string) => Promise<void>;
 }
 
 export const ParaAreasView: React.FC<ParaAreasViewProps> = ({
@@ -54,7 +56,8 @@ export const ParaAreasView: React.FC<ParaAreasViewProps> = ({
   onDeleteArea,
   onOpenProject,
   onOpenNote,
-  onOpenObject
+  onOpenObject,
+  onAssignEntity
 }) => {
   const [selectedAreaId, setSelectedAreaId] = useState<string | null>(areas[0]?.id || null);
   const [isCreatingArea, setIsCreatingArea] = useState(false);
@@ -62,6 +65,7 @@ export const ParaAreasView: React.FC<ParaAreasViewProps> = ({
   const [newAreaDescription, setNewAreaDescription] = useState('');
   const [newAreaColor, setNewAreaColor] = useState('#8b5cf6');
   const [newAreaReviewDays, setNewAreaReviewDays] = useState(30);
+  const [isLinking, setIsLinking] = useState(false);
 
   const selectedArea = areas.find(a => a.id === selectedAreaId) || areas[0] || null;
 
@@ -203,6 +207,14 @@ export const ParaAreasView: React.FC<ParaAreasViewProps> = ({
                 </div>
 
                 <div className="flex items-center gap-2 flex-wrap">
+                  {onAssignEntity && <button
+                    type="button"
+                    onClick={() => setIsLinking(true)}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-blue-600/20 text-blue-300 hover:bg-blue-600/30 border border-blue-500/30 transition"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    <span>Vincular nota u objeto</span>
+                  </button>}
                   <button
                     type="button"
                     onClick={() => handleCompleteReview(selectedArea)}
@@ -225,6 +237,23 @@ export const ParaAreasView: React.FC<ParaAreasViewProps> = ({
                     <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
+
+      {selectedArea && onAssignEntity && <UniversalLinkSelectorModal
+        isOpen={isLinking}
+        onClose={() => setIsLinking(false)}
+        onSelect={async (item) => {
+          await onAssignEntity(item, selectedArea.id);
+          setIsLinking(false);
+        }}
+        notes={notes}
+        tasks={tasks}
+        projects={projects}
+        objects={objects}
+        areas={areas}
+        currentEntityId={selectedArea.id}
+        currentEntityType="area"
+        title={`Vincular a ${selectedArea.title}`}
+      />}
               </div>
 
               {/* 1. Proyectos activos en esta Área */}

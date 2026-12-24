@@ -34,7 +34,9 @@ import {
   AlertCircle,
   Building2,
   Link2,
+  Maximize2,
   Minimize2,
+  PanelRightClose,
   PanelRightOpen
 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
@@ -66,20 +68,9 @@ interface TaskModalProps {
   folders?: KubbonetFolder[];
   lists?: KubbonetList[];
   initialListId?: number | null;
-  initialProjectId?: string;
   initialStatus?: TaskStatus;
-  onSave: (taskData: Partial<AppTask>) => Promise<AppTask | void | null>;
-  onCreated?: (task: AppTask) => void;
+  onSave: (taskData: Partial<AppTask>) => Promise<void>;
   onDelete?: (taskId: string) => Promise<void>;
-}
-
-function toLocalDeadline(value?: string | null) {
-  if (!value) return '';
-  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value + 'T00:00';
-  const date = new Date(value);
-  if (!Number.isFinite(date.getTime())) return '';
-  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
-  return local.toISOString().slice(0, 16);
 }
 
 export const TaskModal: React.FC<TaskModalProps> = ({
@@ -93,17 +84,14 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   folders = [],
   lists = [],
   initialListId,
-  initialProjectId,
   initialStatus = 'todo',
   onSave,
-  onCreated,
   onDelete
 }) => {
   const isEditing = !!task?.id;
   const [activeTab, setActiveTab] = useState<'details' | 'subtasks' | 'attachments'>('details');
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const submitting = useRef(false);
   const [validationError, setValidationError] = useState<string | null>(null);
 
   // Form Fields
@@ -115,7 +103,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   const [categoryId, setCategoryId] = useState<string>('');
   const [projectId, setProjectId] = useState<string>('');
   const [noteId, setNoteId] = useState<string>('');
-  const [listaId, setListaId] = useState<number | null>(task ? task.lista_id ?? null : initialListId ?? null);
+  const [listaId, setListaId] = useState<number | null>(task?.lista_id || initialListId || (lists[0]?.id || 3));
   const [scheduledDate, setScheduledDate] = useState<string>('');
   const [dueDate, setDueDate] = useState<string>('');
   const [taskUrl, setTaskUrl] = useState<string>('');
@@ -148,9 +136,9 @@ export const TaskModal: React.FC<TaskModalProps> = ({
         setCategoryId(task.category_id ? String(task.category_id) : '');
         setProjectId(task.project_id || '');
         setNoteId(task.note_id || '');
-        setListaId(task.lista_id ?? null);
+        setListaId(task.lista_id || initialListId || (lists[0]?.id || 3));
         setScheduledDate(task.scheduled_date ? task.scheduled_date.slice(0, 10) : '');
-        setDueDate(toLocalDeadline(task.due_date));
+        setDueDate(task.due_date ? task.due_date.slice(0, 16) : '');
         setTaskUrl(task.url || '');
         setThumbnailUrl(task.thumbnail_url || '');
         setTagsInput((task.tags || []).join(', '));
@@ -166,9 +154,9 @@ export const TaskModal: React.FC<TaskModalProps> = ({
         setPriority('medium');
         setEisenhower('none');
         setCategoryId('');
-        setProjectId(initialProjectId || '');
+        setProjectId('');
         setNoteId('');
-        setListaId(initialListId ?? null);
+        setListaId(initialListId || (lists[0]?.id || 3));
         setScheduledDate('');
         setDueDate('');
         setTaskUrl('');
@@ -182,7 +170,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       setActiveTab('details');
       setDescViewMode('edit');
     }
-  }, [isOpen, task, initialStatus, initialListId, initialProjectId]);
+  }, [isOpen, task, initialStatus, initialListId]);
 
   // Load Subtasks
   const loadSubtasks = async (taskId: string) => {
@@ -208,6 +196,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   };
 
   // Layout Mode: 'panel' (slide-over drawer on right) or 'modal' (centered)
+  const [panelMode, setPanelMode] = useState<'panel' | 'modal'>('panel');
 
   // Handle Safe Close with Unsaved Changes Warning
   const handleSafeClose = () => {
@@ -446,7 +435,6 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   // Main Form Submit
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (submitting.current) return;
 
     // Validation
     const cleanTitle = title.trim();
@@ -461,7 +449,6 @@ export const TaskModal: React.FC<TaskModalProps> = ({
     }
 
     setValidationError(null);
-    submitting.current = true;
     setIsSubmitting(true);
 
     try {
@@ -485,8 +472,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
         thumbnail_url: thumbnailUrl.trim() || null,
         tags: parsedTags,
         scheduled_date: scheduledDate || null,
-        due_date: dueDate === toLocalDeadline(task?.due_date) ? task?.due_date || null
-        : dueDate ? new Date(dueDate).toISOString() : null,
+        due_date: dueDate ? new Date(dueDate).toISOString() : null,
         completed_at: status === 'completed' ? new Date().toISOString() : null,
         content_rich: {
           version: 1,
@@ -496,10 +482,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       };
 
       const savedTask = await onSave(taskData);
-      if (!task && !savedTask?.id) {
-        throw new Error('La creación no se confirmó. El formulario sigue abierto.');
-      }
-      const finalTaskId = task?.id || savedTask?.id;
+      const finalTaskId = task?.id || (savedTask as any)?.id;
 
       // Si la tarea era nueva, persistir subtareas y adjuntos pendientes
       if (finalTaskId) {
@@ -538,11 +521,9 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 
       setHasUnsavedChanges(false);
       onClose();
-      if (!task && savedTask) onCreated?.(savedTask);
     } catch (err: any) {
-      setValidationError(err?.message || 'No se pudo guardar la tarea.');
+      setValidationError('Error guardando tarea en InsForge: ' + err.message);
     } finally {
-      submitting.current = false;
       setIsSubmitting(false);
     }
   };
@@ -571,23 +552,23 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 
   return (
     <div 
-      className="fixed inset-x-0 z-50 grid place-items-center overflow-hidden bg-black/60 konnect-soft-overlay"
-      style={{
-        top: 'var(--konnect-visible-top, 0px)',
-        height: 'var(--konnect-visible-height, 100dvh)',
-        padding: 'max(.5rem, env(safe-area-inset-top)) max(.5rem, env(safe-area-inset-right)) max(.5rem, env(safe-area-inset-bottom)) max(.5rem, env(safe-area-inset-left))'
-      }}
+      className={`fixed inset-0 bg-black/60 backdrop-blur-sm z-50 transition-opacity duration-200 ${
+        panelMode === 'panel'
+          ? 'flex justify-end'
+          : 'flex items-center justify-center p-2 sm:p-4 overflow-y-auto'
+      }`}
       onClick={handleSafeClose}
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={isEditing ? 'Editar Tarea Ágil' : 'Nueva Tarea Ágil'}
-        className="flex min-h-0 w-full max-w-4xl max-h-full flex-col overflow-hidden rounded-2xl border border-[#2e2e42] bg-[#181822] shadow-2xl motion-safe:animate-in motion-safe:zoom-in-95 motion-safe:duration-200"
+      <div 
+        className={`bg-[#181822] border-[#2e2e42] shadow-2xl flex flex-col overflow-hidden transition-all duration-300 ${
+          panelMode === 'panel'
+            ? 'w-full max-w-2xl h-full border-l border-y-0 border-r-0 rounded-none sm:rounded-l-2xl animate-in slide-in-from-right duration-200'
+            : 'w-full max-w-4xl border rounded-2xl my-auto max-h-[92vh] animate-in zoom-in-95 duration-200'
+        }`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Encabezado Principal */}
-        <div className="shrink-0 px-4 sm:px-6 py-3.5 bg-[#14141c] border-b border-[#252535] flex items-center justify-between">
+        <div className="px-5 sm:px-6 py-3.5 bg-[#14141c] border-b border-[#252535] flex items-center justify-between">
           <div className="flex items-center gap-3 overflow-hidden">
             <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500 to-amber-700 flex items-center justify-center text-white shadow-md shadow-amber-900/40 flex-shrink-0">
               <CheckSquare className="w-5 h-5" />
@@ -630,6 +611,19 @@ export const TaskModal: React.FC<TaskModalProps> = ({
           </div>
 
           <div className="flex items-center gap-1.5 flex-shrink-0">
+            {/* Toggle Panel vs Modal button */}
+            <button
+              type="button"
+              onClick={() => setPanelMode(prev => prev === 'panel' ? 'modal' : 'panel')}
+              className="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-[#252535] transition hidden sm:flex items-center justify-center"
+              title={panelMode === 'panel' ? 'Expandir a modal centrado' : 'Acoplar a panel lateral'}
+            >
+              {panelMode === 'panel' ? (
+                <Maximize2 className="w-4 h-4" />
+              ) : (
+                <PanelRightClose className="w-4 h-4 text-blue-400" />
+              )}
+            </button>
 
             <button
               type="button"
@@ -699,7 +693,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
         )}
 
         {/* Contenido de Pestañas con Scroll */}
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 sm:p-6 space-y-6">
+        <div className="flex-1 overflow-y-auto p-6 space-y-6">
           {/* TAB 1: DETALLES DE TAREA */}
           {activeTab === 'details' && (
             <div className="space-y-6">
@@ -728,120 +722,8 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                 />
               </div>
 
-              <div className="space-y-3">
-                {/* Estado */}
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-gray-300">Estado</label>
-                  <select
-                    aria-label="Estado"
-                    value={status}
-                    onChange={(e: any) => {
-                      setStatus(e.target.value);
-                      setHasUnsavedChanges(true);
-                    }}
-                    className="w-full px-3 py-2 bg-[#121217] border border-[#2b2b3a] focus:border-amber-500 rounded-lg text-xs text-white outline-none cursor-pointer"
-                  >
-                    <option value="todo">Por hacer</option>
-                    <option value="in_progress">En progreso</option>
-                    <option value="in_review">En revisión</option>
-                    <option value="completed">Completada</option>
-                    <option value="cancelled">Cancelada</option>
-                  </select>
-                </div>
-
-              {/* Fechas: Planificar Día y Fecha Límite */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-[#14141c] p-4 rounded-xl border border-[#252535]">
-                {/* Planificar día (ejecución) */}
-                <div className="space-y-2">
-                  <label className="text-xs font-semibold text-gray-200 flex items-center gap-1.5">
-                    <Calendar className="w-3.5 h-3.5 text-blue-400" />
-                    Planificar día (ejecución)
-                  </label>
-                  <input
-                    type="date"
-                    aria-label="Día de ejecución"
-                    value={scheduledDate}
-                    onChange={(e) => {
-                      setScheduledDate(e.target.value);
-                      setHasUnsavedChanges(true);
-                    }}
-                    className="w-full px-3 py-2 bg-[#101015] border border-[#2a2a3b] focus:border-blue-500 rounded-lg text-xs text-white outline-none"
-                  />
-                  <div className="flex items-center gap-2 pt-1 text-xs">
-                    <button
-                      type="button"
-                      onClick={() => handleQuickScheduled(0)}
-                      className="px-2.5 py-1 rounded bg-[#20202d] hover:bg-blue-900/40 text-blue-300 text-[11px] font-medium transition"
-                    >
-                      Hoy
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleQuickScheduled(1)}
-                      className="px-2.5 py-1 rounded bg-[#20202d] hover:bg-blue-900/40 text-blue-300 text-[11px] font-medium transition"
-                    >
-                      Mañana
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleQuickScheduled(null)}
-                      className="px-2.5 py-1 rounded bg-[#20202d] hover:bg-gray-800 text-gray-400 text-[11px] transition"
-                    >
-                      Limpiar
-                    </button>
-                  </div>
-                </div>
-
-                {/* Fecha límite / vencimiento */}
-                <div className="space-y-2">
-                  <label className="text-xs font-semibold text-gray-200 flex items-center justify-between">
-                    <span className="flex items-center gap-1.5">
-                      <Clock className="w-3.5 h-3.5 text-amber-400" />
-                      Fecha límite / vencimiento
-                    </span>
-                    {dueDate && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setDueDate('');
-                          setHasUnsavedChanges(true);
-                        }}
-                        className="text-[10px] text-gray-400 hover:text-white"
-                      >
-                        Quitar fecha
-                      </button>
-                    )}
-                  </label>
-                  <input
-                    type="datetime-local"
-                    aria-label="Fecha límite"
-                    value={dueDate}
-                    onChange={(e) => {
-                      setDueDate(e.target.value);
-                      setHasUnsavedChanges(true);
-                    }}
-                    className={`w-full px-3 py-2 bg-[#101015] border rounded-lg text-xs text-white outline-none ${
-                      isOverdue ? 'border-red-500 focus:border-red-400' : 'border-[#2a2a3b] focus:border-amber-500'
-                    }`}
-                  />
-                  {isOverdue && (
-                    <p className="text-[11px] text-red-400 flex items-center gap-1">
-                      <AlertTriangle className="w-3 h-3" />
-                      Esta tarea tiene una fecha límite vencida.
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              </div>
-
-              <details key={task?.id || 'new'} className="group rounded-xl border border-[#2b2b3e]">
-                <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-gray-200 marker:text-sky-400">
-                  Más detalles
-                </summary>
-                <div className="space-y-5 border-t border-[#2b2b3e] p-3 sm:p-4">
-              {/* Organización de la tarea */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              {/* Grid: Lista ClickUp, Estado, Prioridad, Categoría, Proyecto */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                 {/* Lista ClickUp */}
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-blue-300 flex items-center gap-1">
@@ -867,6 +749,25 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                         </option>
                       );
                     })}
+                  </select>
+                </div>
+
+                {/* Estado */}
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-gray-300">Estado</label>
+                  <select
+                    value={status}
+                    onChange={(e: any) => {
+                      setStatus(e.target.value);
+                      setHasUnsavedChanges(true);
+                    }}
+                    className="w-full px-3 py-2 bg-[#121217] border border-[#2b2b3a] focus:border-amber-500 rounded-lg text-xs text-white outline-none cursor-pointer"
+                  >
+                    <option value="todo">Por hacer</option>
+                    <option value="in_progress">En progreso</option>
+                    <option value="in_review">En revisión</option>
+                    <option value="completed">Completada</option>
+                    <option value="cancelled">Cancelada</option>
                   </select>
                 </div>
 
@@ -913,7 +814,6 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                   <label className="text-xs font-semibold text-gray-300">Proyecto</label>
                   <select
                     value={projectId}
-                    disabled={!task && Boolean(initialProjectId)}
                     onChange={(e) => {
                       setProjectId(e.target.value);
                       setHasUnsavedChanges(true);
@@ -1050,6 +950,88 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                   placeholder="ej. diseño, backend, urgente, sprint-3..."
                   className="w-full px-3 py-2 bg-[#101015] border border-[#2a2a3b] focus:border-indigo-500 rounded-lg text-xs text-white placeholder-gray-500 outline-none transition"
                 />
+              </div>
+
+              {/* Fechas: Planificar Día y Fecha Límite */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-[#14141c] p-4 rounded-xl border border-[#252535]">
+                {/* Planificar día (ejecución) */}
+                <div className="space-y-2">
+                  <label className="text-xs font-semibold text-gray-200 flex items-center gap-1.5">
+                    <Calendar className="w-3.5 h-3.5 text-blue-400" />
+                    Planificar día (ejecución)
+                  </label>
+                  <input
+                    type="date"
+                    value={scheduledDate}
+                    onChange={(e) => {
+                      setScheduledDate(e.target.value);
+                      setHasUnsavedChanges(true);
+                    }}
+                    className="w-full px-3 py-2 bg-[#101015] border border-[#2a2a3b] focus:border-blue-500 rounded-lg text-xs text-white outline-none"
+                  />
+                  <div className="flex items-center gap-2 pt-1 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => handleQuickScheduled(0)}
+                      className="px-2.5 py-1 rounded bg-[#20202d] hover:bg-blue-900/40 text-blue-300 text-[11px] font-medium transition"
+                    >
+                      Hoy
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleQuickScheduled(1)}
+                      className="px-2.5 py-1 rounded bg-[#20202d] hover:bg-blue-900/40 text-blue-300 text-[11px] font-medium transition"
+                    >
+                      Mañana
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleQuickScheduled(null)}
+                      className="px-2.5 py-1 rounded bg-[#20202d] hover:bg-gray-800 text-gray-400 text-[11px] transition"
+                    >
+                      Limpiar
+                    </button>
+                  </div>
+                </div>
+
+                {/* Fecha límite / vencimiento */}
+                <div className="space-y-2">
+                  <label className="text-xs font-semibold text-gray-200 flex items-center justify-between">
+                    <span className="flex items-center gap-1.5">
+                      <Clock className="w-3.5 h-3.5 text-amber-400" />
+                      Fecha límite / vencimiento
+                    </span>
+                    {dueDate && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDueDate('');
+                          setHasUnsavedChanges(true);
+                        }}
+                        className="text-[10px] text-gray-400 hover:text-white"
+                      >
+                        Quitar fecha
+                      </button>
+                    )}
+                  </label>
+                  <input
+                    type="datetime-local"
+                    value={dueDate}
+                    onChange={(e) => {
+                      setDueDate(e.target.value);
+                      setHasUnsavedChanges(true);
+                    }}
+                    className={`w-full px-3 py-2 bg-[#101015] border rounded-lg text-xs text-white outline-none ${
+                      isOverdue ? 'border-red-500 focus:border-red-400' : 'border-[#2a2a3b] focus:border-amber-500'
+                    }`}
+                  />
+                  {isOverdue && (
+                    <p className="text-[11px] text-red-400 flex items-center gap-1">
+                      <AlertTriangle className="w-3 h-3" />
+                      Esta tarea tiene una fecha límite vencida.
+                    </p>
+                  )}
+                </div>
               </div>
 
               {/* Clasificación de Eisenhower */}
@@ -1302,8 +1284,6 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                   </div>
                 )}
               </div>
-                </div>
-              </details>
             </div>
           )}
 
@@ -1513,7 +1493,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
         </div>
 
         {/* Footer / Barra de Guardado */}
-        <div className="shrink-0 px-3 sm:px-6 py-3 bg-[#14141c] border-t border-[#252535] flex flex-wrap items-center justify-between gap-2">
+        <div className="px-6 py-4 bg-[#14141c] border-t border-[#252535] flex items-center justify-between">
           <div>
             {isEditing && onDelete && (
               <button
@@ -1532,7 +1512,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
             )}
           </div>
 
-          <div className="ml-auto flex items-center gap-1 sm:gap-3">
+          <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={handleSafeClose}
