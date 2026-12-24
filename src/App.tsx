@@ -2229,7 +2229,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
               <PersonalTasksView tasks={tasks.filter(task => !task.project_id || !projects.some(project => project.id === task.project_id))} createdTaskId={createdTaskId}
                 lists={personalTaskLists}
                 onCreateList={createPersonalTaskList}
-                onCreate={handleCreateTask} onUpdate={handleUpdateTask}
+                onCreate={handleCreateTask} onUpdate={handleUpdateTask} onDelete={handleDeleteTask}
                 onEdit={task => { setGlobalEditingTask(task); setIsGlobalTaskModalOpen(true); }} />
             )}
 

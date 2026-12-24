@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react';
-import { CheckCircle2, ListChecks, Pencil, Plus } from 'lucide-react';
+import { CheckCircle2, ListChecks, Pencil, Plus, Trash2 } from 'lucide-react';
 import type { AppObject, AppTask } from '../lib/types';
 
 interface Props {
@@ -10,9 +10,10 @@ interface Props {
   onCreate: (task: Partial<AppTask>) => Promise<AppTask | null>;
   onUpdate: (id: string, task: Partial<AppTask>) => Promise<void>;
   onEdit: (task: AppTask) => void;
+  onDelete: (id: string) => Promise<void>;
 }
 
-export function PersonalTasksView({ tasks, lists, onCreateList, createdTaskId, onCreate, onUpdate, onEdit }: Props) {
+export function PersonalTasksView({ tasks, lists, onCreateList, createdTaskId, onCreate, onUpdate, onEdit, onDelete }: Props) {
   const [selectedList, setSelectedList] = useState('all');
   const [newListOpen, setNewListOpen] = useState(false);
   const [listTitle, setListTitle] = useState('');
@@ -111,6 +112,13 @@ export function PersonalTasksView({ tasks, lists, onCreateList, createdTaskId, o
         <button type="button" aria-label={`Editar ${task.title}`} onClick={() => onEdit(task)}
           className="grid size-10 shrink-0 place-items-center rounded-lg text-gray-400 hover:bg-white/10 hover:text-white">
           <Pencil className="size-4" />
+        </button>
+        <button type="button" aria-label={`Eliminar ${task.title}`} title="Eliminar tarea"
+          onClick={() => {
+            if (window.confirm(`¿Eliminar la tarea «${task.title}»?`)) void onDelete(task.id);
+          }}
+          className="grid size-9 shrink-0 place-items-center rounded-lg text-gray-400 hover:bg-red-500/10 hover:text-red-300">
+          <Trash2 className="size-4" />
         </button>
       </li>
     );
