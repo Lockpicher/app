@@ -147,7 +147,6 @@ export const PersonProfileView: React.FC<PersonProfileViewProps> = ({
   const [activeTab, setActiveTab] = useState<'contacto' | 'cumpleanos' | 'interacciones' | 'notas' | 'relaciones' | 'archivos' | 'personalizadas'>('contacto');
   const linksSection = useRef<HTMLElement>(null);
   const scrollToLinks = useRef(false);
-  const linkCount = outgoingLinks.length + incomingLinks.length + relationships.length;
 
   function revealLinks() {
     if (linksSection.current) {
@@ -204,6 +203,7 @@ export const PersonProfileView: React.FC<PersonProfileViewProps> = ({
 
   // Personal Relationships state (colleague, family, friend...)
   const [relationships, setRelationships] = useState<PersonRelationship[]>([]);
+  const linkCount = outgoingLinks.length + incomingLinks.length + relationships.length;
   const [isRelModalOpen, setIsRelModalOpen] = useState(false);
   const [newRelTargetId, setNewRelTargetId] = useState('');
   const [newRelType, setNewRelType] = useState('Colega de trabajo');
