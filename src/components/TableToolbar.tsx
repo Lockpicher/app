@@ -236,6 +236,19 @@ export const TableToolbar: React.FC<TableToolbarProps> = ({
     editor.chain().focus().toggleHeaderColumn().run();
   };
 
+  // Cell operations are intentionally kept next to the contextual table
+  // controls. TipTap only enables these commands when a cell selection makes
+  // sense, so the buttons remain harmless when the cursor is in a normal cell.
+  const handleMergeCells = () => {
+    if (!editor || !isInTable) return;
+    editor.chain().focus().mergeCells().run();
+  };
+
+  const handleSplitCell = () => {
+    if (!editor || !isInTable) return;
+    editor.chain().focus().splitCell().run();
+  };
+
   const handleDeleteTable = () => {
     if (!editor || !isInTable) return;
 
@@ -473,6 +486,35 @@ export const TableToolbar: React.FC<TableToolbarProps> = ({
             >
               <PanelLeft className="w-3 h-3 text-purple-400" />
               <span>Encabezado Col.</span>
+            </button>
+          </div>
+
+          {/* Cell operations: useful when a table is being shaped like a small
+              Notion database (grouped headers, merged labels, etc.). */}
+          <div
+            className={`flex items-center gap-0.5 bg-[#202030] px-1 sm:px-1.5 py-0.5 rounded-lg border border-[#2d2d42] shrink-0 ${
+              !isInTable ? 'opacity-40' : ''
+            }`}
+          >
+            <button
+              type="button"
+              disabled={!isInTable}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={handleMergeCells}
+              className="px-1.5 sm:px-2 py-0.5 text-gray-300 hover:text-white hover:bg-[#2e2e46] disabled:pointer-events-none rounded text-[11px] transition font-medium whitespace-nowrap"
+              title="Combinar las celdas seleccionadas"
+            >
+              Combinar celdas
+            </button>
+            <button
+              type="button"
+              disabled={!isInTable}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={handleSplitCell}
+              className="px-1.5 sm:px-2 py-0.5 text-gray-300 hover:text-white hover:bg-[#2e2e46] disabled:pointer-events-none rounded text-[11px] transition font-medium whitespace-nowrap"
+              title="Dividir una celda combinada"
+            >
+              Dividir celda
             </button>
           </div>
         </div>

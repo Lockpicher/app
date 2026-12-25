@@ -102,6 +102,16 @@ export const ObjectsView: React.FC<ObjectsViewProps> = ({
   const [viewMode, setViewMode] = useState<'list' | 'grid' | 'gallery' | 'map'>('list');
   const [searchQuery, setSearchQuery] = useState('');
   const [filterLinkId, setFilterLinkId] = useState<string>('all'); // Filter by related entity (e.g. company, project)
+  // Database-like controls for the default table view. These are local view
+  // preferences, so changing them never mutates an object or its properties.
+  const [databaseSort, setDatabaseSort] = useState<'recent' | 'title' | 'type' | 'oldest'>('recent');
+  const [isDatabaseOptionsOpen, setIsDatabaseOptionsOpen] = useState(false);
+  const [visibleColumns, setVisibleColumns] = useState({
+    type: true,
+    links: true,
+    properties: true,
+    date: true,
+  });
 
   // Book-specific filters and sorting
   const [bookStatusFilter, setBookStatusFilter] = useState<string>('all');
@@ -505,8 +515,25 @@ export const ObjectsView: React.FC<ObjectsViewProps> = ({
       });
     }
 
+    // 6. General database sorting for every other object type. The title sort
+    // is deliberately locale-aware so Spanish names and accents behave as a
+    // user would expect in a Notion-style table.
+    if (selectedType !== 'book' || bookSortBy === 'date') {
+      result.sort((a, b) => {
+        if (databaseSort === 'title') return a.title.localeCompare(b.title, 'es', { sensitivity: 'base' });
+        if (databaseSort === 'type') {
+          const aType = allTypeDefinitions.find(t => t.id === a.object_type)?.name || a.object_type;
+          const bType = allTypeDefinitions.find(t => t.id === b.object_type)?.name || b.object_type;
+          return aType.localeCompare(bType, 'es', { sensitivity: 'base' }) || a.title.localeCompare(b.title, 'es', { sensitivity: 'base' });
+        }
+        const aTime = new Date(a.created_at).getTime();
+        const bTime = new Date(b.created_at).getTime();
+        return databaseSort === 'oldest' ? aTime - bTime : bTime - aTime;
+      });
+    }
+
     return result;
-  }, [objects, selectedType, filterLinkId, searchQuery, links, projects, bookStatusFilter, bookGenreFilter, bookRatingFilter, bookSortBy, placeTypeFilter, placeCountryFilter, placeDepartmentFilter, placeCityFilter, placeTagFilter]);
+  }, [objects, selectedType, filterLinkId, searchQuery, links, projects, allTypeDefinitions, bookStatusFilter, bookGenreFilter, bookRatingFilter, bookSortBy, databaseSort, placeTypeFilter, placeCountryFilter, placeDepartmentFilter, placeCityFilter, placeTagFilter]);
 
   const getTypeMeta = (typeId: string) => {
     const def = allTypeDefinitions.find(t => t.id === typeId);
@@ -639,6 +666,64 @@ export const ObjectsView: React.FC<ObjectsViewProps> = ({
               placeholder="Buscar por texto o vínculo..."
               className="pl-8 pr-3 py-1.5 bg-[#1a1a24] border border-[#2b2b3a] rounded-xl text-xs text-white placeholder-gray-500 outline-none focus:border-blue-500 w-40 sm:w-56 transition"
             />
+          </div>
+
+          {/* Notion-style database controls: sort the current view and choose
+              which fields are visible in the table without changing data. */}
+          <div className="relative flex items-center gap-1.5">
+            <select
+              value={databaseSort}
+              onChange={e => setDatabaseSort(e.target.value as typeof databaseSort)}
+              className="bg-[#1a1a24] border border-[#2b2b3a] rounded-xl px-2.5 py-1.5 text-xs text-gray-200 outline-none focus:border-blue-500 cursor-pointer"
+              title="Ordenar base de datos"
+            >
+              <option value="recent">Más recientes</option>
+              <option value="oldest">Más antiguos</option>
+              <option value="title">Nombre A-Z</option>
+              <option value="type">Por tipo</option>
+            </select>
+            {viewMode === 'list' && (
+              <button
+                type="button"
+                onClick={() => setIsDatabaseOptionsOpen(open => !open)}
+                className={`px-2.5 py-1.5 rounded-xl text-xs border transition ${
+                  isDatabaseOptionsOpen
+                    ? 'bg-blue-600/20 text-blue-200 border-blue-500/50'
+                    : 'bg-[#1a1a24] text-gray-300 border-[#2b2b3a] hover:text-white hover:border-[#3b3b55]'
+                }`}
+                title="Elegir columnas visibles"
+              >
+                Campos
+              </button>
+            )}
+            {isDatabaseOptionsOpen && viewMode === 'list' && (
+              <div className="absolute right-0 top-full mt-2 z-30 w-48 rounded-xl border border-[#303047] bg-[#171720] p-2.5 shadow-2xl">
+                <p className="px-1 pb-1.5 text-[10px] uppercase tracking-wider text-gray-500">Columnas visibles</p>
+                {([
+                  ['type', 'Tipo'],
+                  ['links', 'Vínculos'],
+                  ['properties', 'Propiedades'],
+                  ['date', 'Fecha'],
+                ] as const).map(([key, label]) => (
+                  <label key={key} className="flex items-center gap-2 rounded-lg px-1.5 py-1.5 text-xs text-gray-300 hover:bg-[#222232] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={visibleColumns[key]}
+                      onChange={e => setVisibleColumns(current => ({ ...current, [key]: e.target.checked }))}
+                      className="accent-blue-500"
+                    />
+                    {label}
+                  </label>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => setVisibleColumns({ type: true, links: true, properties: true, date: true })}
+                  className="mt-1 w-full rounded-lg border border-[#2d2d42] px-2 py-1.5 text-[11px] text-gray-400 hover:text-white hover:bg-[#222232]"
+                >
+                  Restablecer columnas
+                </button>
+              </div>
+            )}
           </div>
 
           {/* View Mode Toggle */}
@@ -1437,10 +1522,10 @@ export const ObjectsView: React.FC<ObjectsViewProps> = ({
               <thead className="bg-[#13131c] text-gray-400 font-medium border-b border-[#242436]">
                 <tr>
                   <th className="py-3.5 px-4 font-semibold text-gray-300">Entidad / Nombre</th>
-                  <th className="py-3.5 px-3 font-semibold text-gray-300">Tipo</th>
-                  <th className="py-3.5 px-3 font-semibold text-gray-300">Vínculos principales</th>
-                  <th className="py-3.5 px-3 font-semibold text-gray-300">Propiedades clave</th>
-                  <th className="py-3.5 px-3 font-semibold text-gray-300">Fecha</th>
+                  {visibleColumns.type && <th className="py-3.5 px-3 font-semibold text-gray-300">Tipo</th>}
+                  {visibleColumns.links && <th className="py-3.5 px-3 font-semibold text-gray-300">Vínculos principales</th>}
+                  {visibleColumns.properties && <th className="py-3.5 px-3 font-semibold text-gray-300">Propiedades clave</th>}
+                  {visibleColumns.date && <th className="py-3.5 px-3 font-semibold text-gray-300">Fecha</th>}
                   <th className="py-3.5 px-4 text-right font-semibold text-gray-300">Acciones</th>
                 </tr>
               </thead>
@@ -1503,7 +1588,7 @@ export const ObjectsView: React.FC<ObjectsViewProps> = ({
                         </div>
                       </td>
 
-                      <td className="py-3 px-3">
+                      {visibleColumns.type && <td className="py-3 px-3">
                         <span 
                           className="text-[10px] px-2.5 py-0.5 rounded-full font-medium inline-flex items-center gap-1 border"
                           style={{ 
@@ -1515,9 +1600,9 @@ export const ObjectsView: React.FC<ObjectsViewProps> = ({
                           <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: typeMeta.color }} />
                           <span>{typeMeta.name}</span>
                         </span>
-                      </td>
+                      </td>}
 
-                      <td className="py-3 px-3">
+                      {visibleColumns.links && <td className="py-3 px-3">
                         {relatedEntities.length > 0 ? (
                           <div className="flex items-center gap-1.5 flex-wrap max-w-xs">
                             {relatedEntities.slice(0, 2).map(r => (
@@ -1542,9 +1627,9 @@ export const ObjectsView: React.FC<ObjectsViewProps> = ({
                         ) : (
                           <span className="text-gray-600">—</span>
                         )}
-                      </td>
+                      </td>}
 
-                      <td className="py-3 px-3 text-gray-400">
+                      {visibleColumns.properties && <td className="py-3 px-3 text-gray-400">
                         {obj.object_type === 'book' ? (
                           <div className="flex items-center gap-2 flex-wrap">
                             {(props.autor || props.author) && (
@@ -1582,11 +1667,11 @@ export const ObjectsView: React.FC<ObjectsViewProps> = ({
                         ) : (
                           <span className="text-gray-600 text-[11px]">—</span>
                         )}
-                      </td>
+                      </td>}
 
-                      <td className="py-3 px-3 text-[11px] text-gray-400 font-mono">
+                      {visibleColumns.date && <td className="py-3 px-3 text-[11px] text-gray-400 font-mono">
                         {new Date(obj.created_at).toLocaleDateString()}
-                      </td>
+                      </td>}
 
                       <td className="py-3 px-4 text-right" onClick={e => e.stopPropagation()}>
                         <button

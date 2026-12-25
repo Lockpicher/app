@@ -520,6 +520,7 @@ html.light .markdown-body h3 {
   border-collapse: collapse;
   table-layout: fixed;
   width: 100%;
+  min-width: 420px;
   margin: 0;
   overflow: hidden;
   border: 1px solid #2e2e42;
@@ -542,6 +543,23 @@ html.light .markdown-body h3 {
   background-color: #1a1a28;
   font-weight: 600;
   color: #e2e8f0;
+}
+
+/* Keep table headers readable while scrolling long Notion-style tables. */
+.ProseMirror tr:first-child th {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  box-shadow: 0 1px 0 #3a3a55;
+}
+
+.ProseMirror tr:nth-child(even) td {
+  background-color: rgba(28, 28, 43, 0.36);
+}
+
+.ProseMirror tr:hover td,
+.ProseMirror tr:hover th {
+  background-color: rgba(59, 130, 246, 0.08);
 }
 
 .ProseMirror .selectedCell:after {

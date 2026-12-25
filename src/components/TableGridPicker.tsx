@@ -166,6 +166,21 @@ export const TableGridPicker: React.FC<TableGridPickerProps> = ({
     setIsOpen(false);
   };
 
+  const handleToggleHeaderRow = () => {
+    if (!editor || !isInTable) return;
+    editor.chain().focus().toggleHeaderRow().run();
+  };
+
+  const handleMergeCells = () => {
+    if (!editor || !isInTable) return;
+    editor.chain().focus().mergeCells().run();
+  };
+
+  const handleSplitCell = () => {
+    if (!editor || !isInTable) return;
+    editor.chain().focus().splitCell().run();
+  };
+
   const alignClasses = {
     left: 'left-0 origin-top-left',
     right: 'right-0 origin-top-right',
@@ -298,6 +313,36 @@ export const TableGridPicker: React.FC<TableGridPickerProps> = ({
                 <Trash2 className="w-3 h-3" />
                 <span>Eliminar tabla completa</span>
               </button>
+
+              <div className="grid grid-cols-3 gap-1">
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={handleToggleHeaderRow}
+                  className="px-1.5 py-1 rounded bg-[#232334] hover:bg-[#303046] text-purple-200 text-[10px] font-medium transition"
+                  title="Activar o quitar la fila de encabezado"
+                >
+                  Encabezado
+                </button>
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={handleMergeCells}
+                  className="px-1.5 py-1 rounded bg-[#232334] hover:bg-[#303046] text-gray-200 text-[10px] font-medium transition"
+                  title="Combinar celdas seleccionadas"
+                >
+                  Combinar
+                </button>
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={handleSplitCell}
+                  className="px-1.5 py-1 rounded bg-[#232334] hover:bg-[#303046] text-gray-200 text-[10px] font-medium transition"
+                  title="Dividir celda combinada"
+                >
+                  Dividir
+                </button>
+              </div>
             </div>
           )}
 
