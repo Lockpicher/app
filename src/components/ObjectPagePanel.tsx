@@ -155,6 +155,7 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
   const [resourceDescription, setResourceDescription] = useState('');
   const [isAddingResource, setIsAddingResource] = useState(false);
   const [isEditorFocused, setIsEditorFocused] = useState(false);
+  const [showSlashCommands, setShowSlashCommands] = useState(false);
 
   // Interactions (timeline)
   const [interactions, setInteractions] = useState<PersonInteraction[]>([]);
@@ -303,6 +304,11 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
     ],
     content: object.content || '',
     editorProps: {
+      handleKeyDown: (_view, event) => {
+        if (event.key === '/') setShowSlashCommands(true);
+        if (event.key === 'Escape') setShowSlashCommands(false);
+        return false;
+      },
       handlePaste: (_view, event) => {
         // 1. Check for image files in clipboard
         const items = event.clipboardData?.items;
@@ -1474,6 +1480,9 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
                       </div>
                     </div>
                   )}
+                  {editor && showSlashCommands && isEditorFocused && <div className="flex flex-wrap gap-1 border-b border-[#252538] bg-[#14141f] px-3 py-2">
+                    {[['Título', '<h2></h2>'], ['Lista', '<ul><li></li></ul>'], ['Tarea', '<ul data-type="taskList"><li data-type="taskItem"></li></ul>'], ['Separador', '<hr>']].map(([label, content]) => <button key={label} type="button" onMouseDown={event => event.preventDefault()} onClick={() => { editor.chain().focus().insertContent(content).run(); setShowSlashCommands(false); }} className="rounded-lg border border-[#2b2b3e] px-2.5 py-1.5 text-xs text-gray-300 hover:bg-[#252538]">/{label}</button>)}
+                  </div>}
 
                   {/* Contextual Table Management Toolbar */}
                   <TableToolbar editor={editor} onTableDeleted={() => setSaveStatus('dirty')} />

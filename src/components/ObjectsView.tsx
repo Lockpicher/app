@@ -228,9 +228,11 @@ export const ObjectsView: React.FC<ObjectsViewProps> = ({
       setIsUploadingNewFiles(true);
 
       // Default rich starter content for pages
-      const defaultContent = newType === 'page' 
+      const defaultContent = newType === 'page'
         ? `<h1>${newTitle.trim()}</h1><p>${newDescription.trim() || 'Comienza a escribir tu contenido enriquecido...'}</p>`
-        : undefined;
+        : newType === 'course'
+          ? `<h1>${newTitle.trim()}</h1><p>${newDescription.trim() || 'Organiza aquí tus apuntes y aprendizajes.'}</p><h2>Módulos</h2><p>Añade un módulo por cada bloque del curso.</p><h2>Notas principales</h2><p>Escribe aquí los aprendizajes más importantes.</p><h2>Aplicación práctica</h2><p>Registra cómo vas a aplicar lo aprendido.</p>`
+          : undefined;
 
       const payload: Partial<AppObject> = {
         title: newTitle.trim(),
