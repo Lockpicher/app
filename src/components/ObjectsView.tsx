@@ -184,20 +184,7 @@ export const ObjectsView: React.FC<ObjectsViewProps> = ({
   }, [isCreatingObject, selectedDetailObject, isTypeBuilderOpen]);
 
   // Combined type definitions
-  const allTypeDefinitions: ObjectTypeDefinition[] = [
-    ...defaultTypes,
-    ...customTypes,
-    ...Array.from(new Set(objects.map(object => object.object_type)))
-      .filter(type => !defaultTypes.some(definition => definition.id === type) && !customTypes.some(definition => definition.id === type))
-      .map(type => ({
-        id: type,
-        name: type === 'course' ? 'Cursos' : type,
-        icon: 'boxes',
-        color: '#ec4899',
-        category: 'Otros',
-        fields: []
-      }))
-  ];
+  const allTypeDefinitions: ObjectTypeDefinition[] = [...defaultTypes, ...customTypes];
 
   // Helper to get active type definition
   const currentTypeDef = allTypeDefinitions.find(t => t.id === newType);
