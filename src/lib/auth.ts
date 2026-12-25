@@ -10,6 +10,27 @@ export interface AuthUser {
 const LOGGED_OUT_KEY = 'sc_user_explicitly_logged_out';
 const CACHED_USER_KEY = 'sc_current_user';
 const TOKEN_KEY = 'sc_access_token';
+const UX_REVIEW_QUERY = 'ux_review';
+
+/**
+ * Temporary, explicit UX-review access. It is enabled only when the reviewer
+ * opens the URL with ?ux_review=1; normal visits continue to require login.
+ * This does not create a real authenticated InsForge session and therefore
+ * remains read-only for operations that require storage/authentication.
+ */
+export function isUxReviewMode(): boolean {
+  try {
+    return typeof window !== 'undefined' && new URLSearchParams(window.location.search).get(UX_REVIEW_QUERY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+const UX_REVIEW_USER: AuthUser = {
+  id: 'ux-review-guest',
+  email: 'ux-review@konnect.local',
+  name: 'Revisión UX'
+};
 
 /**
  * Normaliza el identificador ingresado por el usuario:
@@ -44,6 +65,12 @@ class AuthService {
   private isSessionChecked = false;
 
   constructor() {
+    if (isUxReviewMode()) {
+      this.currentUser = UX_REVIEW_USER;
+      this.isSessionChecked = true;
+      return;
+    }
+
     // Restaurar inmediatamente el token de acceso guardado en el cliente InsForge
     // para que las consultas a la base de datos no dependan de cookies de terceros
     if (typeof window !== 'undefined' && localStorage.getItem(LOGGED_OUT_KEY) !== 'true') {
@@ -97,6 +124,12 @@ class AuthService {
   // Check current session
   public async initSession(): Promise<AuthUser | null> {
     if (this.initPromise) return this.initPromise;
+
+    if (isUxReviewMode()) {
+      this.currentUser = UX_REVIEW_USER;
+      this.isSessionChecked = true;
+      return this.currentUser;
+    }
 
     this.initPromise = (async () => {
       try {

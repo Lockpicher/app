@@ -63,7 +63,7 @@ import { AIContextProvider } from './context/AIContext';
 import { AIAssistantButton } from './components/AIAssistantButton';
 import { AIAssistantDrawer } from './components/AIAssistantDrawer';
 import { isNoteUnlocked, unlockNoteSession, isNotebookUnlocked, unlockNotebookSession, verifyPassword } from './lib/security';
-import { auth, AuthUser } from './lib/auth';
+import { auth, AuthUser, isUxReviewMode } from './lib/auth';
 import { db, storage } from './lib/insforge';
 import { reminderService } from './lib/reminders';
 import { r2Storage } from './lib/r2Client';
@@ -125,6 +125,13 @@ function subscribeDesktop(listener: () => void) {
 export function App() {
   const [session, setSession] = useState<AuthUser | null>();
   useEffect(() => {
+    // Explicit temporary access for UX review. Normal visits still use the
+    // regular authentication flow; the query flag is intentionally opt-in.
+    if (isUxReviewMode()) {
+      const unsubscribe = auth.onAuthStateChanged(user => setSession(user));
+      return unsubscribe;
+    }
+
     for (const type of ['notes','notebooks','canvases','tasks','projects']) {
       localStorage.removeItem('sc_cache_' + type);
     }
