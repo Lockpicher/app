@@ -150,10 +150,6 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
   const [isLinkSelectorOpen, setIsLinkSelectorOpen] = useState(false);
   const [linkInitialQuery, setLinkInitialQuery] = useState('');
   const [isAudioModalOpen, setIsAudioModalOpen] = useState(false);
-  const [resourceTitle, setResourceTitle] = useState('');
-  const [resourceUrl, setResourceUrl] = useState('');
-  const [resourceDescription, setResourceDescription] = useState('');
-  const [isAddingResource, setIsAddingResource] = useState(false);
 
   // Interactions (timeline)
   const [interactions, setInteractions] = useState<PersonInteraction[]>([]);
@@ -166,23 +162,6 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
   // Cover uploading
   const [isUploadingCover, setIsUploadingCover] = useState(false);
   const coverInputRef = useRef<HTMLInputElement>(null);
-
-  const courseResources = Array.isArray(properties.course_resources) ? properties.course_resources : [];
-  const addCourseResource = () => {
-    if (!resourceTitle.trim() || !resourceUrl.trim()) return;
-    const next = [...courseResources, {
-      id: crypto.randomUUID(),
-      title: resourceTitle.trim(),
-      url: resourceUrl.trim(),
-      description: resourceDescription.trim()
-    }];
-    setProperties(previous => ({ ...previous, course_resources: next }));
-    setResourceTitle('');
-    setResourceUrl('');
-    setResourceDescription('');
-    setIsAddingResource(false);
-    setSaveStatus('dirty');
-  };
 
   // Field adding popup state
   const [isAddingFieldOpen, setIsAddingFieldOpen] = useState(false);
@@ -1228,12 +1207,6 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
               </div>
 
               {/* 5. CONTENIDO: Notas enriquecidas con soporte TipTap, Formato e Imágenes */}
-              {object.object_type === 'course' && <section className="space-y-3 rounded-2xl border border-pink-500/20 bg-pink-950/10 p-4">
-                <div className="flex items-center justify-between gap-3"><div><h4 className="text-xs font-bold uppercase tracking-wider text-pink-200">Recursos del curso ({courseResources.length})</h4><p className="mt-1 text-[11px] text-gray-400">Enlaces y referencias del curso.</p></div><button type="button" onClick={() => setIsAddingResource(value => !value)} className="rounded-lg border border-pink-500/30 px-2.5 py-1.5 text-xs font-semibold text-pink-200">+ Añadir recurso</button></div>
-                {isAddingResource && <div className="grid gap-2 rounded-xl bg-[#171722] p-3 md:grid-cols-2"><input value={resourceTitle} onChange={event => setResourceTitle(event.target.value)} placeholder="Título del recurso" className="rounded-lg bg-[#11111a] px-3 py-2 text-xs text-white" /><input value={resourceUrl} onChange={event => setResourceUrl(event.target.value)} placeholder="https://..." type="url" className="rounded-lg bg-[#11111a] px-3 py-2 text-xs text-white" /><input value={resourceDescription} onChange={event => setResourceDescription(event.target.value)} placeholder="Descripción opcional" className="rounded-lg bg-[#11111a] px-3 py-2 text-xs text-white md:col-span-2" /><div className="flex justify-end gap-2 md:col-span-2"><button type="button" onClick={() => setIsAddingResource(false)} className="px-3 py-1.5 text-xs text-gray-400">Cancelar</button><button type="button" onClick={addCourseResource} disabled={!resourceTitle.trim() || !resourceUrl.trim()} className="rounded-lg bg-pink-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-40">Guardar recurso</button></div></div>}
-                {courseResources.length > 0 && <div className="grid gap-2 md:grid-cols-2">{courseResources.map((resource: any) => <div key={resource.id} className="rounded-xl bg-[#171722] p-3"><div className="flex items-start justify-between gap-2"><a href={resource.url} target="_blank" rel="noreferrer" className="text-sm font-semibold text-pink-200 hover:underline">{resource.title}</a><button type="button" onClick={() => { setProperties(previous => ({ ...previous, course_resources: courseResources.filter((item: any) => item.id !== resource.id) })); setSaveStatus('dirty'); }} className="text-xs text-gray-500 hover:text-red-300">Eliminar</button></div>{resource.description && <p className="mt-1 text-xs text-gray-400">{resource.description}</p>}<p className="mt-2 truncate text-[11px] text-gray-500">{resource.url}</p></div>)}</div>}
-              </section>}
-
               <div className="space-y-2">
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <div className="flex items-center gap-2">
