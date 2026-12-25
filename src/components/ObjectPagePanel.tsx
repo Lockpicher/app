@@ -154,6 +154,7 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
   const [resourceUrl, setResourceUrl] = useState('');
   const [resourceDescription, setResourceDescription] = useState('');
   const [isAddingResource, setIsAddingResource] = useState(false);
+  const [isEditorFocused, setIsEditorFocused] = useState(false);
 
   // Interactions (timeline)
   const [interactions, setInteractions] = useState<PersonInteraction[]>([]);
@@ -1253,10 +1254,10 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
                   </span>
                 </div>
 
-                <div className="w-full bg-[#161622] border border-[#242436] focus-within:border-blue-500/50 rounded-2xl overflow-hidden shadow-sm transition">
+                <div className="w-full bg-[#161622] border border-[#242436] focus-within:border-blue-500/50 rounded-2xl overflow-hidden shadow-sm transition" onFocus={() => setIsEditorFocused(true)} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setIsEditorFocused(false); }}>
                   {/* Barra de herramientas de texto enriquecido */}
                   {editor && (
-                    <div className="flex items-center flex-wrap gap-1 px-3 py-2 bg-[#181826] border-b border-[#252538] text-gray-300">
+                    <div className={`${isEditorFocused ? 'flex' : 'hidden'} md:flex items-center flex-wrap gap-1 px-3 py-2 bg-[#181826] border-b border-[#252538] text-gray-300`}>
                       {/* Encabezados H1, H2, H3 */}
                       <div className="flex items-center gap-0.5 mr-1 pr-1.5 border-r border-[#2a2a3e]">
                         <button
