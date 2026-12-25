@@ -19,7 +19,8 @@ import {
   Atom,
   Plane,
   Sparkles,
-  MapPin
+  MapPin,
+  GraduationCap
 } from 'lucide-react';
 import { 
   AppObject, 
@@ -96,6 +97,7 @@ export const UniversalLinkSelectorModal: React.FC<UniversalLinkSelectorModalProp
       { id: 'meeting', label: 'Reunión', icon: Calendar, color: '#f59e0b', category: 'object' },
       { id: 'resource', label: 'Recurso', icon: LinkIcon, color: '#10b981', category: 'object' },
       { id: 'book', label: 'Libro', icon: Book, color: '#8b5cf6', category: 'object' },
+      { id: 'course', label: 'Curso', icon: GraduationCap, color: '#ec4899', category: 'object' },
       { id: 'concept', label: 'Concepto', icon: Lightbulb, color: '#eab308', category: 'object' },
       { id: 'atomic_note', label: 'Nota Atómica', icon: Atom, color: '#06b6d4', category: 'object' },
       { id: 'trip', label: 'Viaje', icon: Plane, color: '#14b8a6', category: 'object' },
