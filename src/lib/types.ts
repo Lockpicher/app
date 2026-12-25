@@ -312,25 +312,6 @@ export const DEFAULT_OBJECT_TYPES: ObjectTypeDefinition[] = [
     { key: 'birthday', label: 'Fecha de Cumpleaños', type: 'date', required: false },
     { key: 'empresa_id', label: 'Empresa', type: 'relation', target_type: 'company' }
   ]},
-  { id: 'course', name: 'Cursos', icon: 'graduation-cap', color: '#ec4899', category: 'Formación', fields: [
-    { key: 'platform', label: 'Plataforma', type: 'text' },
-    { key: 'instructor', label: 'Instructor', type: 'text' },
-    { key: 'source_url', label: 'Enlace del curso', type: 'url' },
-    { key: 'status', label: 'Estado', type: 'select', options: ['Pendiente', 'En curso', 'Completado', 'Pausado'] },
-    { key: 'progress', label: 'Progreso (%)', type: 'number' },
-    { key: 'started_at', label: 'Fecha de inicio', type: 'date' },
-    { key: 'finished_at', label: 'Fecha de finalización', type: 'date' }
-  ]},
-  { id: 'book_quote', name: 'Citas de libros', icon: 'quote', color: '#db2777', category: 'Lectura', fields: [
-    { key: 'book_id', label: 'Libro relacionado', type: 'relation', target_type: 'book' },
-    { key: 'page', label: 'Página', type: 'number' },
-    { key: 'source', label: 'Fuente o edición', type: 'text' }
-  ]},
-  { id: 'book_idea', name: 'Ideas de lectura', icon: 'lightbulb', color: '#f97316', category: 'Lectura', fields: [
-    { key: 'book_id', label: 'Libro relacionado', type: 'relation', target_type: 'book' },
-    { key: 'summary', label: 'Idea principal', type: 'textarea' },
-    { key: 'tags', label: 'Temas', type: 'text' }
-  ]},
   { id: 'company', name: 'Empresas', icon: 'building-2', color: '#0ea5e9', category: 'General', fields: [
     { key: 'sector', label: 'Sector / Industria', type: 'text' },
     { key: 'website', label: 'Sitio Web', type: 'url' },
