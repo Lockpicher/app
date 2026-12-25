@@ -312,15 +312,6 @@ export const DEFAULT_OBJECT_TYPES: ObjectTypeDefinition[] = [
     { key: 'birthday', label: 'Fecha de Cumpleaños', type: 'date', required: false },
     { key: 'empresa_id', label: 'Empresa', type: 'relation', target_type: 'company' }
   ]},
-  { id: 'course', name: 'Cursos', icon: 'graduation-cap', color: '#ec4899', category: 'Formación', fields: [
-    { key: 'platform', label: 'Plataforma', type: 'text' },
-    { key: 'instructor', label: 'Instructor', type: 'text' },
-    { key: 'source_url', label: 'Enlace del curso', type: 'url' },
-    { key: 'status', label: 'Estado', type: 'select', options: ['Pendiente', 'En curso', 'Completado', 'Pausado'] },
-    { key: 'progress', label: 'Progreso (%)', type: 'number' },
-    { key: 'started_at', label: 'Fecha de inicio', type: 'date' },
-    { key: 'finished_at', label: 'Fecha de finalización', type: 'date' }
-  ]},
   { id: 'company', name: 'Empresas', icon: 'building-2', color: '#0ea5e9', category: 'General', fields: [
     { key: 'sector', label: 'Sector / Industria', type: 'text' },
     { key: 'website', label: 'Sitio Web', type: 'url' },
