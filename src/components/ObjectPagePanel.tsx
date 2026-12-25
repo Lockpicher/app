@@ -1149,7 +1149,7 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
 
                 {/* Propiedades clave en línea (Rol, Correo, Teléfono, Cumpleaños) */}
                 {keyProperties.length > 0 && (
-                  <div className="object-key-properties order-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 pt-2">
+                  <div className="object-key-properties order-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 pt-2">
                     {keyProperties.map(field => {
                       const val = properties[field.key] || (field.key === 'birthday' ? (properties.cumpleanos || properties.fecha_nacimiento || '') : '');
                       const isDate = field.type === 'date' || field.key === 'birthday' || field.key === 'cumpleanos' || field.key === 'fecha_nacimiento';
@@ -1198,7 +1198,7 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
               </div>
 
               {/* BARRA DE ACCIONES RÁPIDAS DE ESTADO VACÍO (Capacities Style) */}
-              <div className="order-5 flex items-center gap-2 flex-wrap py-1 border-y border-[#20202e] text-xs">
+              <div className="order-6 flex items-center gap-2 flex-wrap py-1 border-y border-[#20202e] text-xs">
                 <button
                   type="button"
                   onClick={() => setIsLinkSelectorOpen(true)}
@@ -1502,7 +1502,7 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
               </div>
 
               {/* 6. LÍNEA DE TIEMPO DE INTERACCIONES Y REUNIONES */}
-              <div className="space-y-3 pt-2">
+              <div className="order-4 space-y-3 pt-2">
                 <div className="flex items-center justify-between">
                   <h4 className="text-xs font-bold uppercase tracking-wider text-gray-400 flex items-center gap-1.5">
                     <Clock className="w-3.5 h-3.5 text-amber-400" />
