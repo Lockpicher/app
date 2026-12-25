@@ -104,14 +104,27 @@ export const ObjectsView: React.FC<ObjectsViewProps> = ({
   const [filterLinkId, setFilterLinkId] = useState<string>('all'); // Filter by related entity (e.g. company, project)
   // Database-like controls for the default table view. These are local view
   // preferences, so changing them never mutates an object or its properties.
-  const [databaseSort, setDatabaseSort] = useState<'recent' | 'title' | 'type' | 'oldest'>('recent');
-  const [isDatabaseOptionsOpen, setIsDatabaseOptionsOpen] = useState(false);
-  const [visibleColumns, setVisibleColumns] = useState({
-    type: true,
-    links: true,
-    properties: true,
-    date: true,
+  const [databaseSort, setDatabaseSort] = useState<'recent' | 'title' | 'type' | 'oldest'>(() => {
+    if (typeof window === 'undefined') return 'recent';
+    const saved = window.localStorage.getItem('konnect:objects:sort');
+    return saved === 'title' || saved === 'type' || saved === 'oldest' ? saved : 'recent';
   });
+  const [isDatabaseOptionsOpen, setIsDatabaseOptionsOpen] = useState(false);
+  const [visibleColumns, setVisibleColumns] = useState(() => {
+    const defaults = { type: true, links: true, properties: true, date: true };
+    if (typeof window === 'undefined') return defaults;
+    try {
+      const saved = JSON.parse(window.localStorage.getItem('konnect:objects:columns') || 'null');
+      return saved && typeof saved === 'object' ? { ...defaults, ...saved } : defaults;
+    } catch {
+      return defaults;
+    }
+  });
+
+  useEffect(() => {
+    window.localStorage.setItem('konnect:objects:sort', databaseSort);
+    window.localStorage.setItem('konnect:objects:columns', JSON.stringify(visibleColumns));
+  }, [databaseSort, visibleColumns]);
 
   // Book-specific filters and sorting
   const [bookStatusFilter, setBookStatusFilter] = useState<string>('all');
