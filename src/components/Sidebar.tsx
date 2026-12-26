@@ -779,10 +779,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   count: counts.habits
                 })}
 
-                {/* Tareas (Kanban) */}
-                {renderNavItem('tasks', 'Tareas', <CheckSquare className="w-4 h-4 text-amber-400" />, {
-                  count: counts.tasks
-                })}
+                {/* Tareas personales */}
+                {renderNavItem('tasks', 'Tareas personales', <CheckSquare className="w-4 h-4 text-amber-400" />)}
 
                 {/* Calendario Central Integrado */}
                 {renderNavItem('calendar', 'Calendario', <Calendar className="w-4 h-4 text-blue-400" />)}

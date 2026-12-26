@@ -40,6 +40,14 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
   onCreateTask,
   initialSelectedProjectId
 }) => {
+  const projectStatusLabels: Record<AppProject['status'], string> = {
+    planning: 'Planeación',
+    active: 'Activo',
+    on_hold: 'En pausa',
+    completed: 'Completado',
+    cancelled: 'Cancelado'
+  };
+
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedProject, setSelectedProject] = useState<AppProject | null>(null);
 
@@ -103,9 +111,11 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
             const projectTasks = tasks.filter(t => t.project_id === project.id);
             const completedTasks = projectTasks.filter(t => t.status === 'completed');
             const projectNotes = notes.filter(n => n.project_id === project.id);
-            const computedProgress = projectTasks.length > 0 
-              ? Math.round((completedTasks.length / projectTasks.length) * 100) 
-              : (project.progress || 0);
+            const hasLinkedTasks = projectTasks.length > 0;
+            const manualProgress = Math.min(100, Math.max(0, project.progress || 0));
+            const computedProgress = hasLinkedTasks
+              ? Math.round((completedTasks.length / projectTasks.length) * 100)
+              : manualProgress;
 
             return (
               <div
@@ -130,7 +140,7 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
                           {project.title}
                         </h3>
                         <span className="text-[10px] text-gray-400 uppercase tracking-wider font-mono">
-                          {project.status}
+                          {projectStatusLabels[project.status] || project.status}
                         </span>
                       </div>
                     </div>
@@ -182,15 +192,30 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
                   {/* Progress Bar */}
                   <div className="space-y-1.5 mb-4">
                     <div className="flex items-center justify-between text-[11px] text-gray-400">
-                      <span>Progreso ({completedTasks.length}/{projectTasks.length} tareas)</span>
-                      <span className="font-mono text-gray-200">{computedProgress}%</span>
+                      <span>
+                        {hasLinkedTasks
+                          ? `Progreso (${completedTasks.length}/${projectTasks.length} tareas)`
+                          : manualProgress > 0 ? 'Avance manual' : 'Sin tareas vinculadas'}
+                      </span>
+                      {hasLinkedTasks || manualProgress > 0 ? (
+                        <span className="font-mono text-gray-200">{computedProgress}%</span>
+                      ) : null}
                     </div>
-                    <div className="w-full h-1.5 bg-[#121218] rounded-full overflow-hidden border border-[#262635]">
-                      <div 
-                        className="h-full bg-gradient-to-r from-blue-500 to-indigo-500 rounded-full transition-all duration-300"
-                        style={{ width: `${computedProgress}%` }}
-                      />
-                    </div>
+                    {(hasLinkedTasks || manualProgress > 0) && (
+                      <div
+                        role="progressbar"
+                        aria-label={`Avance de ${project.title}`}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-valuenow={computedProgress}
+                        className="w-full h-1.5 bg-[#121218] rounded-full overflow-hidden border border-[#262635]"
+                      >
+                        <div
+                          className="h-full bg-gradient-to-r from-blue-500 to-indigo-500 rounded-full transition-all duration-300"
+                          style={{ width: `${computedProgress}%` }}
+                        />
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -217,7 +242,7 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
                     onClick={() => handleOpenEdit(project)}
                     className="flex items-center gap-1 text-blue-400 hover:text-blue-300 text-xs font-medium transition"
                   >
-                    Editar & Adjuntos
+                    Editar proyecto y adjuntos
                     <ArrowUpRight className="w-3 h-3" />
                   </button>
                 </div>

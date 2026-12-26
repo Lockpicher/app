@@ -702,8 +702,8 @@ export const NotebookNotesGrid: React.FC<NotebookNotesGridProps> = ({
       </div>
 
       {/* Filter Tabs & Tags Bar */}
-      <div className="px-4 sm:px-8 py-2 bg-[#12121a] border-b border-[#222232] flex items-center justify-between text-xs overflow-x-auto no-scrollbar gap-3">
-        <div className="flex items-center gap-1.5 flex-nowrap min-w-max">
+      <div className="px-4 sm:px-8 py-2 bg-[#12121a] border-b border-[#222232] flex flex-wrap items-center justify-between text-xs gap-x-3 gap-y-2">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1">
           <button
             onClick={() => { setFilterType('all'); setSelectedTag(null); }}
             className={`px-2.5 sm:px-3 py-1 rounded-lg font-medium transition flex items-center gap-1.5 ${
@@ -768,7 +768,7 @@ export const NotebookNotesGrid: React.FC<NotebookNotesGridProps> = ({
 
           {/* Tags Chips if available */}
           {availableTags.length > 0 && (
-            <div className="flex items-center gap-1 pl-2 border-l border-[#26263a]">
+            <div className="flex flex-wrap items-center gap-1 border-l border-[#26263a] pl-2">
               {availableTags.slice(0, 5).map(tag => (
                 <button
                   key={tag}

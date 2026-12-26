@@ -80,20 +80,30 @@ const defaults = {
   width: 244,
   hidden: [7],
   order: [
-    [0, 1, 2],
-    [3, 4, 5, 6, 7],
+    [3, 4, 0, 1],
+    [2, 5, 6, 7],
   ],
-  closed: ['Conocimiento', 'Inteligencia', 'Sistema'],
+  closed: ['Productividad', 'Conocimiento', 'Inteligencia', 'Sistema'],
   pins: [] as string[],
   nav: [] as string[],
 };
 type Layout = typeof defaults;
 const Preferences = React.createContext({ layout: defaults, patch: (_v: Partial<Layout>) => {} });
 export function DesktopPreferences({ account, children }: { account: string; children: React.ReactNode }) {
-  const key = 'konnect.desktop.v1.' + account;
+  const key = 'konnect.desktop.v2.' + account;
   const [layout, set] = useState<Layout>(() => {
     try {
-      return { ...defaults, ...JSON.parse(localStorage.getItem(key) || '{}') };
+      const saved = localStorage.getItem(key);
+      if (saved) return { ...defaults, ...JSON.parse(saved) };
+      const previous = localStorage.getItem('konnect.desktop.v1.' + account);
+      if (!previous) return defaults;
+      const previousLayout = JSON.parse(previous);
+      const previousDefaultOrder = [[0, 1, 2], [3, 4, 5, 6, 7]];
+      const keptOrder = previousLayout.order &&
+        JSON.stringify(previousLayout.order) !== JSON.stringify(previousDefaultOrder)
+        ? previousLayout.order
+        : defaults.order;
+      return { ...defaults, ...previousLayout, closed: defaults.closed, order: keptOrder };
     } catch {
       return defaults;
     }
@@ -166,7 +176,8 @@ export function DesktopSidebar(p: SidebarProps & Identity) {
       [
         item('home', 'Inicio', House),
         item('para_inbox', 'Bandeja de entrada', Inbox, p.counts.inbox),
-        item('favorites', 'Favoritos', Star),
+        item('tasks', 'Tareas', SquareCheck),
+        item('calendar', 'Calendario', CalendarDays),
       ],
     ],
     [
@@ -176,6 +187,7 @@ export function DesktopSidebar(p: SidebarProps & Identity) {
         item('notebooks', 'Cuadernos', BookOpen),
         item('canvases', 'Lienzos', PanelsTopLeft),
         item('bookmarks', 'Marcadores', Bookmark),
+        item('favorites', 'Favoritos', Star),
       ],
     ],
     [
@@ -190,8 +202,6 @@ export function DesktopSidebar(p: SidebarProps & Identity) {
     [
       'Productividad',
       [
-        item('tasks', 'Tareas', SquareCheck, p.counts.tasks),
-        item('calendar', 'Calendario', CalendarDays),
         item('habits', 'Hábitos', Flame),
         item('reminders', 'Recordatorios', Bell, p.counts.reminders),
       ],

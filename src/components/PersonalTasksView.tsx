@@ -162,9 +162,12 @@ export function PersonalTasksView({ tasks, lists, onCreateList, onRenameList, on
       <section className="mx-auto w-full max-w-2xl space-y-4" aria-labelledby="personal-tasks-heading">
         <div className="flex items-center gap-2">
           <ListChecks className="size-5 text-violet-400" />
-          <h1 id="personal-tasks-heading" className="text-xl font-semibold text-white">Tareas</h1>
-          <span className="ml-auto text-sm text-gray-400">{pending.length} pendientes</span>
+          <h1 id="personal-tasks-heading" className="text-xl font-semibold text-white">Tareas personales</h1>
+          <span className="ml-auto text-sm text-gray-400">
+            {pending.length} {pending.length === 1 ? 'pendiente' : 'pendientes'}
+          </span>
         </div>
+        <p className="text-xs text-gray-400">Las tareas vinculadas a proyectos se gestionan dentro de Proyectos.</p>
         <div className="flex flex-wrap items-center gap-2">
           <select aria-label="Mostrar lista" value={activeList} disabled={savingList}
             onChange={event => {
