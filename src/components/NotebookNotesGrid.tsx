@@ -147,6 +147,7 @@ export interface GalleryPosition {
   searchQuery: string;
   filterType: string;
   selectedTag: string | null;
+  notebookFilterId: string;
   sortBy: SortOption;
   viewMode: ViewModeOption;
   scrollTop: number;
@@ -194,6 +195,7 @@ export const NotebookNotesGrid: React.FC<NotebookNotesGridProps> = ({
   const [searchQuery, setSearchQuery] = useState(position?.searchQuery ?? '');
   const [filterType, setFilterType] = useState(position?.filterType ?? 'all');
   const [selectedTag, setSelectedTag] = useState(position?.selectedTag ?? null);
+  const [notebookFilterId, setNotebookFilterId] = useState(position?.notebookFilterId ?? 'all');
   const [sortBy, setSortBy] = useState<SortOption>(position?.sortBy ?? 'recent');
   const [viewMode, setViewMode] = useState<ViewModeOption>(position?.viewMode ?? 'grid');
   const galleryScroll = useRef<HTMLDivElement>(null);
@@ -279,7 +281,7 @@ export const NotebookNotesGrid: React.FC<NotebookNotesGridProps> = ({
       setUnlockTargetNote(noteItem);
       return;
     }
-    onRestorePoint?.({ searchQuery, filterType, selectedTag, sortBy, viewMode, scrollTop: galleryScroll.current?.scrollTop ?? 0 });
+    onRestorePoint?.({ searchQuery, filterType, selectedTag, notebookFilterId, sortBy, viewMode, scrollTop: galleryScroll.current?.scrollTop ?? 0 });
     onOpenNote(noteItem, tile);
   };
 
@@ -363,10 +365,24 @@ export const NotebookNotesGrid: React.FC<NotebookNotesGridProps> = ({
     files: baseNotes.filter(n => n.note_type === 'file').length,
   }), [baseNotes, linkPreviews]);
 
+  const notebookCounts = useMemo(() => {
+    const result = new Map<string, number>();
+    for (const note of baseNotes) {
+      const id = note.notebook_id || 'unassigned';
+      result.set(id, (result.get(id) || 0) + 1);
+    }
+    return result;
+  }, [baseNotes]);
+  const notebookNames = useMemo(() => new Map(notebooks.map(item => [item.id, item.name])), [notebooks]);
+  const showNotebookFilter = !notebook && !isFavoritesView;
+
   // Filtered & Sorted notes
   const processedNotes = useMemo(() => {
     const terms = searchableText(searchQuery).trim().split(/\s+/).filter(Boolean);
     const list = baseNotes.filter(n => {
+      if (showNotebookFilter && notebookFilterId !== 'all') {
+        if (notebookFilterId === 'unassigned' ? Boolean(n.notebook_id) : n.notebook_id !== notebookFilterId) return false;
+      }
       if (filterType === 'favorites' && !n.is_favorite) return false;
       if (filterType === 'images') {
         const hasImg = n.note_type === 'image' || Boolean(n.thumbnail_url) || Boolean(n.content && n.content.includes('<img'));
@@ -409,7 +425,7 @@ export const NotebookNotesGrid: React.FC<NotebookNotesGridProps> = ({
       // default: recent
       return new Date(b.updated_at || b.created_at).getTime() - new Date(a.updated_at || a.created_at).getTime();
     });
-  }, [baseNotes, filterType, selectedTag, searchQuery, sortBy, linkPreviews]);
+  }, [baseNotes, filterType, selectedTag, searchQuery, sortBy, linkPreviews, notebookFilterId, showNotebookFilter]);
 
   const cleanExcerpt = (note: AppNote): string => {
     if (note.is_locked) return '';
@@ -649,6 +665,28 @@ export const NotebookNotesGrid: React.FC<NotebookNotesGridProps> = ({
               className="pl-9 pr-8 py-2.5 bg-[#1a1a28] border border-[#343449] rounded-xl text-sm text-white placeholder-gray-500 outline-none w-full sm:w-64 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 transition"
             />
           </div>
+
+          {showNotebookFilter && (
+            <label className="flex min-w-0 items-center gap-1.5 rounded-xl border border-[#2c2c40] bg-[#1a1a28] px-2.5 py-2 text-xs text-gray-300">
+              <Book aria-hidden="true" className="size-3.5 shrink-0 text-gray-400" />
+              <span className="sr-only">Filtrar por cuaderno</span>
+              <select
+                aria-label="Filtrar por cuaderno"
+                value={notebookFilterId}
+                onChange={event => setNotebookFilterId(event.target.value)}
+                className="max-w-40 min-w-0 bg-transparent text-xs text-gray-200 outline-none"
+              >
+                <option value="all" className="bg-[#1a1a28] text-white">Todos los cuadernos ({baseNotes.length})</option>
+                <option value="unassigned" className="bg-[#1a1a28] text-white">Sin cuaderno ({notebookCounts.get('unassigned') || 0})</option>
+                {notebooks.filter(item => !item.is_archived).slice().sort((a, b) => a.name.localeCompare(b.name, 'es'))
+                  .map(item => (
+                    <option key={item.id} value={item.id} className="bg-[#1a1a28] text-white">
+                      {item.name} ({notebookCounts.get(item.id) || 0})
+                    </option>
+                  ))}
+              </select>
+            </label>
+          )}
 
           {/* Sort Selector */}
           <div className="flex items-center gap-1 bg-[#1a1a28] border border-[#2c2c40] rounded-xl px-2 py-1 text-xs text-gray-300">
@@ -979,7 +1017,7 @@ export const NotebookNotesGrid: React.FC<NotebookNotesGridProps> = ({
             <div className="mx-auto max-w-md py-12 text-center">
               <p className="text-sm font-semibold text-gray-200">No se encontraron notas.</p>
               <button type="button" className="mt-3 rounded-lg px-3 py-2 text-sm text-indigo-300 hover:bg-indigo-500/10"
-                onClick={() => { setSearchQuery(''); setFilterType('all'); setSelectedTag(null); }}>
+                onClick={() => { setSearchQuery(''); setFilterType('all'); setSelectedTag(null); setNotebookFilterId('all'); }}>
                 Limpiar búsqueda y filtros
               </button>
             </div>
@@ -1242,6 +1280,12 @@ export const NotebookNotesGrid: React.FC<NotebookNotesGridProps> = ({
                         <p className="text-xs text-gray-400 truncate mt-0.5">
                           {noteItem.is_locked ? 'Nota protegida' : excerpt || 'Nota vacía…'}
                         </p>
+                        {showNotebookFilter && (
+                          <span className="mt-1 inline-flex max-w-full items-center gap-1 rounded-md bg-[#202030] px-1.5 py-0.5 text-[10px] text-gray-400">
+                            <Book aria-hidden="true" className="size-3 shrink-0" />
+                            <span className="truncate">{notebookNames.get(noteItem.notebook_id || '') || 'Sin cuaderno'}</span>
+                          </span>
+                        )}
                       </div>
                     </div>
 
