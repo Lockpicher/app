@@ -19,6 +19,11 @@
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     transition: background-color 0.2s ease, color 0.2s ease;
   }
+
+  :where(button, a, input, textarea, select, [role="button"], [tabindex]):focus-visible {
+    outline: 2px solid #a78bfa;
+    outline-offset: 2px;
+  }
 }
 
 /* Light Mode Overrides for Global Theme Switcher */

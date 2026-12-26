@@ -58,7 +58,9 @@ import {
   Redo2,
   Atom,
   Plane,
-  Mic
+  Mic,
+  Maximize2,
+  Minimize2
 } from 'lucide-react';
 import { 
   AppObject, 
@@ -141,6 +143,7 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
   const [isSaving, setIsSaving] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [isExpanded, setIsExpanded] = useState(false);
   const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'dirty'>('saved');
 
   // Links & Backlinks
@@ -697,7 +700,7 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
 
       {/* Main Panel Container: Fullscreen on mobile, 85vw/90vw split on desktop */}
       <div 
-        className="relative w-full lg:w-[85vw] xl:w-[75vw] 2xl:w-[70vw] h-full bg-[#121217] border-l border-[#242436] flex flex-col shadow-2xl overflow-hidden select-none"
+        className={`relative w-full ${isExpanded ? 'lg:w-full' : 'lg:w-[88vw] 2xl:w-[82vw]'} h-full bg-[#121217] border-l border-[#242436] flex flex-col shadow-2xl overflow-hidden select-none transition-[width] duration-200`}
         style={{
           paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 8px)'
         }}
@@ -733,11 +736,30 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
 
           <div className="flex items-center gap-2 flex-shrink-0">
             {/* Auto-save status */}
-            <span className="text-xs text-gray-400 font-mono hidden sm:inline">
+            <span
+              role="status"
+              aria-live="polite"
+              aria-label={saveStatus === 'saved' ? 'Guardado' : saveStatus === 'saving' ? 'Guardando' : 'Cambios pendientes'}
+              className="flex items-center gap-1.5 text-xs text-gray-400 font-mono"
+            >
+              <span aria-hidden="true" className={`size-2 rounded-full sm:hidden ${saveStatus === 'saved' ? 'bg-emerald-400' : saveStatus === 'saving' ? 'bg-blue-400 animate-pulse' : 'bg-amber-400'}`} />
+              <span className="hidden sm:inline">
               {saveStatus === 'saved' && <span className="text-emerald-400">Guardado</span>}
               {saveStatus === 'saving' && <span className="text-blue-400 animate-pulse">Guardando...</span>}
               {saveStatus === 'dirty' && <span className="text-amber-400">Pendiente</span>}
+              </span>
             </span>
+
+            <button
+              type="button"
+              onClick={() => setIsExpanded(value => !value)}
+              className="hidden lg:grid size-8 place-items-center rounded-lg text-gray-400 hover:text-white hover:bg-[#20202e] transition"
+              title={isExpanded ? 'Reducir panel' : 'Expandir panel'}
+              aria-label={isExpanded ? 'Reducir panel' : 'Expandir panel'}
+              aria-pressed={isExpanded}
+            >
+              {isExpanded ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
+            </button>
 
             {/* Vincular button */}
             <button
@@ -745,9 +767,10 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
               onClick={() => setIsLinkSelectorOpen(true)}
               className="px-3 py-1.5 rounded-xl text-xs font-semibold text-white bg-blue-600 hover:bg-blue-500 active:scale-95 transition flex items-center gap-1.5 shadow-sm"
               title="Vincular a otro objeto, nota o tarea"
+              aria-label="Vincular a otro objeto, nota o tarea"
             >
               <LinkIcon className="w-3.5 h-3.5" />
-              <span>Vincular</span>
+              <span className="hidden sm:inline">Vincular</span>
             </button>
 
             {/* Delete button */}
