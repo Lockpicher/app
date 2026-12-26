@@ -16,6 +16,7 @@ interface QuickSwitcherProps {
   attachments?: AppAttachment[];
   canvases?: AppCanvas[];
   onSelectEntity: (id: string, type: 'note' | 'task' | 'project' | 'object' | 'notebook' | 'file' | 'canvas') => void;
+  onQuickCreate: (type: 'note' | 'task', title: string) => Promise<void>;
 }
 
 export const QuickSwitcher: React.FC<QuickSwitcherProps> = ({
@@ -28,7 +29,8 @@ export const QuickSwitcher: React.FC<QuickSwitcherProps> = ({
   notebooks = [],
   attachments = [],
   canvases = [],
-  onSelectEntity
+  onSelectEntity,
+  onQuickCreate
 }) => {
   const [query, setQuery] = useState('');
   const debouncedQuery = useDebounce(query, 150);
@@ -119,6 +121,9 @@ export const QuickSwitcher: React.FC<QuickSwitcherProps> = ({
     >
       <div 
         className="bg-[#181822] border border-[#2f2f42] rounded-xl max-w-xl w-full shadow-2xl overflow-hidden flex flex-col"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Búsqueda rápida"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Search Bar Input */}
@@ -127,13 +132,15 @@ export const QuickSwitcher: React.FC<QuickSwitcherProps> = ({
           <input
             type="text"
             autoFocus
+            aria-label="Buscar en Konnect"
+            autoComplete="off"
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
               setSelectedIndex(0);
             }}
             onKeyDown={handleKeyDown}
-            placeholder="Buscar notas, tareas, proyectos y objetos... (Enter para abrir)"
+            placeholder="Buscar en notas, tareas, proyectos, objetos y más..."
             className="w-full bg-transparent text-white placeholder-gray-500 text-sm outline-none"
           />
           <div className="flex items-center gap-1 shrink-0">
@@ -187,6 +194,8 @@ export const QuickSwitcher: React.FC<QuickSwitcherProps> = ({
               </span>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                 {[
+                  { id: 'note', label: 'Nota', color: '#a855f7' },
+                  { id: 'task', label: 'Tarea', color: '#f59e0b' },
                   { id: 'person', label: 'Persona', color: '#3b82f6' },
                   { id: 'company', label: 'Empresa', color: '#0ea5e9' },
                   { id: 'project', label: 'Proyecto', color: '#3b82f6' },
@@ -201,7 +210,10 @@ export const QuickSwitcher: React.FC<QuickSwitcherProps> = ({
                     type="button"
                     onClick={async () => {
                       try {
-                        if (type.id === 'project') {
+                        if (type.id === 'note' || type.id === 'task') {
+                          await onQuickCreate(type.id, query.trim());
+                          onClose();
+                        } else if (type.id === 'project') {
                           const p = await db.createProject({
                             title: query.trim(),
                             status: 'active',

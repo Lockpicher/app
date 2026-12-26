@@ -2696,6 +2696,9 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
         attachments={attachments}
         canvases={canvases}
         onSelectEntity={handleNavigateToEntity}
+        onQuickCreate={async (type, title) => {
+          await handleQuickCapture(type, { title }, true);
+        }}
       />
 
       {/* Global Cloudflare R2 Upload Modal */}
