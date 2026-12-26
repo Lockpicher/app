@@ -193,6 +193,8 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
   onConvertToObject
 }) => {
   const [expanded, setExpanded] = useState(false);
+  const [isEditorActive, setIsEditorActive] = useState(false);
+  const [showMobilePanels, setShowMobilePanels] = useState(false);
   const [wide, setWide] = useState(false);
   const [details, setDetails] = useState(false);
   const [title, setTitle] = useState(note.title);
@@ -441,6 +443,27 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
       }
     }
   });
+
+  useEffect(() => {
+    if (!editor) return;
+    const onFocus = () => setIsEditorActive(true);
+    const onBlur = () => {
+      // Keep the compact toolbar available while a toolbar control is being used.
+      window.setTimeout(() => {
+        const focused = document.activeElement;
+        if (!(focused instanceof Element) || !focused.closest('.writing-format')) {
+          setIsEditorActive(false);
+          setShowMobilePanels(false);
+        }
+      }, 180);
+    };
+    editor.on('focus', onFocus);
+    editor.on('blur', onBlur);
+    return () => {
+      editor.off('focus', onFocus);
+      editor.off('blur', onBlur);
+    };
+  }, [editor]);
 
   // AI Assistant Context Connection
   const { registerEditorBridge, setIsAIDrawerOpen } = useAI();
@@ -1468,8 +1491,11 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
       )}
 
       {/* Zoho Notebook Style Rich Toolbar - Centered relative to document area */}
-      {editor && (!desktop || expanded) && (
-        <div className="writing-format order-last lg:order-none w-full border-b border-[#222232] bg-[#161622] sticky top-0 z-20">
+      {editor && (desktop ? expanded : isEditorActive) && (
+        <div
+          className="writing-format order-last lg:order-none w-full border-b border-[#222232] bg-[#161622] sticky top-0 z-20"
+          onPointerDownCapture={() => setIsEditorActive(true)}
+        >
           <div className="max-w-[840px] mx-auto px-2 sm:px-4 py-2 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
             {/* Formatting Tools - Centered, uniform spacing, wrapping without horizontal scroll */}
             <div className="konnect-format-buttons w-full flex-1 flex items-center justify-center flex-wrap gap-1 sm:gap-1.5 py-0.5">
@@ -1717,6 +1743,17 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
             {/* Right Toolbar Panels Toggle */}
             <div className="konnect-note-panels flex items-center justify-center flex-wrap gap-1 sm:gap-1.5 pt-1 sm:pt-0 border-t sm:border-t-0 border-[#222232]/80 sm:border-l sm:border-[#2b2b3e] sm:pl-2 shrink-0">
               <button
+                type="button"
+                onClick={() => setShowMobilePanels(value => !value)}
+                className="sm:hidden flex items-center gap-1 px-2 py-1 rounded text-[11px] text-gray-400 hover:bg-[#20202e]"
+                aria-expanded={showMobilePanels}
+                aria-label="Mostrar tareas, recordatorios y adjuntos"
+              >
+                <Plus className="w-3 h-3" />
+                <span>Opciones</span>
+              </button>
+              <div className={`${showMobilePanels ? 'flex' : 'hidden'} sm:flex items-center justify-center flex-wrap gap-1 sm:gap-1.5`}>
+              <button
                 onClick={() => setSidebarTab(sidebarTab === 'tasks' ? 'none' : 'tasks')}
                 className={`flex items-center gap-1 px-2 py-1 rounded transition text-[11px] ${
                   sidebarTab === 'tasks' ? 'bg-emerald-600 text-white' : 'text-gray-400 hover:bg-[#20202e]'
@@ -1745,6 +1782,7 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
                 <Paperclip className="w-3 h-3 text-cyan-400" />
                 <span>Adjuntos ({attachments.length})</span>
               </button>
+              </div>
             </div>
           </div>
 

@@ -1042,7 +1042,7 @@ export const ObjectsView: React.FC<ObjectsViewProps> = ({
           </div>
         ) : viewMode === 'grid' ? (
           /* Grid View: Symmetrical, square proportion cards (3 to 5 columns on desktop) */
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 sm:gap-5">
+          <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5 gap-3">
             {filteredObjects.map(obj => {
               const project = projects.find(p => p.id === obj.project_id);
               const typeMeta = getTypeMeta(obj.object_type);
@@ -1063,7 +1063,7 @@ export const ObjectsView: React.FC<ObjectsViewProps> = ({
                   <div
                     key={obj.id}
                     onClick={() => setSelectedDetailObject(obj)}
-                    className="bg-[#191924] rounded-2xl border border-[#28283a] hover:border-blue-500/50 transition-all duration-200 p-4.5 flex flex-col justify-between shadow-sm cursor-pointer group hover:shadow-xl relative overflow-hidden select-none min-h-[290px] max-h-[360px]"
+                    className="bg-[#191924] rounded-2xl border border-[#28283a] hover:border-blue-500/50 transition-all duration-200 p-3.5 flex flex-col justify-between shadow-sm cursor-pointer group hover:shadow-xl relative overflow-hidden select-none min-h-[210px] max-h-[270px]"
                   >
                     <div className="overflow-hidden flex-1 flex flex-col">
                       {/* Top Header: Badge & Actions */}
@@ -1221,7 +1221,7 @@ export const ObjectsView: React.FC<ObjectsViewProps> = ({
                   <div
                     key={obj.id}
                     onClick={() => setSelectedDetailObject(obj)}
-                    className="bg-[#191924] rounded-2xl border border-[#28283a] hover:border-purple-500/50 transition-all duration-200 p-4 flex flex-col justify-between shadow-sm cursor-pointer group hover:shadow-xl relative overflow-hidden select-none min-h-[290px] max-h-[360px]"
+                    className="bg-[#191924] rounded-2xl border border-[#28283a] hover:border-purple-500/50 transition-all duration-200 p-3.5 flex flex-col justify-between shadow-sm cursor-pointer group hover:shadow-xl relative overflow-hidden select-none min-h-[210px] max-h-[270px]"
                   >
                     <div className="overflow-hidden flex-1 flex flex-col">
                       {/* Top Header: Badge & Actions */}
@@ -1342,7 +1342,7 @@ export const ObjectsView: React.FC<ObjectsViewProps> = ({
                   <div
                     key={obj.id}
                     onClick={() => setSelectedDetailObject(obj)}
-                    className="bg-[#191924] rounded-2xl border border-[#28283a] hover:border-emerald-500/50 transition-all duration-200 p-4 sm:p-4.5 flex flex-col justify-between shadow-sm cursor-pointer group hover:shadow-xl relative overflow-hidden select-none min-h-[290px] max-h-[360px]"
+                    className="bg-[#191924] rounded-2xl border border-[#28283a] hover:border-emerald-500/50 transition-all duration-200 p-3.5 flex flex-col justify-between shadow-sm cursor-pointer group hover:shadow-xl relative overflow-hidden select-none min-h-[210px] max-h-[270px]"
                   >
                     <div className="overflow-hidden flex-1 flex flex-col">
                       {/* Top Type Pill & Action Buttons */}
@@ -1439,7 +1439,7 @@ export const ObjectsView: React.FC<ObjectsViewProps> = ({
                 <div
                   key={obj.id}
                   onClick={() => setSelectedDetailObject(obj)}
-                  className="bg-[#191924] rounded-2xl border border-[#28283a] hover:border-emerald-500/40 transition-all duration-200 p-4 sm:p-4.5 flex flex-col justify-between shadow-sm cursor-pointer group hover:shadow-xl relative overflow-hidden select-none min-h-[290px] max-h-[360px]"
+                  className="bg-[#191924] rounded-2xl border border-[#28283a] hover:border-emerald-500/40 transition-all duration-200 p-3.5 flex flex-col justify-between shadow-sm cursor-pointer group hover:shadow-xl relative overflow-hidden select-none min-h-[210px] max-h-[270px]"
                 >
                   <div className="overflow-hidden flex-1 flex flex-col">
                     {/* Top Type Pill & Action Buttons */}
