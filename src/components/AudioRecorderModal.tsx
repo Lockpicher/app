@@ -14,11 +14,13 @@ import {
   Volume2, 
   FileText,
   Book,
-  FolderKanban
+  FolderKanban,
+  Settings
 } from 'lucide-react';
 import { storage } from '../lib/insforge';
 import { r2Storage } from '../lib/r2Client';
 import { AppNotebook, AppProject } from '../lib/types';
+import { isNativeKonnect, openKonnectAppSettings } from '../lib/microphone';
 
 interface AudioRecorderModalProps {
   isOpen: boolean;
@@ -62,6 +64,7 @@ export const AudioRecorderModal: React.FC<AudioRecorderModalProps> = ({
   const [transcriptionText, setTranscriptionText] = useState<string>('');
   const [transcriptionStatus, setTranscriptionStatus] = useState<'none' | 'pending' | 'completed' | 'error'>('none');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [permissionDenied, setPermissionDenied] = useState(false);
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
@@ -82,6 +85,7 @@ export const AudioRecorderModal: React.FC<AudioRecorderModalProps> = ({
       setTranscriptionText('');
       setTranscriptionStatus('none');
       setErrorMessage(null);
+      setPermissionDenied(false);
     } else {
       stopRecordingCleanup();
     }
@@ -122,6 +126,7 @@ export const AudioRecorderModal: React.FC<AudioRecorderModalProps> = ({
   const startRecording = async () => {
     try {
       setErrorMessage(null);
+      setPermissionDenied(false);
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         setErrorMessage('Tu navegador o dispositivo no soporta grabación de audio desde el micrófono.');
         return;
@@ -164,12 +169,19 @@ export const AudioRecorderModal: React.FC<AudioRecorderModalProps> = ({
     } catch (err: any) {
       console.error('Error accediendo al micrófono:', err);
       if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+        setPermissionDenied(true);
         setErrorMessage('Permiso denegado: Por favor habilita el acceso al micrófono en los ajustes de tu navegador para poder grabar.');
       } else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
         setErrorMessage('No se detectó ningún micrófono conectado en este dispositivo.');
       } else {
         setErrorMessage('Error al acceder al micrófono: ' + (err.message || 'Verifica los permisos'));
       }
+    }
+  };
+
+  const handleOpenMicrophoneSettings = () => {
+    if (!openKonnectAppSettings()) {
+      setErrorMessage('Abre los permisos del sitio en tu navegador y permite el acceso al micr�fono.');
     }
   };
 
@@ -332,7 +344,17 @@ export const AudioRecorderModal: React.FC<AudioRecorderModalProps> = ({
         {errorMessage && (
           <div className="px-6 py-2.5 bg-amber-950/60 border-b border-amber-800/60 text-amber-200 text-xs flex items-center gap-2">
             <AlertCircle className="w-4 h-4 text-amber-400 flex-shrink-0" />
-            <span>{errorMessage}</span>
+            <span className="flex-1">{errorMessage}</span>
+            {permissionDenied && (
+              <button
+                type="button"
+                onClick={handleOpenMicrophoneSettings}
+                className="shrink-0 inline-flex items-center gap-1 rounded-lg border border-amber-400/40 px-2 py-1 text-[11px] font-semibold text-amber-100 hover:bg-amber-400/10"
+              >
+                <Settings className="h-3 w-3" />
+                {isNativeKonnect() ? 'Abrir permisos' : 'Ver permisos'}
+              </button>
+            )}
           </div>
         )}
 

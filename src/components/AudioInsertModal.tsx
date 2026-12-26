@@ -15,12 +15,14 @@ import {
   Search,
   Loader2,
   AlertCircle,
-  Sparkles
+  Sparkles,
+  Settings
 } from 'lucide-react';
 import { Editor } from '@tiptap/react';
 import { r2Storage } from '../lib/r2Client';
 import { db } from '../lib/insforge';
 import { AppAttachment } from '../lib/types';
+import { isNativeKonnect, openKonnectAppSettings } from '../lib/microphone';
 
 interface AudioInsertModalProps {
   isOpen: boolean;
@@ -76,6 +78,7 @@ export const AudioInsertModal: React.FC<AudioInsertModalProps> = ({
 
   // --- GENERAL STATE ---
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [permissionDenied, setPermissionDenied] = useState(false);
 
   // --- REFS ---
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -114,6 +117,7 @@ export const AudioInsertModal: React.FC<AudioInsertModalProps> = ({
       setSelectedUploadFile(null);
       setUploadFilePreviewUrl(null);
       setErrorMessage(null);
+      setPermissionDenied(false);
       setIsPreviewPlaying(false);
       setPlayingLibraryAudioId(null);
       setIsUploading(false);
@@ -214,12 +218,19 @@ export const AudioInsertModal: React.FC<AudioInsertModalProps> = ({
     } catch (err: any) {
       console.error('Mic access error:', err);
       if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+        setPermissionDenied(true);
         setErrorMessage('Permiso denegado: Habilita el acceso al micrófono en tu navegador para grabar.');
       } else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
         setErrorMessage('No se encontró ningún micrófono conectado en este dispositivo.');
       } else {
         setErrorMessage('Error al acceder al micrófono: ' + (err.message || 'Verifica los permisos.'));
       }
+    }
+  };
+
+  const handleOpenMicrophoneSettings = () => {
+    if (!openKonnectAppSettings()) {
+      setErrorMessage('Abre los permisos del sitio en tu navegador y permite el acceso al micr�fono.');
     }
   };
 
@@ -569,7 +580,17 @@ export const AudioInsertModal: React.FC<AudioInsertModalProps> = ({
         {errorMessage && (
           <div className="mx-5 mt-4 p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-300 text-xs flex items-center gap-2">
             <AlertCircle className="w-4 h-4 shrink-0 text-red-400" />
-            <span>{errorMessage}</span>
+            <span className="flex-1">{errorMessage}</span>
+            {permissionDenied && (
+              <button
+                type="button"
+                onClick={handleOpenMicrophoneSettings}
+                className="shrink-0 inline-flex items-center gap-1 rounded-lg border border-red-300/40 px-2 py-1 text-[11px] font-semibold text-red-100 hover:bg-red-300/10"
+              >
+                <Settings className="h-3 w-3" />
+                {isNativeKonnect() ? 'Abrir permisos' : 'Ver permisos'}
+              </button>
+            )}
           </div>
         )}
 
