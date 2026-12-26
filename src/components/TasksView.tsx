@@ -722,7 +722,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
             /* ==================================================== */
             /* 6. VISTA TABLERO KANBAN HORIZONTAL EN MÓVIL Y DESKTOP */
             /* ==================================================== */
-            <div className="flex flex-row overflow-x-auto overflow-y-hidden gap-4 h-full min-h-[480px] pb-3 no-scrollbar items-start">
+            <div className="flex flex-row overflow-x-auto overflow-y-hidden gap-4 h-full min-h-[60dvh] sm:min-h-[480px] pb-3 no-scrollbar items-start snap-x snap-proximity">
               {columns.map((col) => {
                 const colTasks = filteredTasks.filter(t => t.status === col.id);
                 const isOver = dragOverColumn === col.id;
@@ -733,7 +733,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                     onDragOver={(e) => handleDragOver(e, col.id)}
                     onDragLeave={() => handleDragLeave(col.id)}
                     onDrop={(e) => handleDrop(e, col.id)}
-                    className={`flex flex-col bg-[#14141d] rounded-xl border transition-all duration-200 overflow-hidden flex-shrink-0 w-[85vw] sm:w-[320px] max-w-[340px] h-full ${
+                    className={`flex flex-col bg-[#14141d] rounded-xl border transition-all duration-200 overflow-hidden flex-shrink-0 w-[85vw] sm:w-[320px] max-w-[340px] h-full snap-start ${
                       isOver 
                         ? 'border-blue-400 bg-blue-950/20 shadow-lg shadow-blue-950/40' 
                         : `${col.border} hover:border-[#35354a]`
