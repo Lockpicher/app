@@ -370,6 +370,41 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
     }
   }, [currentUser?.id, isAuthChecking]);
 
+  // Keep the objects database in sync when another device creates or edits an entity.
+  // The app is intentionally refreshed on focus and at a low frequency only while
+  // the list is visible, so an open object editor is never overwritten mid-edit.
+  useEffect(() => {
+    if (!currentUser || isObjectPageOpen) return;
+
+    let refreshInFlight = false;
+    const refreshObjects = async () => {
+      if (refreshInFlight || document.visibilityState === 'hidden') return;
+      refreshInFlight = true;
+      try {
+        const freshObjects = await db.getObjects();
+        setObjects(freshObjects);
+      } catch (error) {
+        console.warn('No se pudieron sincronizar los objetos en segundo plano:', error);
+      } finally {
+        refreshInFlight = false;
+      }
+    };
+
+    const handleResume = () => {
+      if (document.visibilityState === 'visible') void refreshObjects();
+    };
+
+    window.addEventListener('focus', handleResume);
+    document.addEventListener('visibilitychange', handleResume);
+    const interval = window.setInterval(refreshObjects, 30000);
+
+    return () => {
+      window.removeEventListener('focus', handleResume);
+      document.removeEventListener('visibilitychange', handleResume);
+      window.clearInterval(interval);
+    };
+  }, [currentUser?.id, isObjectPageOpen]);
+
   // Global Drag & Drop listener across the entire app
   useEffect(() => {
     const handleDragEnter = (e: DragEvent) => {
