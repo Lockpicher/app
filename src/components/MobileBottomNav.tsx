@@ -65,6 +65,13 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   }, [isMenuOpen]);
 
   useEffect(() => {
+    if (isEditorOpen) {
+      setIsMenuOpen(false);
+      setShowAllOptions(false);
+    }
+  }, [isEditorOpen]);
+
+  useEffect(() => {
     if (!isMenuOpen) {
       setShowAllOptions(false);
       return;
@@ -107,6 +114,8 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   const isHomeActive = currentView === 'home';
   const isCalendarActive = currentView === 'calendar';
   const isTasksActive = currentView === 'tasks';
+
+  if (isEditorOpen) return null;
 
   // Creation options for Capacities-style "+" button (responsive grid)
   const createOptions: {
@@ -287,7 +296,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
 
       {/* Fixed Bottom Navigation Bar (64px + safe-area, 48px touch targets, 56px elevated FAB) */}
       <nav 
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#141419]/95 backdrop-blur-md border-t border-[#23232c] flex items-center justify-between px-3 shadow-2xl select-none"
+        className="konnect-bottom-nav lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#141419]/95 backdrop-blur-md border-t border-[#23232c] flex items-center justify-between px-3 shadow-2xl select-none"
         style={{
           paddingBottom: 'env(safe-area-inset-bottom, 0px)',
           height: 'calc(64px + env(safe-area-inset-bottom, 0px))'

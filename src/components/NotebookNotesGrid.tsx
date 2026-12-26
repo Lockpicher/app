@@ -351,7 +351,7 @@ export const NotebookNotesGrid: React.FC<NotebookNotesGridProps> = ({
         }
       }
     }
-    return Array.from(set);
+    return Array.from(set).sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base' }));
   }, [baseNotes]);
 
   // Counts for tabs
@@ -811,6 +811,7 @@ export const NotebookNotesGrid: React.FC<NotebookNotesGridProps> = ({
                 <button
                   key={tag}
                   onClick={() => setSelectedTag(selectedTag === tag ? null : tag)}
+                  aria-pressed={selectedTag === tag}
                   className={`px-2 py-0.5 rounded-full text-[10px] font-mono transition ${
                     selectedTag === tag 
                       ? 'bg-blue-600 text-white font-bold' 
@@ -820,6 +821,19 @@ export const NotebookNotesGrid: React.FC<NotebookNotesGridProps> = ({
                   #{tag}
                 </button>
               ))}
+              {availableTags.length > 5 && (
+                <select
+                  aria-label="Más etiquetas"
+                  value={selectedTag && !availableTags.slice(0, 5).includes(selectedTag) ? selectedTag : ''}
+                  onChange={event => setSelectedTag(event.target.value || null)}
+                  className="max-w-32 rounded-full border border-[#2b2b3d] bg-[#181824] px-2 py-0.5 text-[10px] text-gray-300 outline-none focus:border-blue-500"
+                >
+                  <option value="" className="bg-[#181824]">Más etiquetas…</option>
+                  {availableTags.slice(5).map(tag => (
+                    <option key={tag} value={tag} className="bg-[#181824]">#{tag}</option>
+                  ))}
+                </select>
+              )}
             </div>
           )}
         </div>

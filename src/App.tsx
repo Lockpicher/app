@@ -226,6 +226,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
   // Objects & Entities active filter & custom types
   const [activeObjectType, setActiveObjectType] = useState<string>('all');
   const [objectToOpenId, setObjectToOpenId] = useState<string | null>(null);
+  const [isObjectPageOpen, setIsObjectPageOpen] = useState(false);
   const [customObjectTypes, setCustomObjectTypes] = useState<ObjectTypeDefinition[]>([]);
 
   // Notebook creation modal from sidebar
@@ -275,6 +276,10 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
     }
   });
   const desktop = React.useSyncExternalStore(subscribeDesktop, isWideScreen);
+  const hideMobileNav = !desktop && (
+    isEditingNote || isEditingCanvas || isGlobalTaskModalOpen ||
+    ((currentView === 'objects' || currentView === 'para_resources') && isObjectPageOpen)
+  );
   useMobileViewport(!desktop);
   const Navigation = desktop ? DesktopSidebar : Sidebar;
   const StartPage = desktop ? DesktopHome : HomeView;
@@ -2018,6 +2023,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
       {/* Main Content Workspace */}
       <main 
         className="konnect-main flex-1 flex flex-col overflow-hidden min-h-0 min-w-0 relative"
+        data-hide-mobile-nav={hideMobileNav ? 'true' : undefined}
       >
         {desktop && <WorkspaceTabs account={currentUser.id} notes={publicNotes} projects={projects}
           active={isEditingNote && activeNote ? ('note:'+activeNote.id) as TabKey :
@@ -2408,6 +2414,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
                 attachments={attachments}
                 areas={areas}
                 links={links}
+                onObjectDetailOpenChange={setIsObjectPageOpen}
                 onAttachmentCreated={handleAttachmentCreated}
                 onAttachmentDeleted={handleAttachmentDeleted}
                 onCreateObject={handleCreateObject}
@@ -2480,6 +2487,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
                 attachments={attachments}
                 areas={areas}
                 links={links}
+                onObjectDetailOpenChange={setIsObjectPageOpen}
                 onAttachmentCreated={handleAttachmentCreated}
                 onAttachmentDeleted={handleAttachmentDeleted}
                 onCreateObject={handleCreateObject}
@@ -2573,7 +2581,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
           onOpenSearch={() => setIsQuickSwitcherOpen(true)}
           onOpenMore={() => setIsMobileMenuOpen(prev => !prev)}
           isMoreOpen={isMobileMenuOpen}
-          isEditorOpen={isEditingNote}
+          isEditorOpen={hideMobileNav}
         />
       </main>
 

@@ -65,6 +65,7 @@ interface ObjectsViewProps {
   areas?: AppArea[];
   onOpenNote?: (note: AppNote) => void;
   onNavigateToEntity?: (id: string, type: string) => void;
+  onObjectDetailOpenChange?: (isOpen: boolean) => void;
   activeType?: string;
   onSelectType?: (typeId: string) => void;
   customTypes?: ObjectTypeDefinition[];
@@ -86,6 +87,7 @@ export const ObjectsView: React.FC<ObjectsViewProps> = ({
   links = [],
   onOpenNote,
   onNavigateToEntity,
+  onObjectDetailOpenChange,
   activeType,
   onSelectType,
   customTypes: externalCustomTypes,
@@ -143,6 +145,10 @@ export const ObjectsView: React.FC<ObjectsViewProps> = ({
   const [isCreatingObject, setIsCreatingObject] = useState(false);
   const [isTypeBuilderOpen, setIsTypeBuilderOpen] = useState(false);
   const [selectedDetailObject, setSelectedDetailObject] = useState<AppObject | null>(null);
+
+  useEffect(() => {
+    onObjectDetailOpenChange?.(Boolean(selectedDetailObject));
+  }, [onObjectDetailOpenChange, selectedDetailObject]);
 
   // Custom object types from InsForge
   const [internalCustomTypes, setInternalCustomTypes] = useState<ObjectTypeDefinition[]>([]);
