@@ -397,6 +397,9 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
       }
       return '<p></p>';
     })(),
+    // Mobile notes open in a read-first mode. Editing (and the keyboard) is
+    // enabled only after the user explicitly taps Edit or the document.
+    editable: desktop,
     onSelectionUpdate: ({ editor: currentEditor }) => {
       const { from, to } = currentEditor.state.selection;
       lastSelectionRef.current = { from, to };
@@ -464,6 +467,20 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
       editor.off('blur', onBlur);
     };
   }, [editor]);
+
+  useEffect(() => {
+    if (!editor) return;
+    editor.setEditable(desktop || isEditorActive);
+  }, [editor, desktop, isEditorActive]);
+
+  const beginMobileEditing = () => {
+    if (desktop) return;
+    setIsEditorActive(true);
+    window.requestAnimationFrame(() => {
+      editor?.setEditable(true);
+      editor?.commands.focus('end');
+    });
+  };
 
   // AI Assistant Context Connection
   const { registerEditorBridge, setIsAIDrawerOpen } = useAI();
@@ -1167,6 +1184,17 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
 
           {/* Right: Permanent Actions (Desktop displays all; Mobile guarantees Guardar + Eliminar + Favorito) */}
           <div className="flex items-center gap-1.5 flex-shrink-0">
+            {!desktop && !isEditorActive && (
+              <button
+                type="button"
+                onClick={beginMobileEditing}
+                className="grid size-8 place-items-center rounded-lg text-blue-300 hover:bg-blue-500/15 hover:text-white"
+                title="Editar nota"
+                aria-label="Editar nota"
+              >
+                <Edit3 className="w-4 h-4" />
+              </button>
+            )}
             {desktop && editor && toggleZen && <EditorTools editor={editor} zen={zen} toggleZen={toggleZen}
               expanded={expanded} toggleExpanded={()=>setExpanded(v=>!v)} wide={wide} toggleWidth={()=>setWide(v=>!v)} />}
             {/* Desktop-only: Selectors inline */}
@@ -1208,7 +1236,7 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
               </div>
             </div>
 
-            <div ref={colorPicker} onKeyDown={event => {
+            <div ref={colorPicker} className={!desktop && !isEditorActive ? 'hidden' : ''} onKeyDown={event => {
               if (event.key !== 'Escape' || !colorOpen) return;
               event.stopPropagation();
               setColorOpen(false);
@@ -1253,6 +1281,7 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
             {/* Password Lock Toggle */}
             <button
               type="button"
+              hidden={!desktop && !isEditorActive}
               onClick={() => {
                 setShowPasswordBox(!showPasswordBox);
               }}
@@ -1268,6 +1297,7 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
             {/* Favorite Toggle */}
             <button
               type="button"
+              hidden={!desktop && !isEditorActive}
               onClick={async () => {
                 const nextFav = !isFavorite;
                 setIsFavorite(nextFav);
@@ -1287,6 +1317,7 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
             {/* Manual Save Button - Always visible, never hidden */}
             {onConvertToObject && <button
               type="button"
+              hidden={!desktop && !isEditorActive}
               onClick={() => void onConvertToObject(note)}
               className="flex items-center gap-1 px-2 sm:px-3 py-1.5 rounded-lg text-xs font-medium text-cyan-300 hover:text-cyan-200 bg-cyan-950/20 hover:bg-cyan-950/40 border border-cyan-900/40 transition active:scale-95"
               title="Convertir esta captura en un objeto permanente"
@@ -1297,6 +1328,7 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
             </button>}
             <button
               type="button"
+              hidden={!desktop && !isEditorActive}
               onClick={handleSave}
               disabled={saveStatus === 'saving' || isDeleting}
               className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-white rounded-lg text-xs font-semibold shadow-sm transition active:scale-95 ${
@@ -1316,6 +1348,7 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
             {/* Delete Button - Always visible next to Guardar */}
             <button
               type="button"
+              hidden={!desktop && !isEditorActive}
               onClick={handleDeleteClick}
               disabled={isDeleting || saveStatus === 'saving'}
               className="flex items-center gap-1 px-2 sm:px-3 py-1.5 rounded-lg text-xs font-medium text-red-400 hover:text-red-300 bg-red-950/20 hover:bg-red-950/40 border border-red-900/40 hover:border-red-800/60 transition active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
@@ -1329,7 +1362,7 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
         </div>
 
         {/* Tier 2: Mobile Metadata Bar (Cuaderno, Proyecto y Estado detallado en pantallas estrechas) */}
-        <div className={`${desktop && expanded ? 'writing-meta' : 'md:hidden'} px-3 py-1.5 bg-[#14141d] border-t border-[#1e1e2c] flex items-center justify-between gap-2 overflow-x-auto no-scrollbar text-xs`}>
+        <div className={`${desktop && expanded ? 'writing-meta' : (desktop ? 'md:hidden' : isEditorActive ? 'md:hidden' : 'hidden')} px-3 py-1.5 bg-[#14141d] border-t border-[#1e1e2c] flex items-center justify-between gap-2 overflow-x-auto no-scrollbar text-xs`}>
           {/* Mobile Notebook Selector */}
           <div className="flex items-center gap-1.5 bg-[#191925] px-2 py-1 rounded-md border border-[#2b2b3e] flex-1 min-w-[130px]">
             <Book className="w-3 h-3 text-blue-400 flex-shrink-0" />
@@ -1810,7 +1843,7 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
             {/* Note Title and save indicator inside the document column */}
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-3 flex-wrap">
-                <input
+                {desktop || isEditorActive ? <input
                   type="text"
                   value={title}
                   onChange={(e) => {
@@ -1819,10 +1852,14 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
                   }}
                   placeholder="Título de la nota..."
                   className="flex-1 bg-transparent text-2xl sm:text-3xl font-extrabold text-white outline-none placeholder-gray-600 font-sans tracking-tight leading-tight min-w-[200px]"
-                />
+                /> : (
+                  <button type="button" onClick={beginMobileEditing} className="flex-1 text-left text-2xl sm:text-3xl font-extrabold text-white font-sans tracking-tight leading-tight min-w-[200px]">
+                    {title || 'Nota sin título'}
+                  </button>
+                )}
 
                 {/* Inline Save Status indicator right by the title */}
-                <div className="flex items-center gap-2">
+                <div className={`${!desktop && !isEditorActive ? 'hidden' : 'flex'} items-center gap-2`}>
                   {saveStatus === 'saved' && (
                     <span className="flex items-center gap-1.5 text-xs font-mono text-emerald-400 bg-emerald-950/40 px-2.5 py-1 rounded-full border border-emerald-800/40">
                       <Check className="w-3.5 h-3.5" />
@@ -1871,11 +1908,13 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
                 }
               }}
               onClick={() => {
-                if (editor && !editor.isFocused) {
-                  editor.commands.focus('end');
+                if (!desktop && !isEditorActive) {
+                  beginMobileEditing();
+                  return;
                 }
+                if (editor && !editor.isFocused) editor.commands.focus('end');
               }}
-              className="w-full min-h-[450px] text-gray-100 cursor-text pb-6"
+              className={`w-full min-h-[450px] text-gray-100 ${!desktop && !isEditorActive ? 'cursor-pointer' : 'cursor-text'} pb-6`}
             >
               {desktop && editor && <SelectionTools editor={editor}/>}
               <EditorContent editor={editor} className="outline-none" />
@@ -1884,7 +1923,7 @@ export const RichNoteEditor: React.FC<RichNoteEditorProps> = ({
             {desktop && <button className="writing-details" aria-expanded={details} onClick={()=>setDetails(!details)}>
               {details?'Ocultar propiedades':'Propiedades y conexiones'} · {noteLinks.incoming.length+noteLinks.outgoing.length}
             </button>}
-            {(!desktop || details) && <>
+            {(desktop ? details : showMobilePanels) && <>
             {/* Backlinks and outgoing note references */}
             <section className="mb-4 rounded-2xl border border-[#2b2b3e] bg-[#14141f] p-3 sm:p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
