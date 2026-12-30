@@ -23,6 +23,7 @@ import { getCoverById } from '../lib/covers';
 import { isNotebookUnlocked, unlockNotebookSession, verifyPassword } from '../lib/security';
 import { NotebookModal } from './NotebookModal';
 import { PasswordUnlockModal } from './PasswordUnlockModal';
+import { r2Storage } from '../lib/r2Client';
 
 type SortOption = 'recent' | 'name' | 'notes_count';
 
@@ -247,19 +248,29 @@ export const NotebooksView: React.FC<NotebooksViewProps> = ({
               const count = noteCounts.get(nb.id) || 0;
               const preset = getCoverById(nb.cover_url);
               const isMenuOpen = activeMenuId === nb.id;
+              // When a notebook has no custom cover, use the latest note image
+              // as a visual cover (Zoho-style) before falling back to the preset.
+              const noteCover = nb.cover_type !== 'color'
+                ? notes
+                    .filter(note => note.notebook_id === nb.id && !note.is_archived && note.thumbnail_url)
+                    .sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime())[0]?.thumbnail_url
+                : undefined;
+              const coverImage = nb.cover_type === 'custom' && nb.cover_url
+                ? nb.cover_url
+                : noteCover ? (r2Storage.getNativeThumbnailUrl(noteCover) || noteCover) : null;
 
               return (
                 <div
                   key={nb.id}
                   onClick={() => handleNotebookClick(nb)}
-                  className="flex flex-col items-center group cursor-pointer text-center relative"
+                  className="flex flex-col items-center group cursor-pointer text-center relative min-w-0"
                 >
                   {/* Visual 3:4 Cover Card */}
-                  <div className="w-full max-w-[210px] aspect-[3/4] rounded-2xl shadow-md group-hover:shadow-2xl relative overflow-hidden transition-all duration-300 transform group-hover:-translate-y-1.5 border border-white/10 group-hover:border-blue-500/50 bg-[#1c1c2a] flex-shrink-0">
+                  <div className="w-full max-w-[220px] aspect-[4/5] rounded-[18px] shadow-md group-hover:shadow-2xl relative overflow-hidden transition-all duration-300 transform group-hover:-translate-y-1 border border-white/10 group-hover:border-blue-500/50 bg-[#1c1c2a] flex-shrink-0">
                     {/* Cover Surface: custom image, solid color, or preset pattern */}
-                    {nb.cover_type === 'custom' && nb.cover_url ? (
+                    {coverImage ? (
                       <img
-                        src={nb.cover_url}
+                        src={coverImage}
                         alt={nb.name}
                         className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                         loading="lazy"
@@ -277,7 +288,7 @@ export const NotebooksView: React.FC<NotebooksViewProps> = ({
                     )}
 
                     {/* Gradient overlay on bottom for contrast */}
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/20 pointer-events-none" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-transparent pointer-events-none" />
 
                     {/* Primary Badge */}
                     {nb.is_default && (
@@ -363,7 +374,7 @@ export const NotebooksView: React.FC<NotebooksViewProps> = ({
                   </div>
 
                   {/* Clean Content Information Below Cover */}
-                  <div className="mt-2.5 w-full max-w-[210px] flex flex-col items-center">
+                  <div className="mt-2.5 w-full max-w-[220px] flex flex-col items-center px-1">
                     {/* Notebook Name */}
                     <h3 className="text-sm font-semibold text-gray-100 group-hover:text-blue-400 transition-colors line-clamp-1 leading-snug">
                       {nb.name}
@@ -371,7 +382,7 @@ export const NotebooksView: React.FC<NotebooksViewProps> = ({
 
                     {/* Description */}
                     {nb.description ? (
-                      <p className="text-[11px] text-gray-400 line-clamp-1 mt-0.5 leading-relaxed">
+                      <p className="hidden sm:block text-[11px] text-gray-400 line-clamp-1 mt-0.5 leading-relaxed">
                         {nb.description}
                       </p>
                     ) : null}
