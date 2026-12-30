@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { R2Image } from './R2Image';
 import { 
   Book, 
   Plus, 
@@ -269,8 +270,7 @@ export const NotebooksView: React.FC<NotebooksViewProps> = ({
                   <div className="w-full max-w-[220px] aspect-[4/5] rounded-[18px] shadow-md group-hover:shadow-2xl relative overflow-hidden transition-all duration-300 transform group-hover:-translate-y-1 border border-white/10 group-hover:border-blue-500/50 bg-[#1c1c2a] flex-shrink-0">
                     {/* Cover Surface: custom image, solid color, or preset pattern */}
                     {coverImage ? (
-                      <img
-                        src={coverImage}
+                      <R2Image source={coverImage}
                         alt={nb.name}
                         className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                         loading="lazy"
