@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { AppHabit, AppHabitLog, HabitLogStatus } from '../lib/types';
 import { useTheme } from '../lib/themeContext';
+import { HealthTrackerView } from './HealthTrackerView';
 
 interface HabitsViewProps {
   habits: AppHabit[];
@@ -409,6 +410,8 @@ export const HabitsView: React.FC<HabitsViewProps> = ({
 
       {/* Main Content Area */}
       <div className="p-4 sm:p-8 space-y-6 max-w-7xl mx-auto w-full">
+
+        <HealthTrackerView />
 
         {/* Global Stats Cards */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
