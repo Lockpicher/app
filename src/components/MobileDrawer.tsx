@@ -76,7 +76,7 @@ export const MobileDrawer: React.FC<MobileDrawerProps> = ({
   onSelectObjectType,
   counts
 }) => {
-  const { theme, toggleTheme } = useTheme();
+  const { theme, preference, toggleTheme, setTheme } = useTheme();
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
 
   useEffect(() => {
@@ -282,7 +282,7 @@ export const MobileDrawer: React.FC<MobileDrawerProps> = ({
                 ) : (
                   <Moon className="w-5 h-5 text-indigo-400 flex-shrink-0" />
                 )}
-                <span>Tema: {theme === 'dark' ? 'Oscuro' : 'Claro'}</span>
+                <span>Tema: {preference === 'black' ? 'Negro OLED' : theme === 'dark' ? 'Oscuro' : 'Claro'}</span>
               </span>
               <span className="text-xs text-blue-400 font-medium">Cambiar</span>
             </button>

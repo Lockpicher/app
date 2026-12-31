@@ -26,6 +26,20 @@
   }
 }
 
+/* Apple-inspired surfaces */
+html.light body, html.light main { background-color: #f5f5f7 !important; }
+html.light input, html.light textarea, html.light select { border-color: #d2d2d7; }
+html.oled, html.oled body { --bg-primary: #000000; --text-primary: #f5f5f7; background-color: #000000 !important; color: #f5f5f7 !important; }
+html.oled main, html.oled aside, html.oled header, html.oled nav, html.oled .bg-obsidian-bg { background-color: #000000 !important; border-color: #1c1c1e !important; }
+html.oled .text-gray-500 { color: #636366 !important; }
+html.oled .text-gray-400 { color: #98989d !important; }
+html.oled .text-gray-300 { color: #aeaeb2 !important; }
+html.oled .bg-white\/\[0\.03\] { background-color: #0b0b0d !important; }
+html.oled .bg-white\/\[0\.05\] { background-color: #101012 !important; }
+html.oled .border-white\/10 { border-color: #1c1c1e !important; }
+html.oled .shadow-xl, html.oled .shadow-2xl { box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55) !important; }
+::selection { background: rgba(0, 122, 255, 0.28); }
+
 /* Light Mode Overrides for Global Theme Switcher */
 html.light,
 html.light body {

@@ -2,16 +2,16 @@
   box-sizing: border-box;
 }
 .kd {
-  --bg: #101115;
-  --side: #15161b;
-  --card: #191a20;
-  --high: #23242c;
-  --line: #2b2c35;
+  --bg: #0f1012;
+  --side: #151619;
+  --card: #1b1c20;
+  --high: #25262b;
+  --line: #303136;
   --text: #f5f4fa;
   --muted: #a2a3b4;
   --accent: #b8a3ff;
-  --soft: #30284c;
-  --purple: #7050da;
+  --soft: #2b2347;
+  --purple: #7c5ce6;
   --green: #70d3b2;
   --orange: #f8bc80;
   --width: 244px;
@@ -29,11 +29,11 @@
   letter-spacing: -0.15px;
 }
 html.light .kd {
-  --bg: #f8f8fc;
-  --side: #f1f1f7;
+  --bg: #f5f5f7;
+  --side: #ffffff;
   --card: white;
-  --high: #eaeaf2;
-  --line: #e2e2ec;
+  --high: #e5e5ea;
+  --line: #d2d2d7;
   --text: #222330;
   --muted: #646576;
   --accent: #6943cb;
@@ -41,6 +41,8 @@ html.light .kd {
   --green: #0c785e;
   --orange: #9d5017;
   color-scheme: light;
+}
+html.oled .kd { --bg: #000000; --side: #000000; --card: #0b0b0d; --high: #1c1c1e; --line: #2c2c2e; --text: #f5f5f7; --muted: #98989d; --accent: #bf9cff; --soft: #211b35; --purple: #8b6cf0; color-scheme: dark;
 }
 .kd.dense {
   --row: 30px;

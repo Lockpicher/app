@@ -531,9 +531,9 @@ function Customize({ close }: { close: () => void }) {
       <div className="between">
         <b>Apariencia</b>
         <div>
-          {(['dark', 'light', 'system'] as const).map((v, i) => (
+          {(['dark', 'light', 'black', 'system'] as const).map((v, i) => (
             <button key={v} className={v === preference ? 'on' : ''} onClick={() => setTheme(v)}>
-              {['Oscuro', 'Claro', 'Sistema'][i]}
+              {['Oscuro', 'Claro', 'Negro OLED', 'Sistema'][i]}
             </button>
           ))}
         </div>

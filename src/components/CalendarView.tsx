@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
 import { 
   ChevronLeft, 
   ChevronRight, 
@@ -14,7 +14,6 @@ import {
   Filter,
   X,
   Flame,
-  Dumbbell,
   AlertCircle,
   Sparkles,
   CalendarDays,
@@ -40,13 +39,6 @@ export interface CalendarHabitOccurrence {
   habit: AppHabit;
   dateKey: string;
   status: HabitLogStatus | 'none';
-}
-
-export interface CalendarExerciseOccurrence {
-  id: string;
-  dateKey: string;
-  title: string;
-  exercises: string[];
 }
 
 interface CalendarViewProps {
@@ -92,20 +84,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const [showNotes, setShowNotes] = useState(true);
   const [showProjects, setShowProjects] = useState(true);
   const [showHabits, setShowHabits] = useState(true);
-  const [showExercises, setShowExercises] = useState(true);
-  const [exerciseRoutines, setExerciseRoutines] = useState<Array<{ id: string; day: number; name: string }>>([]);
-
-  // Las rutinas de Salud y rendimiento se guardan localmente para funcionar
-  // sin conexión. Se leen aquí para proyectarlas en el calendario central.
-  useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem('konnect-health-tracker-v2');
-      const parsed = raw ? JSON.parse(raw) : null;
-      setExerciseRoutines((parsed?.exercises || []).map((exercise: { id: string; day: number; name: string }) => ({ id: exercise.id, day: exercise.day, name: exercise.name })));
-    } catch {
-      setExerciseRoutines([]);
-    }
-  }, []);
 
   // Drag & drop state
   const [draggedItem, setDraggedItem] = useState<{ id: string; type: 'task' | 'reminder' | 'note' } | null>(null);
@@ -169,12 +147,11 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
       projects: AppProject[];
       birthdays: CalendarBirthdayItem[];
       habits: CalendarHabitOccurrence[];
-      exercises: CalendarExerciseOccurrence[];
     }>();
 
     const getBucket = (dateKey: string) => {
       if (!map.has(dateKey)) {
-        map.set(dateKey, { tasks: [], reminders: [], notes: [], projects: [], birthdays: [], habits: [], exercises: [] });
+        map.set(dateKey, { tasks: [], reminders: [], notes: [], projects: [], birthdays: [], habits: [] });
       }
       return map.get(dateKey)!;
     };
@@ -259,29 +236,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
       }
     }
 
-    // Project exercise routines on their configured weekday. A single chip is
-    // created per day so a routine with many exercises does not overcrowd it.
-    if (showExercises && exerciseRoutines.length > 0) {
-      const baseYear = currentDate.getFullYear();
-      const baseMonth = currentDate.getMonth();
-      const firstOfMonth = new Date(baseYear, baseMonth, 1);
-      const startScan = new Date(firstOfMonth);
-      startScan.setDate(startScan.getDate() - 10);
-      const endScan = new Date(baseYear, baseMonth + 1, 15);
-      for (let cur = new Date(startScan); cur <= endScan; cur.setDate(cur.getDate() + 1)) {
-        const isoDay = cur.getDay() === 0 ? 7 : cur.getDay();
-        const scheduled = exerciseRoutines.filter(exercise => exercise.day === isoDay);
-        if (!scheduled.length) continue;
-        const dateKey = cur.toISOString().split('T')[0];
-        getBucket(dateKey).exercises.push({
-          id: `exercise-${dateKey}`,
-          dateKey,
-          title: 'Entrenamiento',
-          exercises: scheduled.map(exercise => exercise.name)
-        });
-      }
-    }
-
     // Integrate Contact Birthdays with Annual Recurrence (without duplicating records)
     const currentYear = currentDate.getFullYear();
     const years = [currentYear - 1, currentYear, currentYear + 1];
@@ -309,7 +263,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     });
 
     return map;
-  }, [tasks, reminders, notes, projects, objects, habits, habitLogs, exerciseRoutines, showTasks, showReminders, showNotes, showProjects, showHabits, showExercises, currentDate]);
+  }, [tasks, reminders, notes, projects, objects, habits, habitLogs, showTasks, showReminders, showNotes, showProjects, showHabits, currentDate]);
 
   // Unscheduled tasks (Bandeja de pendientes sin fecha)
   const unscheduledTasks = useMemo(() => {
@@ -599,16 +553,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               <span>Hábitos ({habits.length})</span>
             </button>
             <button
-              onClick={() => setShowExercises(!showExercises)}
-              className={`flex items-center gap-1 px-2 py-1 rounded-lg transition text-[11px] ${
-                showExercises ? 'text-emerald-300 font-medium' : 'text-gray-500'
-              }`}
-              title="Mostrar u ocultar rutinas de entrenamiento"
-            >
-              <Dumbbell className="w-3 h-3" />
-              <span>Rutinas ({exerciseRoutines.length ? 1 : 0})</span>
-            </button>
-            <button
               onClick={() => setShowTasks(!showTasks)}
               className={`flex items-center gap-1 px-2 py-1 rounded-lg transition text-[11px] ${
                 showTasks ? 'text-blue-300 font-medium' : 'text-gray-500'
@@ -852,18 +796,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                           </div>
                         ))}
 
-                        {/* Rutinas de Salud y rendimiento */}
-                        {dayItems?.exercises.map(exercise => (
-                          <div
-                            key={exercise.id}
-                            className="px-1.5 py-0.5 rounded text-[10px] font-medium truncate flex items-center gap-1 border bg-emerald-950/50 text-emerald-300 border-emerald-700/50"
-                            title={`${exercise.title}: ${exercise.exercises.join(', ')}`}
-                          >
-                            <Dumbbell className="w-2.5 h-2.5 flex-shrink-0" />
-                            <span className="truncate">{exercise.title}</span>
-                          </div>
-                        ))}
-
                         {/* Tasks */}
                         {dayItems?.tasks.slice(0, 3).map(task => (
                           <div
@@ -1061,21 +993,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                               </div>
                             ))}
                           </div>
-                        </div>
-                      )}
-
-                      {dayItems.exercises.length > 0 && (
-                        <div className="space-y-1.5">
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-300 flex items-center gap-1">
-                            <Dumbbell className="w-3 h-3" />
-                            Rutina de entrenamiento
-                          </span>
-                          {dayItems.exercises.map(exercise => (
-                            <div key={exercise.id} className="p-3 rounded-xl border border-emerald-700/40 bg-emerald-950/20">
-                              <p className="text-xs font-semibold text-emerald-200">{exercise.title}</p>
-                              <p className="mt-1 text-[11px] text-gray-400">{exercise.exercises.join(' · ')}</p>
-                            </div>
-                          ))}
                         </div>
                       )}
 

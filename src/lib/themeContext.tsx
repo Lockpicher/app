@@ -1,12 +1,12 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 
 export type ThemeMode = 'dark' | 'light';
-type Preference = ThemeMode | 'system';
+export type ThemePreference = ThemeMode | 'black' | 'system';
 interface ThemeContextType {
   theme: ThemeMode;
-  preference: Preference;
+  preference: ThemePreference;
   toggleTheme: () => void;
-  setTheme: (theme: Preference) => void;
+  setTheme: (theme: ThemePreference) => void;
 }
 const ThemeContext = createContext<ThemeContextType>({
   theme: 'dark',
@@ -16,10 +16,10 @@ const ThemeContext = createContext<ThemeContextType>({
 });
 const key = 'segundo_cerebro_theme';
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [preference, setTheme] = useState<Preference>(() => {
+  const [preference, setTheme] = useState<ThemePreference>(() => {
     try {
       const saved = localStorage.getItem(key);
-      if (saved === 'light' || saved === 'system') return saved;
+      if (saved === 'light' || saved === 'dark' || saved === 'black' || saved === 'system') return saved;
     } catch {}
     return 'dark';
   });
@@ -30,17 +30,18 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     query.addEventListener('change', changed);
     return () => query.removeEventListener('change', changed);
   }, []);
-  const theme = preference === 'system' ? (system ? 'light' : 'dark') : preference;
+  const theme: ThemeMode = preference === 'system' ? (system ? 'light' : 'dark') : preference === 'black' ? 'dark' : preference;
   useEffect(() => {
     const root = document.documentElement;
     root.classList.toggle('light', theme === 'light');
     root.classList.toggle('dark', theme === 'dark');
+    root.classList.toggle('oled', preference === 'black');
     root.style.colorScheme = theme;
     try {
       localStorage.setItem(key, preference);
     } catch {}
   }, [theme, preference]);
-  const toggleTheme = () => setTheme(theme === 'dark' ? 'light' : 'dark');
+  const toggleTheme = () => setTheme(preference === 'light' ? 'dark' : preference === 'dark' ? 'black' : 'light');
   return (
     <ThemeContext.Provider value={{ theme, preference, toggleTheme, setTheme }}>
       {children}
