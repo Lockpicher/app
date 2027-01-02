@@ -492,7 +492,7 @@ export interface PlaceProperties {
   [key: string]: any;
 }
 
-export type InteractionType = 'meeting' | 'call' | 'message' | 'email' | 'event' | 'note' | 'other';
+export type InteractionType = 'meeting' | 'call' | 'message' | 'email' | 'event' | 'note' | 'visit' | 'purchase' | 'meal' | 'change' | 'file' | 'other';
 
 export interface PersonInteraction {
   id: string;

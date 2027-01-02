@@ -427,9 +427,7 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
   // Load links and interactions
   useEffect(() => {
     loadLinks();
-    if (object.object_type === 'person' || object.object_type === 'company' || object.object_type === 'meeting') {
-      loadInteractions();
-    }
+    loadInteractions();
   }, [object.id]);
 
   const loadLinks = async () => {
@@ -686,6 +684,72 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
     });
     return Array.from(groups.entries());
   }, [outgoingLinks]);
+  const relationOptions = useMemo(() => {
+    const common = [
+      { id: 'related', label: 'Relacionado con' },
+      { id: 'parent', label: 'Pertenece a / Padre' },
+      { id: 'child', label: 'Contiene / Hijo' },
+      { id: 'part_of', label: 'Parte de' },
+    ];
+    if (object.object_type === 'person') return [
+      { id: 'friend', label: 'Amigo o conocido' },
+      { id: 'family', label: 'Familia' },
+      { id: 'partner', label: 'Pareja' },
+      { id: 'colleague', label: 'Colega o colaborador' },
+      { id: 'client', label: 'Cliente' },
+      { id: 'mentor', label: 'Mentor o asesor' },
+      ...common,
+    ];
+    if (object.object_type === 'book') return [
+      { id: 'author', label: 'Autor de' },
+      { id: 'source', label: 'Fuente de' },
+      { id: 'inspired_by', label: 'Inspirado en' },
+      ...common,
+    ];
+    if (object.object_type === 'course') return [
+      { id: 'instructor', label: 'Instructor' },
+      { id: 'platform', label: 'Plataforma' },
+      { id: 'used_in', label: 'Usado en' },
+      ...common,
+    ];
+    if (object.object_type === 'place') return [
+      { id: 'visited_with', label: 'Visitado con' },
+      { id: 'located_in', label: 'Ubicado en' },
+      { id: 'favorite', label: 'Lugar favorito' },
+      ...common,
+    ];
+    if (object.object_type === 'project') return [
+      { id: 'client', label: 'Cliente' },
+      { id: 'collaborator', label: 'Colaborador' },
+      { id: 'uses', label: 'Utiliza' },
+      ...common,
+    ];
+    return [
+      { id: 'source', label: 'Fuente de' },
+      { id: 'used_in', label: 'Usado en' },
+      ...common,
+    ];
+  }, [object.object_type]);
+
+  const timelineLabel = object.object_type === 'person'
+    ? 'Cronología de contacto'
+    : `Cronología de ${effectiveTypeDef.name.toLowerCase()}`;
+
+  const interactionLabels: Record<string, string> = {
+    meeting: 'Reunión',
+    call: 'Llamada',
+    email: 'Correo',
+    message: 'Mensaje',
+    event: 'Evento',
+    note: 'Nota',
+    visit: 'Visita',
+    purchase: 'Compra',
+    meal: 'Comida',
+    change: 'Cambio',
+    file: 'Archivo',
+    other: 'Actividad',
+  };
+
 
   const typeColor = effectiveTypeDef.color || '#3b82f6';
 
@@ -1540,7 +1604,7 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
                 <div className="flex items-center justify-between">
                   <h4 className="text-xs font-bold uppercase tracking-wider text-gray-400 flex items-center gap-1.5">
                     <Clock className="w-3.5 h-3.5 text-amber-400" />
-                    <span>Línea de tiempo de interacciones</span>
+                    <span>{timelineLabel}</span>
                   </h4>
                   <button
                     type="button"
@@ -1566,7 +1630,13 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
                         <option value="email">Correo</option>
                         <option value="message">Mensaje</option>
                         <option value="event">Evento</option>
+                        <option value="visit">Visita</option>
+                        <option value="purchase">Compra</option>
+                        <option value="meal">Comida</option>
+                        <option value="change">Cambio importante</option>
+                        <option value="file">Archivo</option>
                         <option value="note">Nota rápida</option>
+                        <option value="other">Otra actividad</option>
                       </select>
                       <button
                         type="button"
@@ -1581,14 +1651,14 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
                       type="text"
                       value={interactionSummary}
                       onChange={(e) => setInteractionSummary(e.target.value)}
-                      placeholder="Resumen o tema de la interacción..."
+                      placeholder="Resumen o título de la actividad..."
                       className="w-full bg-[#121217] border border-[#2b2b3e] rounded-lg px-3 py-1.5 text-xs text-white outline-none"
                     />
 
                     <textarea
                       value={interactionNotes}
                       onChange={(e) => setInteractionNotes(e.target.value)}
-                      placeholder="Acuerdos o notas detalladas..."
+                      placeholder="Detalles, acuerdos u observaciones..."
                       rows={2}
                       className="w-full bg-[#121217] border border-[#2b2b3e] rounded-lg px-3 py-1.5 text-xs text-gray-300 outline-none resize-none"
                     />
@@ -1598,7 +1668,7 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
                         type="submit"
                         className="px-3 py-1.5 rounded-lg text-xs font-semibold text-white bg-amber-600 hover:bg-amber-500 transition"
                       >
-                        Guardar Interacción
+                        Guardar actividad
                       </button>
                     </div>
                   </form>
@@ -1607,7 +1677,7 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
                 {/* List of interactions */}
                 {interactions.length === 0 ? (
                   <p className="text-xs text-gray-500 py-3 pl-3 border-l-2 border-[#232334]">
-                    Sin interacciones registradas aún.{' '}
+                    Aún no hay actividades registradas.{' '}
                     <button 
                       type="button" 
                       onClick={() => setIsAddingInteraction(true)} 
@@ -1621,7 +1691,10 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
                     {interactions.map(it => (
                       <div key={it.id} className="p-2.5 rounded-xl bg-[#161622] border border-[#222234] space-y-1">
                         <div className="flex items-center justify-between text-xs">
-                          <span className="font-semibold text-gray-200">{it.summary}</span>
+                          <div className="min-w-0 flex items-center gap-2">
+                            <span className="font-semibold text-gray-200 truncate">{it.summary}</span>
+                            <span className="shrink-0 rounded-md bg-[#242436] px-1.5 py-0.5 text-[10px] text-gray-400">{interactionLabels[it.type] || 'Actividad'}</span>
+                          </div>
                           <span className="text-[11px] text-gray-500">
                             {new Date(it.date).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
                           </span>
@@ -1976,6 +2049,7 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
         customTypes={customTypes}
         currentEntityId={object.id}
         currentEntityType="object"
+        relationOptions={relationOptions}
         title={`Vincular con ${title || 'este objeto'}`}
       />
 

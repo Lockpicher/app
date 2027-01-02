@@ -62,6 +62,7 @@ interface UniversalLinkSelectorModalProps {
   title?: string;
   initialQuery?: string;
   defaultRelationLabel?: string;
+  relationOptions?: Array<{ id: string; label: string }>;
 }
 
 export const UniversalLinkSelectorModal: React.FC<UniversalLinkSelectorModalProps> = ({
@@ -79,7 +80,18 @@ export const UniversalLinkSelectorModal: React.FC<UniversalLinkSelectorModalProp
   currentEntityType,
   title = 'Vincular elemento',
   initialQuery = '',
-  defaultRelationLabel = 'related'
+  defaultRelationLabel = 'related',
+  relationOptions = [
+    { id: 'related', label: 'Relacionado con' },
+    { id: 'parent', label: 'Pertenece a / Padre' },
+    { id: 'child', label: 'Contiene / Hijo' },
+    { id: 'friend', label: 'Amigo o conocido' },
+    { id: 'colleague', label: 'Colega o colaborador' },
+    { id: 'source', label: 'Fuente de' },
+    { id: 'author', label: 'Autor de' },
+    { id: 'part_of', label: 'Parte de' },
+    { id: 'used_in', label: 'Usado en' },
+  ]
 }) => {
   const [query, setQuery] = useState(initialQuery);
   const [selectedRelation, setSelectedRelation] = useState<string>(defaultRelationLabel);
@@ -407,6 +419,17 @@ export const UniversalLinkSelectorModal: React.FC<UniversalLinkSelectorModalProp
                 ✕
               </button>
             )}
+          </div>
+          <div className="mt-2 flex items-center gap-2">
+            <label htmlFor="universal-link-relation" className="text-[11px] text-gray-500 whitespace-nowrap">Tipo de vínculo</label>
+            <select
+              id="universal-link-relation"
+              value={selectedRelation}
+              onChange={event => setSelectedRelation(event.target.value)}
+              className="min-w-0 flex-1 rounded-lg border border-[#2f2f44] bg-[#1c1c2a] px-2 py-1.5 text-[11px] text-gray-300 outline-none focus:border-blue-500/70"
+            >
+              {relationOptions.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
+            </select>
           </div>
         </div>
 
