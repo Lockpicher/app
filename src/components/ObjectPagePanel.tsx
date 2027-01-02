@@ -755,17 +755,17 @@ export const ObjectPagePanel: React.FC<ObjectPagePanelProps> = ({
 
   return (
     <div 
-      className="fixed inset-0 z-40 bg-black/80 backdrop-blur-sm flex justify-end animate-in fade-in duration-150"
+      className="fixed inset-0 z-40 bg-black/80 backdrop-blur-sm flex items-center justify-center p-0 lg:p-5 animate-in fade-in duration-150"
       role="dialog"
       aria-modal="true"
       aria-label={`Página de ${title}`}
     >
       {/* Backdrop */}
-      <div className="hidden lg:block absolute inset-0 cursor-pointer" onClick={onClose} />
+      <div className="absolute inset-0 cursor-pointer" onClick={onClose} />
 
       {/* Main Panel Container: Fullscreen on mobile, 85vw/90vw split on desktop */}
       <div 
-        className={`relative w-full ${isExpanded ? 'lg:w-full' : 'lg:w-[88vw] 2xl:w-[82vw]'} h-full bg-[#121217] border-l border-[#242436] flex flex-col shadow-2xl overflow-hidden select-none transition-[width] duration-200`}
+        className={`relative w-full ${isExpanded ? 'lg:w-[96vw] lg:max-w-[1600px]' : 'lg:w-[92vw] lg:max-w-[1320px]'} h-full lg:h-[94vh] lg:max-h-[94vh] bg-[#121217] border border-[#242436] lg:rounded-2xl flex flex-col shadow-2xl overflow-hidden select-none transition-[width,height] duration-200`}
         style={{
           paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 8px)'
         }}
