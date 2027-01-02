@@ -114,7 +114,7 @@ export const JournalView: React.FC<JournalViewProps> = ({ notes, onOpenNote, onC
     setCreating(true);
     try {
       await onCreateNote({
-        title: `Diario � ${dateLabel(date, true)}`,
+        title: `Diario · ${dateLabel(date, true)}`,
         category: 'Diario',
         note_type: 'text',
         properties: { daily_date: date, journal_entry: true },
@@ -139,7 +139,7 @@ export const JournalView: React.FC<JournalViewProps> = ({ notes, onOpenNote, onC
               <BookOpen className="h-4 w-4" /> Diario
             </div>
             <h1 className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">Tu espacio para pensar</h1>
-            <p className="mt-1 max-w-2xl text-sm text-slate-400">Escribe una entrada diaria, guarda el contexto y vuelve a encontrarlo por fecha, texto o v�nculo.</p>
+            <p className="mt-1 max-w-2xl text-sm text-slate-400">Escribe una entrada diaria, guarda el contexto y vuelve a encontrarlo por fecha, texto o vínculo.</p>
           </div>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => void createEntry(today)} disabled={creating} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-violet-500 px-4 text-sm font-semibold text-white shadow-lg shadow-violet-500/20 transition hover:bg-violet-400 disabled:opacity-60">
@@ -152,10 +152,10 @@ export const JournalView: React.FC<JournalViewProps> = ({ notes, onOpenNote, onC
         <div className="flex flex-col gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:flex-row sm:items-center">
           <div className="relative min-w-0 flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
-            <input value={query} onChange={event => setQuery(event.target.value)} placeholder="Buscar por fecha, texto, idea o etiqueta." className="h-10 w-full rounded-xl border border-white/10 bg-black/10 pl-9 pr-3 text-sm text-white outline-none placeholder:text-slate-500 focus:border-violet-400/60" />
+            <input value={query} onChange={event => setQuery(event.target.value)} placeholder="Buscar por fecha, texto, idea o etiqueta…" className="h-10 w-full rounded-xl border border-white/10 bg-black/10 pl-9 pr-3 text-sm text-white outline-none placeholder:text-slate-500 focus:border-violet-400/60" />
           </div>
           <select value={range} onChange={event => setRange(event.target.value as JournalRange)} className="h-10 rounded-xl border border-white/10 bg-[#171722] px-3 text-sm text-slate-200 outline-none focus:border-violet-400/60">
-            <option value="all">Todas las entradas</option><option value="today">Hoy</option><option value="week">�ltimos 7 d�as</option><option value="month">Este mes</option>
+            <option value="all">Todas las entradas</option><option value="today">Hoy</option><option value="week">Últimos 7 días</option><option value="month">Este mes</option>
           </select>
           <span className="px-1 text-xs text-slate-500">{visibleNotes.length} {visibleNotes.length === 1 ? 'entrada' : 'entradas'}</span>
         </div>
@@ -167,7 +167,7 @@ export const JournalView: React.FC<JournalViewProps> = ({ notes, onOpenNote, onC
               <h2 className="text-sm font-semibold capitalize text-white">{monthLabel(month)}</h2>
               <button type="button" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))} className="rounded-lg p-2 text-slate-400 hover:bg-white/[0.08] hover:text-white" aria-label="Mes siguiente"><ChevronRight className="h-4 w-4" /></button>
             </div>
-            <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold uppercase tracking-wide text-slate-500">{['Lun', 'Mar', 'Mi�', 'Jue', 'Vie', 'S�b', 'Dom'].map(day => <span key={day} className="py-2">{day}</span>)}</div>
+            <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold uppercase tracking-wide text-slate-500">{['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'].map(day => <span key={day} className="py-2">{day}</span>)}</div>
             <div className="grid grid-cols-7 gap-1">
               {calendarCells.map((date, index) => {
                 if (!date) return <span key={`empty-${index}`} className="min-h-14 rounded-xl" />;
@@ -180,15 +180,15 @@ export const JournalView: React.FC<JournalViewProps> = ({ notes, onOpenNote, onC
                 </button>;
               })}
             </div>
-            <div className="mt-4 flex items-center gap-2 border-t border-white/10 pt-3 text-xs text-slate-500"><span className="h-2 w-2 rounded-full bg-violet-400" /> D�as con entradas</div>
+            <div className="mt-4 flex items-center gap-2 border-t border-white/10 pt-3 text-xs text-slate-500"><span className="h-2 w-2 rounded-full bg-violet-400" /> Días con entradas</div>
           </section>
 
           <section className="rounded-2xl border border-violet-400/20 bg-violet-500/[0.06] p-4 sm:p-5">
             <div className="mb-4 flex items-start justify-between gap-3">
-              <div><p className="text-xs font-semibold uppercase tracking-wide text-violet-300">D�a seleccionado</p><h2 className="mt-1 text-lg font-semibold capitalize text-white">{dateLabel(selectedDate)}</h2></div>
+              <div><p className="text-xs font-semibold uppercase tracking-wide text-violet-300">Día seleccionado</p><h2 className="mt-1 text-lg font-semibold capitalize text-white">{dateLabel(selectedDate)}</h2></div>
               <CalendarDays className="h-5 w-5 text-violet-300" />
             </div>
-            {selectedNotes.length === 0 ? <div className="rounded-xl border border-dashed border-white/15 bg-black/10 p-5 text-center"><Sparkles className="mx-auto h-6 w-6 text-violet-300" /><p className="mt-2 text-sm text-slate-300">Todav�a no hay una entrada para este d�a.</p><button type="button" onClick={() => void createEntry()} disabled={creating} className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-lg bg-white/10 px-3 text-sm font-semibold text-white hover:bg-white/15 disabled:opacity-60"><Plus className="h-4 w-4" /> Escribir en el diario</button></div> : <div className="space-y-2">{selectedNotes.map(note => <JournalNoteButton key={note.id} note={note} onOpenNote={onOpenNote} />)}</div>}
+            {selectedNotes.length === 0 ? <div className="rounded-xl border border-dashed border-white/15 bg-black/10 p-5 text-center"><Sparkles className="mx-auto h-6 w-6 text-violet-300" /><p className="mt-2 text-sm text-slate-300">Todavía no hay una entrada para este día.</p><button type="button" onClick={() => void createEntry()} disabled={creating} className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-lg bg-white/10 px-3 text-sm font-semibold text-white hover:bg-white/15 disabled:opacity-60"><Plus className="h-4 w-4" /> Escribir en el diario</button></div> : <div className="space-y-2">{selectedNotes.map(note => <JournalNoteButton key={note.id} note={note} onOpenNote={onOpenNote} />)}</div>}
           </section>
         </div>
 
@@ -208,8 +208,7 @@ const JournalNoteButton: React.FC<{ note: AppNote; onOpenNote: (note: AppNote) =
   const hasImage = Boolean(note.thumbnail_url || /<img\b|image/i.test(note.content || ''));
   const hasLink = Boolean(note.properties?.links || /https?:\/\//i.test(note.content || ''));
   return <button type="button" onClick={() => void onOpenNote(note)} className="w-full rounded-xl border border-white/10 bg-white/[0.03] p-4 text-left transition hover:border-violet-400/40 hover:bg-white/[0.06]">
-    <div className="flex items-start gap-3"><div className="mt-0.5 rounded-lg bg-violet-500/15 p-2 text-violet-300"><FileText className="h-4 w-4" /></div><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-x-2 gap-y-1"><h3 className="truncate text-sm font-semibold text-white">{note.title || 'Entrada sin t�tulo'}</h3>{key && <span className="text-xs capitalize text-slate-500">{dateLabel(key)}</span>}</div>{excerpt && <p className="mt-1 line-clamp-2 text-sm leading-5 text-slate-400">{excerpt}</p>}<div className="mt-3 flex items-center gap-3 text-[11px] text-slate-500">{hasAudio && <span className="inline-flex items-center gap-1"><Mic className="h-3 w-3" /> Audio</span>}{hasImage && <span className="inline-flex items-center gap-1"><ImageIcon className="h-3 w-3" /> Imagen</span>}{hasLink && <span className="inline-flex items-center gap-1"><Link2 className="h-3 w-3" /> V�nculo</span>}<span className="ml-auto inline-flex items-center gap-1"><Clock3 className="h-3 w-3" /> Abrir</span></div></div></div>
+    <div className="flex items-start gap-3"><div className="mt-0.5 rounded-lg bg-violet-500/15 p-2 text-violet-300"><FileText className="h-4 w-4" /></div><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-x-2 gap-y-1"><h3 className="truncate text-sm font-semibold text-white">{note.title || 'Entrada sin título'}</h3>{key && <span className="text-xs capitalize text-slate-500">{dateLabel(key)}</span>}</div>{excerpt && <p className="mt-1 line-clamp-2 text-sm leading-5 text-slate-400">{excerpt}</p>}<div className="mt-3 flex items-center gap-3 text-[11px] text-slate-500">{hasAudio && <span className="inline-flex items-center gap-1"><Mic className="h-3 w-3" /> Audio</span>}{hasImage && <span className="inline-flex items-center gap-1"><ImageIcon className="h-3 w-3" /> Imagen</span>}{hasLink && <span className="inline-flex items-center gap-1"><Link2 className="h-3 w-3" /> Vínculo</span>}<span className="ml-auto inline-flex items-center gap-1"><Clock3 className="h-3 w-3" /> Abrir</span></div></div></div>
   </button>;
 };
-
 

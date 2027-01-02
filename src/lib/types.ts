@@ -8,7 +8,7 @@ export interface AppArea {
   color?: string;
   icon?: string;
   order_index?: number;
-  review_frequency_days?: number; // Periodicidad de revisi�n (ej. 7, 30, 90 d�as)
+  review_frequency_days?: number; // Periodicidad de revisión (ej. 7, 30, 90 días)
   last_reviewed_at?: string | null;
   next_review_at?: string | null;
   is_archived?: boolean;
@@ -31,10 +31,10 @@ export interface AppProject {
   due_date?: string;
   progress: number;
   tags?: string[];
-  area_id?: string | null; // V�nculo con �rea de responsabilidad (PARA)
+  area_id?: string | null; // Vínculo con Área de responsabilidad (PARA)
   is_archived?: boolean; // Estado en Archivo (PARA)
-  para_category?: PARACategory; // Clasificaci�n transversal
-  next_action?: string | null; // Pr�xima acci�n definida
+  para_category?: PARACategory; // Clasificación transversal
+  next_action?: string | null; // Próxima acción definida
   properties?: Record<string, any>;
   created_at: string;
   updated_at: string;
@@ -77,8 +77,8 @@ export interface AppNote {
   project_id?: string | null;
   category?: string;
   tags?: string[];
-  area_id?: string | null; // V�nculo con �rea de responsabilidad (PARA)
-  para_category?: PARACategory; // Clasificaci�n transversal (project | area | resource | archive | inbox)
+  area_id?: string | null; // Vínculo con Área de responsabilidad (PARA)
+  para_category?: PARACategory; // Clasificación transversal (project | area | resource | archive | inbox)
   is_pinned?: boolean;
   is_archived?: boolean;
   is_favorite?: boolean;
@@ -130,8 +130,8 @@ export interface AppTask {
   due_date?: string | null;
   scheduled_date?: string | null;
   project_id?: string | null;
-  area_id?: string | null; // V�nculo con �rea de responsabilidad (PARA)
-  para_category?: PARACategory; // Clasificaci�n transversal
+  area_id?: string | null; // Vínculo con Área de responsabilidad (PARA)
+  para_category?: PARACategory; // Clasificación transversal
   note_id?: string | null;
   lista_id?: number | null;
   order_index?: number;
@@ -264,33 +264,33 @@ export interface RelationshipTypeConfig {
 
 export const RELATION_CATALOG: RelationshipTypeConfig[] = [
   // Familiar
-  { id: 'pareja', label: 'C�nyuge / Pareja', category: 'family', inverseId: 'pareja', inverseLabel: 'C�nyuge / Pareja', isSymmetric: true },
+  { id: 'pareja', label: 'Cónyuge / Pareja', category: 'family', inverseId: 'pareja', inverseLabel: 'Cónyuge / Pareja', isSymmetric: true },
   { id: 'esposo_esposa', label: 'Esposo/a', category: 'family', inverseId: 'esposo_esposa', inverseLabel: 'Esposo/a', isSymmetric: true },
   { id: 'padre_madre', label: 'Padre / Madre', category: 'family', inverseId: 'hijo_hija', inverseLabel: 'Hijo/a', isSymmetric: false },
   { id: 'hijo_hija', label: 'Hijo / Hija', category: 'family', inverseId: 'padre_madre', inverseLabel: 'Padre / Madre', isSymmetric: false },
   { id: 'hermano_hermana', label: 'Hermano/a', category: 'family', inverseId: 'hermano_hermana', inverseLabel: 'Hermano/a', isSymmetric: true },
   { id: 'abuelo_abuela', label: 'Abuelo/a', category: 'family', inverseId: 'nieto_nieta', inverseLabel: 'Nieto/a', isSymmetric: false },
   { id: 'nieto_nieta', label: 'Nieto/a', category: 'family', inverseId: 'abuelo_abuela', inverseLabel: 'Abuelo/a', isSymmetric: false },
-  { id: 'tio_tia', label: 'T�o/a', category: 'family', inverseId: 'sobrino_sobrina', inverseLabel: 'Sobrino/a', isSymmetric: false },
-  { id: 'sobrino_sobrina', label: 'Sobrino/a', category: 'family', inverseId: 'tio_tia', inverseLabel: 'T�o/a', isSymmetric: false },
+  { id: 'tio_tia', label: 'Tío/a', category: 'family', inverseId: 'sobrino_sobrina', inverseLabel: 'Sobrino/a', isSymmetric: false },
+  { id: 'sobrino_sobrina', label: 'Sobrino/a', category: 'family', inverseId: 'tio_tia', inverseLabel: 'Tío/a', isSymmetric: false },
   { id: 'primo_prima', label: 'Primo/a', category: 'family', inverseId: 'primo_prima', inverseLabel: 'Primo/a', isSymmetric: true },
   
   // Trabajo / Profesional
-  { id: 'companero_trabajo', label: 'Compa�ero/a de Trabajo', category: 'work', inverseId: 'companero_trabajo', inverseLabel: 'Compa�ero/a de Trabajo', isSymmetric: true },
+  { id: 'companero_trabajo', label: 'Compañero/a de Trabajo', category: 'work', inverseId: 'companero_trabajo', inverseLabel: 'Compañero/a de Trabajo', isSymmetric: true },
   { id: 'jefe_superior', label: 'Responsable / Superior', category: 'work', inverseId: 'colaborador_subordinado', inverseLabel: 'Colaborador/a directo', isSymmetric: false },
   { id: 'colaborador_subordinado', label: 'Colaborador/a directo', category: 'work', inverseId: 'jefe_superior', inverseLabel: 'Responsable / Superior', isSymmetric: false },
   { id: 'socio_negocio', label: 'Socio/a de Negocio', category: 'work', inverseId: 'socio_negocio', inverseLabel: 'Socio/a de Negocio', isSymmetric: true },
   { id: 'cliente', label: 'Cliente', category: 'work', inverseId: 'proveedor', inverseLabel: 'Proveedor / Consultor', isSymmetric: false },
   { id: 'proveedor', label: 'Proveedor / Consultor', category: 'work', inverseId: 'cliente', inverseLabel: 'Cliente', isSymmetric: false },
 
-  // Mentor�a y Conocimiento
+  // Mentoría y Conocimiento
   { id: 'mentor', label: 'Mentor/a', category: 'mentor', inverseId: 'aprendiz_mentorado', inverseLabel: 'Mentorado/a', isSymmetric: false },
   { id: 'aprendiz_mentorado', label: 'Mentorado/a', category: 'mentor', inverseId: 'mentor', inverseLabel: 'Mentor/a', isSymmetric: false },
 
   // Social / Amistad / Otros
   { id: 'amigo_amiga', label: 'Amigo/a cercano', category: 'social', inverseId: 'amigo_amiga', inverseLabel: 'Amigo/a cercano', isSymmetric: true },
   { id: 'conocido', label: 'Conocido/a', category: 'social', inverseId: 'conocido', inverseLabel: 'Conocido/a', isSymmetric: true },
-  { id: 'otro', label: 'Relaci�n Personal', category: 'other', inverseId: 'otro', inverseLabel: 'Relaci�n Personal', isSymmetric: true }
+  { id: 'otro', label: 'Relación Personal', category: 'other', inverseId: 'otro', inverseLabel: 'Relación Personal', isSymmetric: true }
 ];
 
 export interface PersonRelationship {
@@ -307,24 +307,24 @@ export interface PersonRelationship {
 export const DEFAULT_OBJECT_TYPES: ObjectTypeDefinition[] = [
   { id: 'person', name: 'Personas', icon: 'user', color: '#3b82f6', category: 'General', fields: [
     { key: 'rol', label: 'Cargo / Rol', type: 'text' },
-    { key: 'email', label: 'Correo Electr�nico', type: 'email' },
-    { key: 'telefono', label: 'Tel�fono', type: 'phone' },
-    { key: 'birthday', label: 'Fecha de Cumplea�os', type: 'date', required: false },
+    { key: 'email', label: 'Correo Electrónico', type: 'email' },
+    { key: 'telefono', label: 'Teléfono', type: 'phone' },
+    { key: 'birthday', label: 'Fecha de Cumpleaños', type: 'date', required: false },
     { key: 'empresa_id', label: 'Empresa', type: 'relation', target_type: 'company' }
   ]},
-  { id: 'course', name: 'Cursos', icon: 'graduation-cap', color: '#ec4899', category: 'Formaci�n', fields: [
+  { id: 'course', name: 'Cursos', icon: 'graduation-cap', color: '#ec4899', category: 'Formación', fields: [
     { key: 'platform', label: 'Plataforma', type: 'text' },
     { key: 'instructor', label: 'Instructor', type: 'text' },
     { key: 'source_url', label: 'Enlace del curso', type: 'url' },
     { key: 'status', label: 'Estado', type: 'select', options: ['Pendiente', 'En curso', 'Completado', 'Pausado'] },
     { key: 'progress', label: 'Progreso (%)', type: 'number' },
     { key: 'started_at', label: 'Fecha de inicio', type: 'date' },
-    { key: 'finished_at', label: 'Fecha de finalizaci�n', type: 'date' }
+    { key: 'finished_at', label: 'Fecha de finalización', type: 'date' }
   ]},
   { id: 'book_quote', name: 'Citas de libros', icon: 'quote', color: '#db2777', category: 'Lectura', fields: [
     { key: 'book_id', label: 'Libro relacionado', type: 'relation', target_type: 'book' },
-    { key: 'page', label: 'P�gina', type: 'number' },
-    { key: 'source', label: 'Fuente o edici�n', type: 'text' }
+    { key: 'page', label: 'Página', type: 'number' },
+    { key: 'source', label: 'Fuente o edición', type: 'text' }
   ]},
   { id: 'book_idea', name: 'Ideas de lectura', icon: 'lightbulb', color: '#f97316', category: 'Lectura', fields: [
     { key: 'book_id', label: 'Libro relacionado', type: 'relation', target_type: 'book' },
@@ -334,10 +334,10 @@ export const DEFAULT_OBJECT_TYPES: ObjectTypeDefinition[] = [
   { id: 'company', name: 'Empresas', icon: 'building-2', color: '#0ea5e9', category: 'General', fields: [
     { key: 'sector', label: 'Sector / Industria', type: 'text' },
     { key: 'website', label: 'Sitio Web', type: 'url' },
-    { key: 'ubicacion', label: 'Ubicaci�n / Ciudad', type: 'text' }
+    { key: 'ubicacion', label: 'Ubicación / Ciudad', type: 'text' }
   ]},
-  { id: 'page', name: 'P�ginas', icon: 'file-text', color: '#6366f1', category: 'General', fields: [
-    { key: 'subtitle', label: 'Subt�tulo / Bajada', type: 'text' },
+  { id: 'page', name: 'Páginas', icon: 'file-text', color: '#6366f1', category: 'General', fields: [
+    { key: 'subtitle', label: 'Subtítulo / Bajada', type: 'text' },
     { key: 'source_url', label: 'URL de Origen', type: 'url' },
     { key: 'site_name', label: 'Sitio Web / Fuente', type: 'text' },
     { key: 'cover_url', label: 'URL de Portada', type: 'url' },
@@ -345,7 +345,7 @@ export const DEFAULT_OBJECT_TYPES: ObjectTypeDefinition[] = [
     { key: 'is_pinned', label: 'Fijar en barra lateral', type: 'checkbox' }
   ]},
   { id: 'meeting', name: 'Reuniones', icon: 'calendar', color: '#f59e0b', category: 'General', fields: [
-    { key: 'fecha', label: 'Fecha de Reuni�n', type: 'date' },
+    { key: 'fecha', label: 'Fecha de Reunión', type: 'date' },
     { key: 'participantes', label: 'Participantes', type: 'text' },
     { key: 'acuerdos', label: 'Acuerdos Principales', type: 'textarea' },
     { key: 'proyecto_id', label: 'Proyecto', type: 'relation', target_type: 'project' }
@@ -356,29 +356,29 @@ export const DEFAULT_OBJECT_TYPES: ObjectTypeDefinition[] = [
   ]},
   { id: 'book', name: 'Libros', icon: 'book', color: '#8b5cf6', category: 'Conocimiento', fields: [
     { key: 'autor', label: 'Autor', type: 'text' },
-    { key: 'subtitulo', label: 'Subt�tulo', type: 'text' },
+    { key: 'subtitulo', label: 'Subtítulo', type: 'text' },
     { key: 'editorial', label: 'Editorial', type: 'text' },
-    { key: 'a�o', label: 'A�o de Publicaci�n', type: 'number' },
+    { key: 'año', label: 'Año de Publicación', type: 'number' },
     { key: 'isbn', label: 'ISBN', type: 'text' },
     { key: 'idioma', label: 'Idioma', type: 'text' },
-    { key: 'genero', label: 'G�nero / Categor�a', type: 'text' },
-    { key: 'formato', label: 'Formato', type: 'select', options: ['F�sico', 'PDF', 'EPUB', 'Audiolibro', 'Otro'] },
+    { key: 'genero', label: 'Género / Categoría', type: 'text' },
+    { key: 'formato', label: 'Formato', type: 'select', options: ['Físico', 'PDF', 'EPUB', 'Audiolibro', 'Otro'] },
     { key: 'reading_status', label: 'Estado de Lectura', type: 'select', options: ['Por Leer', 'Leyendo', 'Pausado', 'Terminado', 'Abandonado'] },
-    { key: 'total_pages', label: 'Total de P�ginas', type: 'number' },
-    { key: 'current_page', label: 'P�gina Actual', type: 'number' },
-    { key: 'calificacion', label: 'Calificaci�n (1-5)', type: 'number' },
+    { key: 'total_pages', label: 'Total de Páginas', type: 'number' },
+    { key: 'current_page', label: 'Página Actual', type: 'number' },
+    { key: 'calificacion', label: 'Calificación (1-5)', type: 'number' },
     { key: 'started_at', label: 'Fecha de Inicio', type: 'date' },
-    { key: 'finished_at', label: 'Fecha de Finalizaci�n', type: 'date' }
+    { key: 'finished_at', label: 'Fecha de Finalización', type: 'date' }
   ]},
   { id: 'concept', name: 'Conceptos', icon: 'lightbulb', color: '#eab308', category: 'Conocimiento', fields: [
-    { key: 'disciplina', label: 'Disciplina / �rea', type: 'text' },
+    { key: 'disciplina', label: 'Disciplina / Área', type: 'text' },
     { key: 'fuente', label: 'Fuente de Origen', type: 'text' }
   ]},
-  { id: 'atomic_note', name: 'Notas At�micas', icon: 'atom', color: '#06b6d4', category: 'Conocimiento', fields: [
+  { id: 'atomic_note', name: 'Notas Atómicas', icon: 'atom', color: '#06b6d4', category: 'Conocimiento', fields: [
     { key: 'resumen', label: 'Tesis / Idea Central', type: 'textarea' },
     { key: 'fuente', label: 'Fuente o Referencia', type: 'text' },
     { key: 'palabras_clave', label: 'Palabras Clave', type: 'text' },
-    { key: 'disciplina', label: 'Disciplina / �rea', type: 'text' }
+    { key: 'disciplina', label: 'Disciplina / Área', type: 'text' }
   ]},
   { id: 'trip', name: 'Viajes', icon: 'plane', color: '#14b8a6', category: 'Personal', fields: [
     { key: 'destino', label: 'Destino / Ciudad', type: 'text' },
@@ -390,8 +390,8 @@ export const DEFAULT_OBJECT_TYPES: ObjectTypeDefinition[] = [
     { key: 'itinerario', label: 'Itinerario / Resumen', type: 'textarea' }
   ]},
   { id: 'idea', name: 'Ideas', icon: 'sparkles', color: '#f59e0b', category: 'Conocimiento', fields: [
-    { key: 'descripcion', label: 'Descripci�n de la Idea', type: 'textarea' },
-    { key: 'estado', label: 'Fase / Estado', type: 'select', options: ['Capturada', 'En An�lisis', 'En Desarrollo', 'Descartada', 'Archivada'] },
+    { key: 'descripcion', label: 'Descripción de la Idea', type: 'textarea' },
+    { key: 'estado', label: 'Fase / Estado', type: 'select', options: ['Capturada', 'En Análisis', 'En Desarrollo', 'Descartada', 'Archivada'] },
     { key: 'impacto', label: 'Impacto Estimado (1-5)', type: 'number' },
     { key: 'viabilidad', label: 'Viabilidad (1-5)', type: 'number' },
     { key: 'proyecto_id', label: 'Proyecto Asociado', type: 'relation', target_type: 'project' }
@@ -404,28 +404,28 @@ export const DEFAULT_OBJECT_TYPES: ObjectTypeDefinition[] = [
       'Lugar comercial',
       'Restaurante',
       'Hotel',
-      'Lugar tur�stico',
+      'Lugar turístico',
       'Zona rural',
       'Centro cultural',
-      'Salud / M�dico',
+      'Salud / Médico',
       'Educativo',
       'Deportivo',
       'Otro'
     ]},
-    { key: 'pais', label: 'Pa�s', type: 'text' },
+    { key: 'pais', label: 'País', type: 'text' },
     { key: 'departamento', label: 'Departamento / Estado', type: 'text' },
     { key: 'ciudad', label: 'Ciudad / Municipio', type: 'text' },
     { key: 'barrio', label: 'Barrio / Sector', type: 'text' },
-    { key: 'direccion', label: 'Direcci�n espec�fica', type: 'text' },
-    { key: 'codigo_postal', label: 'C�digo Postal', type: 'text' },
+    { key: 'direccion', label: 'Dirección específica', type: 'text' },
+    { key: 'codigo_postal', label: 'Código Postal', type: 'text' },
     { key: 'latitud', label: 'Latitud', type: 'number' },
     { key: 'longitud', label: 'Longitud', type: 'number' },
-    { key: 'telefono', label: 'Tel�fono', type: 'phone' },
-    { key: 'email', label: 'Correo Electr�nico', type: 'email' },
+    { key: 'telefono', label: 'Teléfono', type: 'phone' },
+    { key: 'email', label: 'Correo Electrónico', type: 'email' },
     { key: 'website', label: 'Sitio Web', type: 'url' },
-    { key: 'horario', label: 'Horarios de atenci�n', type: 'text' },
+    { key: 'horario', label: 'Horarios de atención', type: 'text' },
     { key: 'persona_contacto', label: 'Persona de contacto', type: 'text' },
-    { key: 'fecha_ultima_visita', label: 'Fecha de �ltima visita', type: 'date' }
+    { key: 'fecha_ultima_visita', label: 'Fecha de última visita', type: 'date' }
   ]}
 ];
 
@@ -474,7 +474,7 @@ export interface PersonInteraction {
   summary: string;
   notes?: string;
   commitments?: string; // Compromisos adquiridos
-  next_action?: string; // Pr�xima acci�n
+  next_action?: string; // Próxima acción
   follow_up_date?: string | null; // Fecha de seguimiento
   file_urls?: string[];
   created_at: string;
@@ -631,8 +631,8 @@ export interface AppObject {
   description?: string;
   content?: string;
   project_id?: string | null;
-  area_id?: string | null; // V�nculo con �rea de responsabilidad (PARA)
-  para_category?: PARACategory; // Clasificaci�n transversal
+  area_id?: string | null; // Vínculo con Área de responsabilidad (PARA)
+  para_category?: PARACategory; // Clasificación transversal
   tags?: string[];
   properties?: Record<string, any>;
   color?: string;
@@ -795,17 +795,17 @@ export interface AppCanvas {
 export type ViewMode = 
   // Core PARA Views
   | 'para_inbox'    // Capturar / Bandeja de Entrada Universal
-  | 'para_projects' // Proyectos (Resultados con fecha l�mite)
-  | 'para_areas'    // �reas de Responsabilidad continua
+  | 'para_projects' // Proyectos (Resultados con fecha límite)
+  | 'para_areas'    // Áreas de Responsabilidad continua
   | 'para_resources'// Recursos de Conocimiento
-  | 'para_archives' // Archivo Hist�rico
-  | 'para_review'   // Revisiones peri�dicas
+  | 'para_archives' // Archivo Histórico
+  | 'para_review'   // Revisiones periódicas
   // Functional views
   | 'home'         // Vista Principal / Dashboard de Inicio
-  | 'habits'       // M�dulo de H�bitos y Seguimiento
+  | 'habits'       // Módulo de Hábitos y Seguimiento
   | 'journal'      // Diario conectado con notas y calendario
   | 'notebooks'    // Cuadernos (Zoho Notebook style)
-  | 'canvases'     // M�dulo de Lienzos visuales (Excalidraw)
+  | 'canvases'     // Módulo de Lienzos visuales (Excalidraw)
   | 'canvas'       // Vista/Editor de Lienzo
   | 'notes'        // Alias for compatibility
   | 'all_notes'    // Todas las notas
@@ -813,10 +813,10 @@ export type ViewMode =
   | 'reminders'    // Recordatorios
   | 'calendar'     // Calendario Central Integrado
   | 'tasks'        // Tareas (ClickUp / Kanban)
-  | 'projects'     // Proyectos (Alias / Vista espec�fica)
+  | 'projects'     // Proyectos (Alias / Vista específica)
   | 'objects'      // Objetos & Entidades
   | 'graph'        // Vista de Red
-  | 'files'        // Secci�n central Archivos (Cloudflare R2)
+  | 'files'        // Sección central Archivos (Cloudflare R2)
   | 'bookmarks'    // Enlaces y Marcadores Web
   | 'storage';     // Almacenamiento (compatibilidad)
 
@@ -889,6 +889,5 @@ export interface AIMessage {
   references_used?: AIReference[] | null;
   created_at: string;
 }
-
 
 

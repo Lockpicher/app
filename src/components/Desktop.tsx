@@ -71,7 +71,7 @@ const widgets = [
   'Proyectos activos',
   'Agenda',
   'Mis tareas',
-  'H�bitos',
+  'Hábitos',
   'Ideas para retomar',
   'Recordatorios',
 ];
@@ -191,10 +191,10 @@ export function DesktopSidebar(p: SidebarProps & Identity) {
       ],
     ],
     [
-      'Organizaci�n',
+      'Organización',
       [
         item('projects', 'Proyectos', FolderKanban),
-        item('para_areas', '�reas', Layers),
+        item('para_areas', 'Áreas', Layers),
         item('para_resources', 'Recursos', Library),
         item('para_archives', 'Archivo', Archive),
       ],
@@ -202,7 +202,7 @@ export function DesktopSidebar(p: SidebarProps & Identity) {
     [
       'Productividad',
       [
-        item('habits', 'H�bitos', Flame),
+        item('habits', 'Hábitos', Flame),
         item('journal', 'Diario', BookOpen),
         item('reminders', 'Recordatorios', Bell, p.counts.reminders),
       ],
@@ -231,7 +231,7 @@ export function DesktopSidebar(p: SidebarProps & Identity) {
       [
         { id: 'ai', title: 'Asistente IA', icon: Sparkles, action: toggleAIDrawer },
         item('graph', 'Grafo', Network),
-        item('para_review', 'Revisi�n', History),
+        item('para_review', 'Revisión', History),
       ],
     ],
     [
@@ -302,7 +302,7 @@ export function DesktopSidebar(p: SidebarProps & Identity) {
           <button
             className="tiny"
             onClick={p.onToggleCollapse}
-            title={mini ? 'Expandir men�' : 'Plegar men�'}
+            title={mini ? 'Expandir menú' : 'Plegar menú'}
           >
             {mini ? <PanelLeftOpen /> : <PanelLeftClose />}
           </button>
@@ -341,7 +341,7 @@ export function DesktopSidebar(p: SidebarProps & Identity) {
               .map((n) => (
                 <button key={n.id} onClick={() => p.onSelectNote(n.id)} title={n.title}>
                   <Pin />
-                  <span className="ellipsize">{n.title || 'Sin t�tulo'}</span>
+                  <span className="ellipsize">{n.title || 'Sin título'}</span>
                 </button>
               ))}
         </nav>
@@ -366,7 +366,7 @@ export function DesktopSidebar(p: SidebarProps & Identity) {
           <div
             id="grip"
             role="separator"
-            aria-label="Ancho del men�"
+            aria-label="Ancho del menú"
             aria-orientation="vertical"
             tabIndex={0}
             aria-valuenow={l.width}
@@ -577,7 +577,7 @@ function Customize({ close }: { close: () => void }) {
       ))}
       <div className="between">
         <button className="muted" onClick={() => patch(defaults)}>
-          Restablecer dise�o
+          Restablecer diseño
         </button>
         <button className="primary" onClick={close}>
           Listo
@@ -651,13 +651,13 @@ export function DesktopHome(p: HomeProps & HomeExtras) {
           {n.is_locked ? <Lock /> : n.note_type === 'audio' ? <Mic /> : <FileText />}
         </span>
         <button className="expand" onClick={() => p.onOpenNote(n)}>
-          <span className="ellipsize">{n.title || 'Sin t�tulo'}</span>
+          <span className="ellipsize">{n.title || 'Sin título'}</span>
           <small className="ellipsize">{book(n)}</small>
         </button>
         <small>{time(n.updated_at)}</small>
         <button
           className={n.is_favorite ? 'starred accent' : 'tiny'}
-          title={n.is_favorite ? 'Quitar de favoritos' : 'A�adir a favoritos'}
+          title={n.is_favorite ? 'Quitar de favoritos' : 'Añadir a favoritos'}
           onClick={() => p.onToggleFavoriteNote(n)}
         >
           <Star />
@@ -715,7 +715,7 @@ export function DesktopHome(p: HomeProps & HomeExtras) {
         id: 't' + t.id,
         title: t.title,
         subtitle: p.projects.find((pr) => pr.id === t.project_id)?.title || 'Tarea',
-        time: (t.scheduled_date || t.due_date || '').split('T')[1]?.slice(0, 5) || 'D�a',
+        time: (t.scheduled_date || t.due_date || '').split('T')[1]?.slice(0, 5) || 'Día',
         open: () => p.onOpenTask(t),
       })),
     ...reminders
@@ -774,10 +774,10 @@ export function DesktopHome(p: HomeProps & HomeExtras) {
                 <Cover i={j} />
                 <div>
                   <b>
-                    {n.is_locked && <Lock />} {n.title || 'Sin t�tulo'}
+                    {n.is_locked && <Lock />} {n.title || 'Sin título'}
                   </b>
                   <small className="ellipsize">
-                    {book(n)} � {time(n.updated_at)}
+                    {book(n)} · {time(n.updated_at)}
                   </small>
                 </div>
               </button>
@@ -796,7 +796,7 @@ export function DesktopHome(p: HomeProps & HomeExtras) {
             <Search />
           </button>
         );
-        body = recent.length > 3 ? notes(recent.slice(3, 7)) : empty('Las siguientes notas aparecer�n aqu�.');
+        body = recent.length > 3 ? notes(recent.slice(3, 7)) : empty('Las siguientes notas aparecerán aquí.');
         break;
       case 2:
         tools = more('projects', 'Ver todos');
@@ -873,7 +873,7 @@ export function DesktopHome(p: HomeProps & HomeExtras) {
                       </span>
                     </button>
                   ))
-                : empty('Sin tareas ni recordatorios para este d�a.')}
+                : empty('Sin tareas ni recordatorios para este día.')}
             </div>
           </>
         );
@@ -891,7 +891,7 @@ export function DesktopHome(p: HomeProps & HomeExtras) {
               {done} de {total}
             </small>
             <button
-              title={isTask ? 'Crear tarea' : 'Ver h�bitos'}
+              title={isTask ? 'Crear tarea' : 'Ver hábitos'}
               onClick={isTask ? p.onNewTask : () => p.onNavigateToView('habits')}
             >
               {isTask ? <Plus /> : <ArrowUpRight />}
@@ -930,7 +930,7 @@ export function DesktopHome(p: HomeProps & HomeExtras) {
                 ))}
           </>
         ) : (
-          empty(isTask ? 'No hay tareas pendientes.' : 'Sin h�bitos programados para hoy.')
+          empty(isTask ? 'No hay tareas pendientes.' : 'Sin hábitos programados para hoy.')
         );
         break;
       }
@@ -996,7 +996,7 @@ export function DesktopHome(p: HomeProps & HomeExtras) {
           <div className="expand">
             <div className="date">{dateLabel(now, { weekday: 'long', day: 'numeric', month: 'long' })}</div>
             <h1 className="ellipsize">
-              {now.getHours() < 12 ? 'Buenos d�as' : now.getHours() < 18 ? 'Buenas tardes' : 'Buenas noches'},{' '}
+              {now.getHours() < 12 ? 'Buenos días' : now.getHours() < 18 ? 'Buenas tardes' : 'Buenas noches'},{' '}
               {p.displayName.split(' ')[0]}
               <span className="accent">.</span>
             </h1>
@@ -1015,9 +1015,9 @@ export function DesktopHome(p: HomeProps & HomeExtras) {
               setError('');
             }}
             placeholder={
-              ['Escribe una idea o pega un enlace.', '�Qu� necesitas hacer?', 'Pega una direcci�n web.'][kind]
+              ['Escribe una idea o pega un enlace…', '¿Qué necesitas hacer?', 'Pega una dirección web…'][kind]
             }
-            aria-label="Captura r�pida"
+            aria-label="Captura rápida"
           />
           <div className="between">
             <div className="inlineRow">
@@ -1041,7 +1041,7 @@ export function DesktopHome(p: HomeProps & HomeExtras) {
               </button>
             </div>
             <button className="primary" disabled={busy}>
-              {busy ? 'Guardando.' : 'Capturar'}
+              {busy ? 'Guardando…' : 'Capturar'}
               <ArrowUpRight />
             </button>
           </div>
@@ -1056,7 +1056,7 @@ export function DesktopHome(p: HomeProps & HomeExtras) {
             <div className="stack" key={c}>
               {a.every((i) => l.hidden.includes(i)) ? (
                 <button className="outlined" onClick={() => setCustom(true)}>
-                  + A�adir bloque
+                  + Añadir bloque
                 </button>
               ) : (
                 a.filter((i) => !l.hidden.includes(i)).map(widget)
@@ -1069,4 +1069,3 @@ export function DesktopHome(p: HomeProps & HomeExtras) {
     </div>
   );
 }
-

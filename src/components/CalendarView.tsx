@@ -101,7 +101,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const [exerciseRoutines, setExerciseRoutines] = useState<Array<{ id: string; day: number; name: string }>>([]);
 
   // Las rutinas de Salud y rendimiento se guardan localmente para funcionar
-  // sin conexi�n. Se leen aqu� para proyectarlas en el calendario central.
+  // sin conexión. Se leen aquí para proyectarlas en el calendario central.
   useEffect(() => {
     try {
       const raw = window.localStorage.getItem('konnect-health-tracker-v2');
@@ -464,7 +464,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           status: 'todo',
           project_id: createProjectId || null
         });
-        showToast('Tarea creada y programada con �xito');
+        showToast('Tarea creada y programada con éxito');
       } else if (createType === 'reminder') {
         const timePart = createTime || '09:00';
         const isoDateTime = new Date(`${createInitialDate}T${timePart}:00`).toISOString();
@@ -474,7 +474,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           remind_at: isoDateTime,
           status: 'pending'
         });
-        showToast('Recordatorio programado con �xito');
+        showToast('Recordatorio programado con éxito');
       } else if (createType === 'note' && onCreateNote) {
         await onCreateNote({
           title: createTitle.trim(),
@@ -573,7 +573,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               }`}
             >
               <Clock className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">D�a</span>
+              <span className="hidden sm:inline">Día</span>
             </button>
 
             <button
@@ -598,10 +598,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   ? 'bg-amber-600/20 text-amber-300 border border-amber-500/40'
                   : 'text-gray-500 hover:text-gray-300'
               }`}
-              title="Mostrar u ocultar h�bitos programados"
+              title="Mostrar u ocultar hábitos programados"
             >
               <Flame className="w-3 h-3 text-amber-400" />
-              <span>H�bitos ({habits.length})</span>
+              <span>Hábitos ({habits.length})</span>
             </button>
             <button
               onClick={() => setShowExercises(!showExercises)}
@@ -676,7 +676,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               <div className="flex-1 overflow-y-auto py-3 space-y-2">
                 {unscheduledTasks.length === 0 ? (
                   <p className="text-xs text-gray-400 text-center py-6">
-                    Todas las tareas est�n fechadas.
+                    Todas las tareas están fechadas.
                   </p>
                 ) : (
                   unscheduledTasks.map(task => (
@@ -718,7 +718,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           <div className="flex-1 overflow-y-auto p-2 space-y-2">
             {unscheduledTasks.length === 0 ? (
               <p className="text-[11px] text-gray-500 text-center py-6">
-                Todas las tareas est�n fechadas o completadas.
+                Todas las tareas están fechadas o completadas.
               </p>
             ) : (
               unscheduledTasks.map(task => (
@@ -748,10 +748,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               <div className="grid grid-cols-7 border-b border-[#252535] bg-[#161622] text-center py-2 text-xs font-bold text-gray-400">
                 <span>Lun</span>
                 <span>Mar</span>
-                <span>Mi�</span>
+                <span>Mié</span>
                 <span>Jue</span>
                 <span>Vie</span>
-                <span className="text-blue-400">S�b</span>
+                <span className="text-blue-400">Sáb</span>
                 <span className="text-blue-400">Dom</span>
               </div>
 
@@ -818,9 +818,9 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                               if (onOpenPerson) onOpenPerson(b.person);
                             }}
                             className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-950/90 text-amber-200 border border-amber-600/60 truncate flex items-center gap-1 hover:border-amber-400 hover:bg-amber-900 shadow-sm"
-                            title={`Cumplea�os de ${b.person.title}${b.age !== null ? ` (${b.age} a�os)` : ''} - Clic para ver ficha`}
+                            title={`Cumpleaños de ${b.person.title}${b.age !== null ? ` (${b.age} años)` : ''} - Clic para ver ficha`}
                           >
-                            <span>??</span>
+                            <span>🎂</span>
                             <span className="truncate">{b.person.title}</span>
                             {b.age !== null && (
                               <span className="text-[9px] font-mono text-amber-400">({b.age})</span>
@@ -845,7 +845,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                                 ? 'bg-amber-950/40 text-amber-400 border-amber-800/40'
                                 : 'bg-[#1b1b26] text-gray-300 border-[#2d2d3e] hover:border-blue-400'
                             }`}
-                            title={`H�bito: ${hOcc.habit.title} (${hOcc.status === 'completed' ? 'Completado' : hOcc.status === 'skipped' ? 'Omitido' : 'Pendiente'}). Clic para alternar estado.`}
+                            title={`Hábito: ${hOcc.habit.title} (${hOcc.status === 'completed' ? 'Completado' : hOcc.status === 'skipped' ? 'Omitido' : 'Pendiente'}). Clic para alternar estado.`}
                           >
                             <span 
                               className={`w-2 h-2 rounded-full flex-shrink-0 flex items-center justify-center text-[7px] ${
@@ -853,7 +853,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                               }`}
                               style={hOcc.status !== 'completed' ? { backgroundColor: hOcc.habit.color || '#3b82f6' } : {}}
                             >
-                              {hOcc.status === 'completed' ? 'V' : ''}
+                              {hOcc.status === 'completed' ? '✓' : ''}
                             </span>
                             <span className="truncate">{hOcc.habit.title}</span>
                           </div>
@@ -942,7 +942,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                         {/* Overflow Counter */}
                         {totalCount > 3 && (
                           <div className="text-[9px] text-gray-500 font-mono text-center">
-                            +{totalCount - 3} m�s
+                            +{totalCount - 3} más
                           </div>
                         )}
                       </div>
@@ -989,13 +989,13 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                               className="flex items-center justify-between p-3 rounded-xl bg-gradient-to-r from-amber-950/60 to-purple-950/40 border border-amber-600/50 shadow-sm"
                             >
                               <div className="flex items-center gap-3">
-                                <span className="text-xl">??</span>
+                                <span className="text-xl">🎂</span>
                                 <div>
                                   <h4 className="text-xs font-bold text-amber-200 flex items-center gap-1.5">
-                                    <span>Cumplea�os de {b.person.title}</span>
+                                    <span>Cumpleaños de {b.person.title}</span>
                                     {b.age !== null && (
                                       <span className="text-[10px] px-2 py-0.2 rounded-full bg-amber-500/20 text-amber-300 font-mono">
-                                        Cumple {b.age} a�os
+                                        Cumple {b.age} años
                                       </span>
                                     )}
                                   </h4>
@@ -1025,7 +1025,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                         <div className="space-y-1.5">
                           <span className="text-[10px] font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1">
                             <Flame className="w-3 h-3 text-amber-400" />
-                            H�bitos Programados ({dayItems.habits.length})
+                            Hábitos Programados ({dayItems.habits.length})
                           </span>
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                             {dayItems.habits.map(hOcc => (
@@ -1065,7 +1065,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                                         : 'bg-[#20202e] text-gray-400 hover:text-white hover:bg-emerald-900/40'
                                     }`}
                                   >
-                                    {hOcc.status === 'completed' ? 'V Hecho' : 'Completar'}
+                                    {hOcc.status === 'completed' ? '✓ Hecho' : 'Completar'}
                                   </button>
                                   <button
                                     onClick={() => onToggleHabitLog && onToggleHabitLog(hOcc.habit.id, hOcc.dateKey, 'skipped')}
@@ -1074,7 +1074,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                                         ? 'bg-amber-600 text-white font-semibold'
                                         : 'bg-[#20202e] text-gray-400 hover:text-white'
                                     }`}
-                                    title="Omitir este d�a"
+                                    title="Omitir este día"
                                   >
                                     {hOcc.status === 'skipped' ? 'Omitido' : 'Omitir'}
                                   </button>
@@ -1094,7 +1094,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                           {dayItems.exercises.map(exercise => (
                             <div key={exercise.id} className="p-3 rounded-xl border border-emerald-700/40 bg-emerald-950/20">
                               <p className="text-xs font-semibold text-emerald-200">{exercise.title}</p>
-                              <p className="mt-1 text-[11px] text-gray-400">{exercise.exercises.join(' � ')}</p>
+                              <p className="mt-1 text-[11px] text-gray-400">{exercise.exercises.join(' · ')}</p>
                             </div>
                           ))}
                         </div>
@@ -1235,7 +1235,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             <div className="flex-1 overflow-y-auto p-4 max-w-2xl mx-auto w-full space-y-3">
               <div className="p-4 bg-[#181824] rounded-2xl border border-[#2b2b3e]">
                 <h3 className="text-lg font-bold text-white mb-3">
-                  Plan del D�a - {currentDate.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}
+                  Plan del Día — {currentDate.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}
                 </h3>
                 <div className="space-y-2">
                   {(itemsByDate.get(currentDate.toISOString().split('T')[0])?.tasks || []).map(t => (
@@ -1303,14 +1303,14 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               {/* Title Input */}
               <div>
                 <label className="text-xs font-semibold text-gray-300 block mb-1">
-                  T�tulo <span className="text-red-400">*</span>
+                  Título <span className="text-red-400">*</span>
                 </label>
                 <input
                   type="text"
                   required
                   value={createTitle}
                   onChange={(e) => setCreateTitle(e.target.value)}
-                  placeholder="�Qu� deseas planificar?"
+                  placeholder="¿Qué deseas planificar?"
                   className="w-full px-3 py-2 bg-[#121218] border border-[#2b2b3e] rounded-xl text-xs text-white outline-none focus:border-blue-500 font-medium"
                 />
               </div>
@@ -1318,7 +1318,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               {/* Description Input */}
               <div>
                 <label className="text-xs font-semibold text-gray-300 block mb-1">
-                  Descripci�n (opcional)
+                  Descripción (opcional)
                 </label>
                 <textarea
                   rows={2}
@@ -1410,4 +1410,3 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     </div>
   );
 };
-
