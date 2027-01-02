@@ -293,9 +293,18 @@ export function DesktopSidebar(p: SidebarProps & Identity) {
       <aside className="rail">
         <div className="logo between">
           <div className="inlineRow">
-            <svg className="mark" viewBox="0 0 32 32">
-              <path fill="#9574ff" d="M2 7 10 2v11L23 2h8L16 16 31 30H20L10 20v10H2Z" />
-              <path fill="#d5c6ff" d="M10 13 23 2h8L16 16 10 20Z" />
+            <svg className="mark" viewBox="0 0 32 32" role="img" aria-label="Konnect">
+              <defs>
+                <linearGradient id="konnect-mark-gradient" x1="3" y1="2" x2="29" y2="30" gradientUnits="userSpaceOnUse">
+                  <stop stopColor="#9b7bff" />
+                  <stop offset="1" stopColor="#4b8dff" />
+                </linearGradient>
+              </defs>
+              <rect x="1" y="1" width="30" height="30" rx="8.5" fill="url(#konnect-mark-gradient)" />
+              <path d="M9 7v18M9 16 23 7M9 16l14 9" fill="none" stroke="#fff" strokeWidth="3.1" strokeLinecap="round" strokeLinejoin="round" />
+              <circle cx="9" cy="7" r="1.4" fill="#fff" />
+              <circle cx="23" cy="7" r="1.4" fill="#dce9ff" />
+              <circle cx="23" cy="25" r="1.4" fill="#dce9ff" />
             </svg>
             <b>Konnect</b>
           </div>

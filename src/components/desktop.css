@@ -205,17 +205,22 @@ html.minimal .kd .profile {
 }
 .kd .logo {
   height: 66px;
-  padding: 0 18px 0 22px;
+  padding: 0 18px 0 20px;
   flex: none;
 }
+.kd .logo .inlineRow {
+  gap: 10px;
+}
 .kd .logo b {
-  font-size: 21px;
-  font-weight: 660;
-  letter-spacing: -0.75px;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.55px;
 }
 .kd .logo svg.mark {
-  height: 30px;
-  width: 30px;
+  height: 32px;
+  width: 32px;
+  flex: none;
+  filter: drop-shadow(0 3px 8px rgba(91, 87, 214, 0.28));
 }
 .kd .sidebody {
   padding: 6px 13px 16px;
