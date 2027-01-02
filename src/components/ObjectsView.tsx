@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { R2Image } from './R2Image';
 import { 
   Boxes, 
   Plus, 
@@ -50,6 +49,7 @@ import { DatePickerInput } from './DatePickerInput';
 import { syncPersonBirthdayReminders } from '../lib/birthdays';
 import { db } from '../lib/insforge';
 import { r2Storage } from '../lib/r2Client';
+import { R2Image } from './R2Image';
 
 interface ObjectsViewProps {
   objects: AppObject[];
@@ -1909,6 +1909,28 @@ export const ObjectsView: React.FC<ObjectsViewProps> = ({
                     placeholder="Ej. Carrera 7 # 71-21..."
                     className="w-full px-2.5 py-1.5 bg-[#111118] border border-[#2a2a3e] rounded-lg text-xs text-white outline-none"
                   />
+                </div>
+              </div>
+            )}
+
+            {/* Campos rápidos para Pertenencias */}
+            {newType === 'possession' && (
+              <div className="space-y-3 p-3 rounded-xl bg-[#14141e] border border-amber-500/30">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div>
+                    <label className="text-gray-300 font-medium block mb-1">Categoría:</label>
+                    <select value={newFormProperties.categoria || 'Otro'} onChange={e => setNewFormProperties(prev => ({ ...prev, categoria: e.target.value }))} className="w-full px-2.5 py-1.5 bg-[#111118] border border-[#2a2a3e] rounded-lg text-xs text-white outline-none">
+                      {['Electrónica', 'Vehículo', 'Joyería', 'Documento', 'Colección', 'Mueble', 'Herramienta', 'Ropa', 'Otro'].map(option => <option key={option} value={option}>{option}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-gray-300 font-medium block mb-1">Estado:</label>
+                    <select value={newFormProperties.estado_posesion || 'En posesión'} onChange={e => setNewFormProperties(prev => ({ ...prev, estado_posesion: e.target.value }))} className="w-full px-2.5 py-1.5 bg-[#111118] border border-[#2a2a3e] rounded-lg text-xs text-white outline-none">
+                      {['En posesión', 'Prestada', 'En reparación', 'Vendida', 'Perdida', 'Archivada'].map(option => <option key={option} value={option}>{option}</option>)}
+                    </select>
+                  </div>
+                  <input value={newFormProperties.ubicacion || ''} onChange={e => setNewFormProperties(prev => ({ ...prev, ubicacion: e.target.value }))} placeholder="Ubicación (casa, oficina, bodega...)" className="px-2.5 py-1.5 bg-[#111118] border border-[#2a2a3e] rounded-lg text-xs text-white outline-none" />
+                  <input type="number" min="0" value={newFormProperties.valor_actual || ''} onChange={e => setNewFormProperties(prev => ({ ...prev, valor_actual: e.target.value }))} placeholder="Valor actual estimado" className="px-2.5 py-1.5 bg-[#111118] border border-[#2a2a3e] rounded-lg text-xs text-white outline-none" />
                 </div>
               </div>
             )}

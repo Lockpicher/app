@@ -246,6 +246,12 @@ export const MobileDrawer: React.FC<MobileDrawerProps> = ({
             {renderRow('bookmarks', 'Enlaces & Marcadores', <Bookmark className="w-5 h-5 text-cyan-400" />, counts.bookmarks)}
             {renderRow('favorites', 'Favoritos', <Star className="w-5 h-5 text-amber-400" />, counts.favorites)}
             {renderRow('objects', 'Objetos y Entidades', <Boxes className="w-5 h-5 text-emerald-400" />, counts.objects)}
+            {objectTypes.filter(type => type.id === 'possession').map(type => (
+              <button key={type.id} type="button" onClick={() => { onSelectObjectType(type.id); handleNav('objects'); }} className={`w-full h-12 min-h-[48px] px-3 rounded-xl flex items-center justify-between text-sm transition ${currentView === 'objects' && activeObjectType === type.id ? 'bg-amber-500/15 text-amber-200 font-semibold border border-amber-500/30' : 'text-gray-300 hover:bg-[#1c1c24]'}`}>
+                <span className="flex items-center gap-3"><Boxes className="w-5 h-5 text-amber-400" /><span>{type.name}</span></span>
+                <span className="text-xs font-mono text-gray-500">{objects.filter(object => object.object_type === type.id).length}</span>
+              </button>
+            ))}
             {renderRow('graph', 'Grafo de Red', <Share2 className="w-5 h-5 text-indigo-400" />)}
           </div>
 

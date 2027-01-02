@@ -426,6 +426,20 @@ export const DEFAULT_OBJECT_TYPES: ObjectTypeDefinition[] = [
     { key: 'horario', label: 'Horarios de atención', type: 'text' },
     { key: 'persona_contacto', label: 'Persona de contacto', type: 'text' },
     { key: 'fecha_ultima_visita', label: 'Fecha de última visita', type: 'date' }
+  ]},
+  { id: 'possession', name: 'Pertenencias', icon: 'package', color: '#f59e0b', category: 'Personal', fields: [
+    { key: 'categoria', label: 'Categoría', type: 'select', options: ['Electrónica', 'Vehículo', 'Joyería', 'Documento', 'Colección', 'Mueble', 'Herramienta', 'Ropa', 'Otro'] },
+    { key: 'estado_posesion', label: 'Estado', type: 'select', options: ['En posesión', 'Prestada', 'En reparación', 'Vendida', 'Perdida', 'Archivada'] },
+    { key: 'ubicacion', label: 'Ubicación', type: 'text', placeholder: 'Casa, oficina, bodega...' },
+    { key: 'espacio', label: 'Habitación / espacio', type: 'text' },
+    { key: 'marca', label: 'Marca', type: 'text' },
+    { key: 'modelo', label: 'Modelo', type: 'text' },
+    { key: 'numero_serie', label: 'Número de serie', type: 'text' },
+    { key: 'precio_compra', label: 'Precio de compra', type: 'number' },
+    { key: 'valor_actual', label: 'Valor actual estimado', type: 'number' },
+    { key: 'fecha_compra', label: 'Fecha de compra', type: 'date' },
+    { key: 'garantia_hasta', label: 'Garantía hasta', type: 'date' },
+    { key: 'responsable', label: 'Propietario / responsable', type: 'text' }
   ]}
 ];
 
