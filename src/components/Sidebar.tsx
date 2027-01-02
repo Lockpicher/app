@@ -294,7 +294,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       )}
 
       <aside 
-        aria-label="Menú principal de navegación"
+        aria-label="Men� principal de navegaci�n"
         className={`
           fixed lg:static top-0 bottom-0 left-0 z-50
           bg-[#141419] border-r border-[#23232b] flex flex-col h-screen select-none transition-all duration-300 ease-in-out
@@ -347,8 +347,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   <button
                     onClick={onCloseMobile}
                     className="lg:hidden p-1.5 text-gray-400 hover:text-white rounded-lg hover:bg-[#20202a]"
-                    title="Cerrar menú"
-                    aria-label="Cerrar menú"
+                    title="Cerrar men�"
+                    aria-label="Cerrar men�"
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -458,7 +458,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   if (onCloseMobile) onCloseMobile();
                 }}
                 className="w-full flex items-center justify-between px-2.5 py-1.5 bg-[#1b1b22] hover:bg-[#23232d] text-gray-400 hover:text-gray-200 rounded-md text-xs transition border border-[#292934]"
-                title="Búsqueda global (Ctrl + K)"
+                title="B�squeda global (Ctrl + K)"
               >
                 <span className="flex items-center gap-2 truncate">
                   <Search className="w-3.5 h-3.5 text-gray-400" />
@@ -525,7 +525,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
 
           {/* ==================================================== */}
-          {/* GRUPO 1: CAPTURA & ORGANIZACIÓN (SISTEMA PARA)        */}
+          {/* GRUPO 1: CAPTURA & ORGANIZACI�N (SISTEMA PARA)        */}
           {/* ==================================================== */}
           <div className="space-y-0.5">
             {!isCollapsed && (
@@ -557,8 +557,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   activeCondition: currentView === 'projects' || currentView === 'para_projects'
                 })}
 
-                {/* 3. Áreas de Responsabilidad */}
-                {renderNavItem('para_areas', 'Áreas', <Layers className="w-4 h-4 text-purple-400" />, {
+                {/* 3. �reas de Responsabilidad */}
+                {renderNavItem('para_areas', '�reas', <Layers className="w-4 h-4 text-purple-400" />, {
                   count: counts.areas
                 })}
 
@@ -567,7 +567,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   count: counts.objects
                 })}
 
-                {/* 5. Archivo Histórico */}
+                {/* 5. Archivo Hist�rico */}
                 {renderNavItem('para_archives', 'Archivo', <Archive className="w-4 h-4 text-gray-400" />, {
                   count: counts.archives
                 })}
@@ -753,7 +753,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
 
           {/* ==================================================== */}
-          {/* GRUPO 3: PLANIFICACIÓN & ACCIÓN (Tareas, Calendario)  */}
+          {/* GRUPO 3: PLANIFICACI�N & ACCI�N (Tareas, Calendario)  */}
           {/* ==================================================== */}
           <div className="space-y-0.5">
             {!isCollapsed && (
@@ -764,7 +764,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               >
                 <span className="flex items-center gap-1.5">
                   <Calendar className="w-3 h-3 text-blue-400" />
-                  <span>Planificación</span>
+                  <span>Planificaci�n</span>
                 </span>
                 <ChevronDown className={`w-3 h-3 text-gray-500 group-hover:text-gray-300 transition-transform ${
                   collapsedGroups.planning ? '-rotate-90' : 'rotate-0'
@@ -774,10 +774,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
             {(!collapsedGroups.planning || isCollapsed) && (
               <div className="space-y-0.5">
-                {/* Hábitos & Rutinas */}
-                {renderNavItem('habits', 'Hábitos', <Flame className="w-4 h-4 text-amber-400" />, {
+                {/* H�bitos & Rutinas */}
+                {renderNavItem('habits', 'H�bitos', <Flame className="w-4 h-4 text-amber-400" />, {
                   count: counts.habits
                 })}
+                {renderNavItem('journal', 'Diario', <BookOpen className="w-4 h-4 text-violet-300" />)}
 
                 {/* Tareas personales */}
                 {renderNavItem('tasks', 'Tareas personales', <CheckSquare className="w-4 h-4 text-amber-400" />)}
@@ -790,8 +791,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   count: counts.reminders
                 })}
 
-                {/* Revisión Periódica */}
-                {renderNavItem('para_review', 'Revisión Periódica', <Sparkles className="w-4 h-4 text-cyan-400" />)}
+                {/* Revisi�n Peri�dica */}
+                {renderNavItem('para_review', 'Revisi�n Peri�dica', <Sparkles className="w-4 h-4 text-cyan-400" />)}
               </div>
             )}
           </div>
@@ -882,7 +883,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                           : 'text-gray-400 hover:bg-[#1c1c24] hover:text-gray-200'
                       }`}
                     >
-                      {n.title || 'Sin título'}
+                      {n.title || 'Sin t�tulo'}
                     </button>
                   ))}
                 </div>
@@ -900,7 +901,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             className={`w-full flex items-center justify-between p-1.5 rounded-xl hover:bg-[#1c1c28] transition group text-left ${
               isCollapsed ? 'justify-center' : ''
             }`}
-            title={currentUser ? `Conectado como ${currentUser.email} (Clic para gestionar)` : 'Iniciar sesión'}
+            title={currentUser ? `Conectado como ${currentUser.email} (Clic para gestionar)` : 'Iniciar sesi�n'}
           >
             <div className={`flex items-center gap-2 overflow-hidden ${isCollapsed ? 'justify-center' : ''}`}>
               <div 
@@ -912,7 +913,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               {!isCollapsed && (
                 <div className="overflow-hidden min-w-0">
                   <p className="text-xs text-gray-200 truncate font-medium group-hover:text-white transition">
-                    {currentUser?.name || currentUser?.email || 'Iniciar Sesión'}
+                    {currentUser?.name || currentUser?.email || 'Iniciar Sesi�n'}
                   </p>
                   <div className="flex items-center gap-1.5 text-[10px] text-gray-400">
                     <span className={`w-1.5 h-1.5 rounded-full ${currentUser ? 'bg-emerald-400' : 'bg-amber-400'}`}></span>
@@ -933,3 +934,4 @@ export const Sidebar: React.FC<SidebarProps> = ({
     </>
   );
 };
+

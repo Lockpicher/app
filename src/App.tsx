@@ -19,6 +19,7 @@ const ParaAreasView = lazy(() => import('./components/ParaAreasView').then(m => 
 const ParaArchiveView = lazy(() => import('./components/ParaArchiveView').then(m => ({ default: m.ParaArchiveView })));
 const ParaReviewView = lazy(() => import('./components/ParaReviewView').then(m => ({ default: m.ParaReviewView })));
 const HabitsView = lazy(() => import('./components/HabitsView').then(m => ({ default: m.HabitsView })));
+const JournalView = lazy(() => import('./components/JournalView').then(m => ({ default: m.JournalView })));
 const CanvasesView = lazy(() => import('./components/CanvasesView').then(m => ({ default: m.CanvasesView })));
 const CanvasEditor = lazy(() => import('./components/CanvasEditor').then(m => ({ default: m.CanvasEditor })));
 const BookmarksView = lazy(() => import('./components/BookmarksView').then(m => ({ default: m.BookmarksView })));
@@ -309,12 +310,12 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
   // Load initial data from InsForge in progressive stages for instant startup
   const loadData = async () => {
     try {
-      // Si no hay datos en caché aún, mostrar estado de carga suave
+      // Si no hay datos en cach� a�n, mostrar estado de carga suave
       if (notes.length === 0 && canvases.length === 0 && notebooks.length === 0) {
         setLoading(true);
       }
 
-      // Sincronizar cookie de sesión de medios R2 en segundo plano (sin bloquear las consultas a la DB)
+      // Sincronizar cookie de sesi�n de medios R2 en segundo plano (sin bloquear las consultas a la DB)
       r2Storage.syncSession().catch(() => {});
 
       await sync.refresh();
@@ -323,8 +324,8 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
       // Desactivar el cargador inmediatamente
       setLoading(false);
 
-      // Phase 2: Transmitir los demás módulos de manera concurrente e independiente
-      // para que ninguno bloquee a los demás
+      // Phase 2: Transmitir los dem�s m�dulos de manera concurrente e independiente
+      // para que ninguno bloquee a los dem�s
       if (!navigator.onLine) return;
       db.getProjects().then(setProjects).catch(() => {});
       db.getTasks().then(setTasks).catch(() => {});
@@ -486,7 +487,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
         );
         const uploadedCount = results.filter(Boolean).length;
 
-        setGlobalUploadToast(`¡${uploadedCount} archivo(s) subido(s) a Cloudflare R2 con éxito!`);
+        setGlobalUploadToast(`�${uploadedCount} archivo(s) subido(s) a Cloudflare R2 con �xito!`);
         setTimeout(() => setGlobalUploadToast(null), 4000);
       } catch (err: any) {
         setGlobalUploadToast(`Error al subir: ${err.message}`);
@@ -626,19 +627,19 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
           const u = new URL(foundUrl);
           const domain = u.hostname.replace(/^www\./, '');
           if (domain.includes('instagram.com')) {
-            title = surroundingText ? `Instagram: ${surroundingText.slice(0, 45)}` : 'Publicación de Instagram';
+            title = surroundingText ? `Instagram: ${surroundingText.slice(0, 45)}` : 'Publicaci�n de Instagram';
           } else if (domain.includes('youtube.com') || domain.includes('youtu.be')) {
             title = surroundingText ? `YouTube: ${surroundingText.slice(0, 45)}` : 'Video de YouTube';
           } else if (domain.includes('tiktok.com')) {
             title = surroundingText ? `TikTok: ${surroundingText.slice(0, 45)}` : 'Video de TikTok';
           } else if (domain.includes('twitter.com') || domain.includes('x.com')) {
-            title = surroundingText ? `X (Twitter): ${surroundingText.slice(0, 45)}` : 'Publicación de X';
+            title = surroundingText ? `X (Twitter): ${surroundingText.slice(0, 45)}` : 'Publicaci�n de X';
           } else if (domain.includes('facebook.com')) {
-            title = surroundingText ? `Facebook: ${surroundingText.slice(0, 45)}` : 'Publicación de Facebook';
+            title = surroundingText ? `Facebook: ${surroundingText.slice(0, 45)}` : 'Publicaci�n de Facebook';
           } else if (domain.includes('reddit.com')) {
-            title = surroundingText ? `Reddit: ${surroundingText.slice(0, 45)}` : 'Publicación de Reddit';
+            title = surroundingText ? `Reddit: ${surroundingText.slice(0, 45)}` : 'Publicaci�n de Reddit';
           } else if (domain.includes('linkedin.com')) {
-            title = surroundingText ? `LinkedIn: ${surroundingText.slice(0, 45)}` : 'Publicación de LinkedIn';
+            title = surroundingText ? `LinkedIn: ${surroundingText.slice(0, 45)}` : 'Publicaci�n de LinkedIn';
           } else {
             title = surroundingText ? `${domain}: ${surroundingText.slice(0, 40)}` : domain;
           }
@@ -829,7 +830,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
   };
 
   const handleDeleteNotebook = async (id: string) => {
-    if (!window.confirm('¿Eliminar este cuaderno? Las notas dentro de él no se borrarán pero quedarán sin cuaderno.')) return;
+    if (!window.confirm('�Eliminar este cuaderno? Las notas dentro de �l no se borrar�n pero quedar�n sin cuaderno.')) return;
     try {
       await db.deleteNotebook(id);
       setNotebooks(prev => prev.filter(nb => nb.id !== id));
@@ -925,7 +926,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
       setRequestedNote(note);
       return;
     }
-    // Si la nota está protegida con contraseña y no ha sido desbloqueada en esta sesión, pedir clave
+    // Si la nota est� protegida con contrase�a y no ha sido desbloqueada en esta sesi�n, pedir clave
     if (note.notebook_id && !book) {
       alert('No se pudo comprobar el cuaderno de esta nota.');
       return;
@@ -997,7 +998,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
   };
 
   const handleDeleteNote = async (noteId: string, skipConfirm = false) => {
-    if (!skipConfirm && !window.confirm('¿Seguro que deseas eliminar esta nota permanentemente?')) return;
+    if (!skipConfirm && !window.confirm('�Seguro que deseas eliminar esta nota permanentemente?')) return;
     try {
       if (sync.pending.some(d => d.note.id === noteId)) throw new Error('Sincroniza antes de eliminar');
       await db.deleteNote(noteId);
@@ -1266,7 +1267,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
       }
       return created;
     } catch (err: any) {
-      alert('Error creando hábito: ' + err.message);
+      alert('Error creando h�bito: ' + err.message);
       return null;
     }
   };
@@ -1278,7 +1279,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
         setHabits(prev => prev.map(h => h.id === id ? updated : h));
       }
     } catch (err: any) {
-      alert('Error actualizando hábito: ' + err.message);
+      alert('Error actualizando h�bito: ' + err.message);
     }
   };
 
@@ -1288,7 +1289,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
       setHabits(prev => prev.filter(h => h.id !== id));
       setHabitLogs(prev => prev.filter(l => l.habit_id !== id));
     } catch (err: any) {
-      alert('Error eliminando hábito: ' + err.message);
+      alert('Error eliminando h�bito: ' + err.message);
     }
   };
 
@@ -1310,7 +1311,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
         });
       }
     } catch (err: any) {
-      console.error('Error alternando cumplimiento de hábito:', err);
+      console.error('Error alternando cumplimiento de h�bito:', err);
     }
   };
 
@@ -1322,7 +1323,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
       const created = await db.createArea(areaData);
       if (created) setAreas(prev => [created, ...prev]);
     } catch (err: any) {
-      alert('Error creando Área: ' + err.message);
+      alert('Error creando �rea: ' + err.message);
     }
   };
 
@@ -1331,7 +1332,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
       const updated = await db.updateArea(id, updates);
       if (updated) setAreas(prev => prev.map(a => a.id === id ? updated : a));
     } catch (err: any) {
-      alert('Error actualizando Área: ' + err.message);
+      alert('Error actualizando �rea: ' + err.message);
     }
   };
 
@@ -1340,7 +1341,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
       await db.deleteArea(id);
       setAreas(prev => prev.filter(a => a.id !== id));
     } catch (err: any) {
-      alert('Error eliminando Área: ' + err.message);
+      alert('Error eliminando �rea: ' + err.message);
     }
   };
 
@@ -1386,12 +1387,12 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
             try {
               const u = new URL(foundUrl);
               const domain = u.hostname.replace(/^www\./, '');
-              if (domain.includes('instagram.com')) finalTitle = surroundingText ? `Instagram: ${surroundingText.slice(0, 45)}` : 'Publicación de Instagram';
+              if (domain.includes('instagram.com')) finalTitle = surroundingText ? `Instagram: ${surroundingText.slice(0, 45)}` : 'Publicaci�n de Instagram';
               else if (domain.includes('youtube.com') || domain.includes('youtu.be')) finalTitle = surroundingText ? `YouTube: ${surroundingText.slice(0, 45)}` : 'Video de YouTube';
               else if (domain.includes('tiktok.com')) finalTitle = surroundingText ? `TikTok: ${surroundingText.slice(0, 45)}` : 'Video de TikTok';
-              else if (domain.includes('twitter.com') || domain.includes('x.com')) finalTitle = surroundingText ? `X (Twitter): ${surroundingText.slice(0, 45)}` : 'Publicación de X';
-              else if (domain.includes('facebook.com')) finalTitle = surroundingText ? `Facebook: ${surroundingText.slice(0, 45)}` : 'Publicación de Facebook';
-              else if (domain.includes('reddit.com')) finalTitle = surroundingText ? `Reddit: ${surroundingText.slice(0, 45)}` : 'Publicación de Reddit';
+              else if (domain.includes('twitter.com') || domain.includes('x.com')) finalTitle = surroundingText ? `X (Twitter): ${surroundingText.slice(0, 45)}` : 'Publicaci�n de X';
+              else if (domain.includes('facebook.com')) finalTitle = surroundingText ? `Facebook: ${surroundingText.slice(0, 45)}` : 'Publicaci�n de Facebook';
+              else if (domain.includes('reddit.com')) finalTitle = surroundingText ? `Reddit: ${surroundingText.slice(0, 45)}` : 'Publicaci�n de Reddit';
               else if (domain.includes('github.com')) finalTitle = surroundingText ? `GitHub: ${surroundingText.slice(0, 45)}` : `GitHub: ${u.pathname.slice(1, 35)}`;
               else finalTitle = surroundingText ? `${domain}: ${surroundingText.slice(0, 40)}` : domain;
             } catch {
@@ -1495,7 +1496,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
       }
     } catch (err: any) {
       if (propagateFailure) throw err;
-      alert('Error en Captura Rápida: ' + err.message);
+      alert('Error en Captura R�pida: ' + err.message);
     }
   };
 
@@ -1520,7 +1521,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
         project_id: targetProjectId || null
       };
       const updated = await db.updateTask(itemId, updates);
-      if (!updated) throw new Error('No se pudo confirmar la clasificación.');
+      if (!updated) throw new Error('No se pudo confirmar la clasificaci�n.');
       setTasks(prev => prev.map(t => t.id === itemId ? updated : t));
     } else if (itemType === 'project') {
       const updates: Partial<AppProject> = {
@@ -1529,7 +1530,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
         is_archived: targetCategory === 'archive'
       };
       const updated = await db.updateProject(itemId, updates);
-      if (!updated) throw new Error('No se pudo confirmar la clasificación.');
+      if (!updated) throw new Error('No se pudo confirmar la clasificaci�n.');
       setProjects(prev => prev.map(p => p.id === itemId ? updated : p));
     } else if (itemType === 'object') {
       const updates: Partial<AppObject> = {
@@ -1538,7 +1539,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
         project_id: targetProjectId || null
       };
       const updated = await db.updateObject(itemId, updates);
-      if (!updated) throw new Error('No se pudo confirmar la clasificación.');
+      if (!updated) throw new Error('No se pudo confirmar la clasificaci�n.');
       setObjects(prev => prev.map(o => o.id === itemId ? updated : o));
     }
   };
@@ -1598,7 +1599,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
     if (type === 'note') {
       const targetNote = notes.find(n => n.id === id);
       if (targetNote) await handleOpenNote(targetNote);
-      else alert('La nota vinculada no está disponible.');
+      else alert('La nota vinculada no est� disponible.');
     } else if (type === 'task') {
       const task = tasks.find(item => item.id === id);
       setIsEditingNote(false);
@@ -1622,7 +1623,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
     } else if (type === 'object') {
       const foundObj = objects.find(o => o.id === id);
       if (!foundObj) {
-        alert('El objeto vinculado no está disponible.');
+        alert('El objeto vinculado no est� disponible.');
         return;
       }
       setIsEditingNote(false);
@@ -1655,7 +1656,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
         const clipboardText = (await navigator.clipboard.readText()).trim();
         const candidate = new URL(clipboardText);
         if (candidate.protocol === 'http:' || candidate.protocol === 'https:') clipboardUrl = candidate.toString();
-      } catch { /* El usuario puede pegar la URL manualmente si el portapapeles no está disponible. */ }
+      } catch { /* El usuario puede pegar la URL manualmente si el portapapeles no est� disponible. */ }
       setIsEditingNote(false);
       setBookmarkQuickCreateUrl(clipboardUrl);
       setBookmarkQuickCreate(true);
@@ -1671,7 +1672,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
       setIsNotebookModalOpen(true);
     } else if (type === 'page') {
       const created = await db.createObject({
-        title: 'Nueva Página',
+        title: 'Nueva P�gina',
         object_type: 'page',
         content: '<p></p>',
         properties: {
@@ -1712,7 +1713,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
       setIsUploadModalOpen(true);
     } else if (type === 'media') {
       setUploadAcceptFilter('image/*,video/*');
-      setUploadTitleOverride('Subir Foto o Vídeo');
+      setUploadTitleOverride('Subir Foto o V�deo');
       setIsUploadModalOpen(true);
     } else if (type === 'canvas') {
       await handleCreateCanvas();
@@ -1802,7 +1803,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
 
     // 2. Create audio note in app_notes
     const contentHtml = data.transcription 
-      ? `<p><strong>Transcripción ElevenLabs Scribe:</strong></p><p>${data.transcription}</p>`
+      ? `<p><strong>Transcripci�n ElevenLabs Scribe:</strong></p><p>${data.transcription}</p>`
       : '<p>Nota de voz</p>';
 
     const createdNote = await db.createNote({
@@ -1852,7 +1853,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
           setAttachments(prev => [newAttachment, ...prev]);
         }
       } catch (attachErr) {
-        console.warn('Error registrando metadatos en app_attachments (no crítico):', attachErr);
+        console.warn('Error registrando metadatos en app_attachments (no cr�tico):', attachErr);
       }
 
       // Preserve an unfinished edit when the recording finishes.
@@ -1906,19 +1907,19 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
   const selectedNotebook = notebooks.find(nb => nb.id === selectedNotebookId) || null;
   const selectedCanvas = canvases.find(c => c.id === selectedCanvasId) || null;
 
-  // 1. Verificación inicial de sesión
+  // 1. Verificaci�n inicial de sesi�n
   if (isAuthChecking) {
     return (
       <div className="flex items-center justify-center h-screen bg-[#0f0f14] text-white">
         <div className="flex flex-col items-center gap-3">
           <Loader2 className="w-8 h-8 text-blue-500 animate-spin" />
-          <p className="text-xs text-gray-400">Verificando sesión...</p>
+          <p className="text-xs text-gray-400">Verificando sesi�n...</p>
         </div>
       </div>
     );
   }
 
-  // 2. Si no hay usuario autenticado, NO mostrar la app; mostrar únicamente el panel de Login
+  // 2. Si no hay usuario autenticado, NO mostrar la app; mostrar �nicamente el panel de Login
   if (!currentUser) {
     return (
       <div className="relative min-h-screen min-h-[100dvh] w-screen flex items-center justify-center p-4 bg-[#0c0c11] overflow-hidden">
@@ -1937,7 +1938,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
     );
   }
 
-  // 3. Cargando base de datos después de autenticarse
+  // 3. Cargando base de datos despu�s de autenticarse
   if (loading) {
     return (
       <div className="flex items-center justify-center h-screen bg-[#121217] text-white">
@@ -1986,12 +1987,12 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
 
       {(sync.notice || sync.pending.length > 0 || sync.conflict) && (
         <aside role="status" className="fixed bottom-20 left-1/2 -translate-x-1/2 z-[9999] w-max max-w-[92vw] bg-slate-900 text-sm text-white border border-amber-400/50 rounded-xl p-3 shadow-xl">
-          {sync.notice} {sync.pending.length > 0 && (' · ' + sync.pending.length + ' por sincronizar')}
+          {sync.notice} {sync.pending.length > 0 && (' � ' + sync.pending.length + ' por sincronizar')}
           <button className="ml-3 underline" onClick={() => void sync.refresh()}>Sincronizar</button>
-          {sync.conflict && !isEditingNote && <div className="mt-2">La versión remota cambió o ya no está disponible.
+          {sync.conflict && !isEditingNote && <div className="mt-2">La versi�n remota cambi� o ya no est� disponible.
             <a className="block underline" download="edicion-local.json"
-              href={'data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(sync.conflict.note))}>Descargar mi edición</a>
-            <button className="underline" onClick={() => void sync.discard()}>Descartar mi edición local</button>
+              href={'data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(sync.conflict.note))}>Descargar mi edici�n</a>
+            <button className="underline" onClick={() => void sync.discard()}>Descartar mi edici�n local</button>
           </div>}
         </aside>
       )}
@@ -2147,7 +2148,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
                   setIsGlobalTaskModalOpen(true);
                 }}
                 onDeleteTask={desktop ? async (id: string) => {
-                  if (window.confirm('¿Eliminar esta tarea?')) await handleDeleteTask(id);
+                  if (window.confirm('�Eliminar esta tarea?')) await handleDeleteTask(id);
                 } : handleDeleteTask}
                 onOpenNote={handleOpenNote}
                 onDeleteNote={handleDeleteNote}
@@ -2173,7 +2174,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
               />
             )}
 
-            {/* Hábitos View */}
+            {/* H�bitos View */}
             {currentView === 'habits' && (
               <HabitsView
                 habits={habits}
@@ -2183,6 +2184,16 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
                 onUpdateHabit={handleUpdateHabit}
                 onDeleteHabit={handleDeleteHabit}
                 onNavigateToCalendar={() => setCurrentView('calendar')}
+              />
+            )}
+
+            {/* Diario conectado: las entradas son notas normales con daily_date */}
+            {currentView === 'journal' && (
+              <JournalView
+                notes={allNotes}
+                onOpenNote={handleOpenNote}
+                onCreateNote={handleNewNote}
+                onNavigateCalendar={() => navigateWorkspace('calendar')}
               />
             )}
 
@@ -2355,7 +2366,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
                 <div className="border-b border-[#252538] px-3 py-2 sm:px-6">
                   <button type="button" onClick={() => setProjectBoardId(null)}
                     className="min-h-9 rounded-lg px-2 text-sm font-semibold text-violet-300 hover:bg-violet-500/10">
-                    ← Todos los proyectos
+                     Todos los proyectos
                   </button>
                 </div>
               <TasksView
@@ -2417,7 +2428,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
               />
             )}
 
-            {/* SISTEMA PARA: Áreas de Responsabilidad */}
+            {/* SISTEMA PARA: �reas de Responsabilidad */}
             {currentView === 'para_areas' && (
               <ParaAreasView
                 areas={areas}
@@ -2466,7 +2477,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
               />
             )}
 
-            {/* SISTEMA PARA: Archivo Histórico */}
+            {/* SISTEMA PARA: Archivo Hist�rico */}
             {currentView === 'para_archives' && (
               <ParaArchiveView
                 projects={projects}
@@ -2487,7 +2498,7 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
               />
             )}
 
-            {/* SISTEMA PARA: Revisión Periódica */}
+            {/* SISTEMA PARA: Revisi�n Peri�dica */}
             {currentView === 'para_review' && (
               <ParaReviewView
                 onOpenNote={handleOpenNote}
@@ -2795,8 +2806,8 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
       {unlockTargetNote && (
         <PasswordUnlockModal
           isOpen={!!unlockTargetNote}
-          title={`Desbloquear Nota "${unlockTargetNote.title || 'Sin título'}"`}
-          subtitle="Ingresa la contraseña para acceder al contenido de esta nota."
+          title={`Desbloquear Nota "${unlockTargetNote.title || 'Sin t�tulo'}"`}
+          subtitle="Ingresa la contrase�a para acceder al contenido de esta nota."
           onClose={() => setUnlockTargetNote(null)}
           onVerify={async (password) => {
             return verifyPassword(password, unlockTargetNote.password_hash || '');
@@ -2852,3 +2863,4 @@ function Workspace({currentUser, isAuthChecking}: {currentUser: AuthUser | null;
 }
 
 export default App;
+

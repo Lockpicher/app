@@ -177,7 +177,7 @@ export const MobileDrawer: React.FC<MobileDrawerProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 lg:hidden flex flex-col justify-end" role="dialog" aria-modal="true" aria-label="Menú Más">
+    <div className="fixed inset-0 z-50 lg:hidden flex flex-col justify-end" role="dialog" aria-modal="true" aria-label="Men� M�s">
       {/* Backdrop */}
       <div 
         onClick={onClose} 
@@ -206,7 +206,7 @@ export const MobileDrawer: React.FC<MobileDrawerProps> = ({
           <div className="w-12 h-1.5 rounded-full bg-gray-600 mb-2.5" />
           
           <div className="w-full flex items-center justify-between">
-            <h3 className="text-sm font-bold text-white tracking-wide">Más opciones</h3>
+            <h3 className="text-sm font-bold text-white tracking-wide">M�s opciones</h3>
             <button
               type="button"
               onClick={onClose}
@@ -221,14 +221,14 @@ export const MobileDrawer: React.FC<MobileDrawerProps> = ({
         {/* Scrollable Rows Body */}
         <div className="flex-1 overflow-y-auto px-3 py-3 space-y-4 no-scrollbar">
 
-          {/* Grupo 1: Captura & Organización (SISTEMA PARA) */}
+          {/* Grupo 1: Captura & Organizaci�n (SISTEMA PARA) */}
           <div className="space-y-1">
             <span className="text-[11px] font-bold tracking-wider uppercase text-gray-400 px-3 block mb-1">
               Captura & PARA
             </span>
             {renderRow('para_inbox', 'Capturar (Inbox)', <Inbox className="w-5 h-5 text-amber-400" />, counts.inbox)}
             {renderRow('projects', 'Proyectos', <FolderKanban className="w-5 h-5 text-blue-400" />, counts.projects, currentView === 'projects' || currentView === 'para_projects')}
-            {renderRow('para_areas', 'Áreas', <Layers className="w-5 h-5 text-purple-400" />, counts.areas)}
+            {renderRow('para_areas', '�reas', <Layers className="w-5 h-5 text-purple-400" />, counts.areas)}
             {renderRow('para_resources', 'Recursos', <BookOpen className="w-5 h-5 text-emerald-400" />, counts.objects)}
             {renderRow('para_archives', 'Archivo', <Archive className="w-5 h-5 text-gray-400" />, counts.archives)}
           </div>
@@ -251,14 +251,15 @@ export const MobileDrawer: React.FC<MobileDrawerProps> = ({
 
           <div className="border-t border-[#20202c]" />
 
-          {/* Grupo 3: Planificación & Almacenamiento */}
+          {/* Grupo 3: Planificaci�n & Almacenamiento */}
           <div className="space-y-1">
             <span className="text-[11px] font-bold tracking-wider uppercase text-gray-400 px-3 block mb-1">
-              Gestión & Medios
+              Gesti�n & Medios
             </span>
-            {renderRow('habits', 'Hábitos & Rutinas', <Flame className="w-5 h-5 text-amber-400" />, counts.habits)}
+            {renderRow('habits', 'H�bitos & Rutinas', <Flame className="w-5 h-5 text-amber-400" />, counts.habits)}
+            {renderRow('journal', 'Diario', <BookOpen className="w-5 h-5 text-violet-300" />)}
             {renderRow('reminders', 'Recordatorios', <Bell className="w-5 h-5 text-amber-400" />, counts.reminders)}
-            {renderRow('para_review', 'Revisión periódica', <Sparkles className="w-5 h-5 text-cyan-400" />)}
+            {renderRow('para_review', 'Revisi�n peri�dica', <Sparkles className="w-5 h-5 text-cyan-400" />)}
             {renderRow('files', 'Archivos y medios', <HardDrive className="w-5 h-5 text-cyan-400" />)}
           </div>
 
@@ -286,8 +287,20 @@ export const MobileDrawer: React.FC<MobileDrawerProps> = ({
               </span>
               <span className="text-xs text-blue-400 font-medium">Cambiar</span>
             </button>
+            <div className="grid grid-cols-3 gap-1 px-3 pb-2">
+              {(['light', 'dark', 'black'] as const).map(option => (
+                <button
+                  key={option}
+                  type="button"
+                  onClick={() => setTheme(option)}
+                  className={`min-h-[36px] rounded-lg text-[11px] border transition ${preference === option ? 'bg-blue-600/20 border-blue-500/50 text-blue-200' : 'border-[#2a2a36] text-gray-400 hover:text-white'}`}
+                >
+                  {option === 'light' ? 'Claro' : option === 'dark' ? 'Oscuro' : 'Negro'}
+                </button>
+              ))}
+            </div>
 
-            {/* Cuenta / Iniciar Sesión */}
+            {/* Cuenta / Iniciar Sesi�n */}
             <button
               type="button"
               onClick={() => {
@@ -302,7 +315,7 @@ export const MobileDrawer: React.FC<MobileDrawerProps> = ({
                 </div>
                 <div className="text-left overflow-hidden min-w-0">
                   <span className="block truncate text-xs text-white">
-                    {currentUser?.name || currentUser?.email || 'Iniciar Sesión'}
+                    {currentUser?.name || currentUser?.email || 'Iniciar Sesi�n'}
                   </span>
                   <span className="block text-[10px] text-gray-400">
                     {currentUser ? 'Cuenta sincronizada' : 'Acceder a tu cuenta'}
@@ -320,3 +333,4 @@ export const MobileDrawer: React.FC<MobileDrawerProps> = ({
     </div>
   );
 };
+
