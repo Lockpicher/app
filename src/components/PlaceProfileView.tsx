@@ -36,6 +36,10 @@ import {
   Compass, 
   MessageSquare,
   AlertCircle,
+  Utensils,
+  DollarSign,
+  ReceiptText,
+  Star,
   Table,
   Bold,
   Italic,
@@ -113,7 +117,24 @@ const PLACE_TYPE_PRESETS = [
   'Otro'
 ];
 
-type PlaceTab = 'resumen' | 'ubicacion' | 'contacto' | 'fotos_archivos' | 'relaciones' | 'historial';
+type PlaceTab = 'resumen' | 'carta' | 'ubicacion' | 'contacto' | 'fotos_archivos' | 'relaciones' | 'historial';
+
+type PlaceMenuItem = {
+  id: string;
+  nombre: string;
+  categoria?: string;
+  descripcion?: string;
+  precio: number;
+  disponible?: boolean;
+  actualizado_en?: string;
+};
+
+type PlaceMealLog = PlaceVisitLog & {
+  platos: Array<{ id: string; nombre: string; precio: number }>;
+  subtotal: number;
+  propina: number;
+  total: number;
+};
 
 export const PlaceProfileView: React.FC<PlaceProfileViewProps> = ({
   object,
@@ -160,6 +181,20 @@ export const PlaceProfileView: React.FC<PlaceProfileViewProps> = ({
   const [newVisitAcompanantes, setNewVisitAcompanantes] = useState('');
   const [newVisitNotas, setNewVisitNotas] = useState('');
 
+  // Carta y registro de comidas. Se guardan dentro de properties para no crear
+  // objetos duplicados por cada plato o visita.
+  const [isAddingMenuItem, setIsAddingMenuItem] = useState(false);
+  const [menuItemName, setMenuItemName] = useState('');
+  const [menuItemCategory, setMenuItemCategory] = useState('');
+  const [menuItemDescription, setMenuItemDescription] = useState('');
+  const [menuItemPrice, setMenuItemPrice] = useState('');
+  const [isAddingMeal, setIsAddingMeal] = useState(false);
+  const [mealDate, setMealDate] = useState(new Date().toISOString().split('T')[0]);
+  const [mealSelectedIds, setMealSelectedIds] = useState<string[]>([]);
+  const [mealTip, setMealTip] = useState('');
+  const [mealCompanions, setMealCompanions] = useState('');
+  const [mealNotes, setMealNotes] = useState('');
+
   // Map refs for interactive editor
   const interactiveMapRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
@@ -187,6 +222,13 @@ export const PlaceProfileView: React.FC<PlaceProfileViewProps> = ({
   // Photo gallery from properties
   const galleryPhotos: string[] = properties.fotos_adicionales || [];
   const visitsHistory: PlaceVisitLog[] = properties.visitas_historial || [];
+  const menuItems: PlaceMenuItem[] = Array.isArray(properties.carta_menu) ? properties.carta_menu : [];
+  const mealsHistory: PlaceMealLog[] = Array.isArray(properties.comidas_historial) ? properties.comidas_historial : [];
+  const formatMoney = (value: number) => new Intl.NumberFormat('es-CO', {
+    style: 'currency', currency: 'COP', maximumFractionDigits: 0
+  }).format(Number(value) || 0);
+  const totalSpent = mealsHistory.reduce((sum, meal) => sum + Number(meal.total || 0), 0);
+  const averageSpent = mealsHistory.length ? totalSpent / mealsHistory.length : 0;
 
   // Filter linked entities
   const linkedItems = useMemo(() => {
@@ -393,6 +435,62 @@ export const PlaceProfileView: React.FC<PlaceProfileViewProps> = ({
       onPropertyChange('fecha_ultima_visita', updated[0].fecha);
     }
     onSaveStatusChange('dirty');
+  };
+
+  const handleAddMenuItem = (e: React.FormEvent) => {
+    e.preventDefault();
+    const price = Number(menuItemPrice);
+    if (!menuItemName.trim() || !Number.isFinite(price) || price < 0) return;
+    const item: PlaceMenuItem = {
+      id: crypto.randomUUID(),
+      nombre: menuItemName.trim(),
+      categoria: menuItemCategory.trim() || undefined,
+      descripcion: menuItemDescription.trim() || undefined,
+      precio: Math.round(price),
+      disponible: true,
+      actualizado_en: new Date().toISOString()
+    };
+    onPropertyChange('carta_menu', [item, ...menuItems]);
+    onSaveStatusChange('dirty');
+    setMenuItemName('');
+    setMenuItemCategory('');
+    setMenuItemDescription('');
+    setMenuItemPrice('');
+    setIsAddingMenuItem(false);
+  };
+
+  const handleDeleteMenuItem = (id: string) => {
+    onPropertyChange('carta_menu', menuItems.filter(item => item.id !== id));
+    setMealSelectedIds(previous => previous.filter(itemId => itemId !== id));
+    onSaveStatusChange('dirty');
+  };
+
+  const handleAddMeal = (e: React.FormEvent) => {
+    e.preventDefault();
+    const selectedItems = menuItems.filter(item => mealSelectedIds.includes(item.id));
+    if (!mealDate || selectedItems.length === 0) return;
+    const platos = selectedItems.map(item => ({ id: item.id, nombre: item.nombre, precio: Number(item.precio) || 0 }));
+    const subtotal = platos.reduce((sum, item) => sum + item.precio, 0);
+    const propina = Math.max(0, Math.round(Number(mealTip) || 0));
+    const meal: PlaceMealLog = {
+      id: crypto.randomUUID(),
+      fecha: mealDate,
+      platos,
+      subtotal,
+      propina,
+      total: subtotal + propina,
+      acompanantes: mealCompanions.trim() || undefined,
+      notas: mealNotes.trim() || undefined,
+      motivo: 'Comida'
+    };
+    onPropertyChange('comidas_historial', [meal, ...mealsHistory]);
+    onPropertyChange('fecha_ultima_visita', mealDate);
+    onSaveStatusChange('dirty');
+    setMealSelectedIds([]);
+    setMealTip('');
+    setMealCompanions('');
+    setMealNotes('');
+    setIsAddingMeal(false);
   };
 
   // Initialize Interactive Map when 'ubicacion' tab is active
@@ -620,6 +718,7 @@ export const PlaceProfileView: React.FC<PlaceProfileViewProps> = ({
       <div className="flex items-center gap-1.5 border-b border-[#252538] pb-1 overflow-x-auto no-scrollbar text-xs font-semibold">
         {[
           { id: 'resumen', label: 'Resumen', icon: MapPin },
+          { id: 'carta', label: 'Carta y comidas', count: menuItems.length, icon: Utensils },
           { id: 'ubicacion', label: 'Ubicación y mapa', icon: Navigation },
           { id: 'contacto', label: 'Contacto', icon: Phone },
           { id: 'fotos_archivos', label: 'Fotos y archivos', count: galleryPhotos.length + attachments.length, icon: Camera },
@@ -771,6 +870,66 @@ export const PlaceProfileView: React.FC<PlaceProfileViewProps> = ({
               </div>
             )}
           </div>
+        </div>
+      )}
+
+      {/* TAB CARTA: MENÚ, PLATOS Y COMIDAS REGISTRADAS */}
+      {activeTab === 'carta' && (
+        <div className="space-y-5 animate-fadeIn">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="p-3.5 rounded-2xl bg-[#171722] border border-[#262638]">
+              <span className="text-[10px] uppercase tracking-wider text-gray-500">Platos guardados</span>
+              <p className="mt-1 text-xl font-bold text-white">{menuItems.length}</p>
+            </div>
+            <div className="p-3.5 rounded-2xl bg-[#171722] border border-[#262638]">
+              <span className="text-[10px] uppercase tracking-wider text-gray-500">Visitas con comida</span>
+              <p className="mt-1 text-xl font-bold text-white">{mealsHistory.length}</p>
+            </div>
+            <div className="p-3.5 rounded-2xl bg-[#171722] border border-[#262638]">
+              <span className="text-[10px] uppercase tracking-wider text-gray-500">Gasto acumulado</span>
+              <p className="mt-1 text-base font-bold text-emerald-300">{formatMoney(totalSpent)}</p>
+            </div>
+            <div className="p-3.5 rounded-2xl bg-[#171722] border border-[#262638]">
+              <span className="text-[10px] uppercase tracking-wider text-gray-500">Promedio por visita</span>
+              <p className="mt-1 text-base font-bold text-amber-300">{formatMoney(averageSpent)}</p>
+            </div>
+          </div>
+
+          <section className="p-5 rounded-2xl bg-[#171722] border border-[#262638] space-y-4">
+            <div className="flex items-start justify-between gap-3 flex-wrap">
+              <div>
+                <h4 className="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2"><Utensils className="w-4 h-4 text-emerald-400" /> Carta del lugar</h4>
+                <p className="text-[11px] text-gray-400 mt-1">Guarda los platos y precios de referencia. Las comidas registradas conservan el precio histórico.</p>
+              </div>
+              <button type="button" onClick={() => setIsAddingMenuItem(value => !value)} className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5"><Plus className="w-3.5 h-3.5" /> Añadir plato</button>
+            </div>
+
+            {isAddingMenuItem && (
+              <form onSubmit={handleAddMenuItem} className="p-4 rounded-xl bg-[#111119] border border-emerald-500/40 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <input required value={menuItemName} onChange={e => setMenuItemName(e.target.value)} placeholder="Nombre del plato" className="px-3 py-2 rounded-lg bg-[#181824] border border-[#2e2e42] text-white text-xs outline-none focus:border-emerald-500" />
+                <input value={menuItemCategory} onChange={e => setMenuItemCategory(e.target.value)} placeholder="Categoría (platos fuertes, bebidas...)" className="px-3 py-2 rounded-lg bg-[#181824] border border-[#2e2e42] text-white text-xs outline-none focus:border-emerald-500" />
+                <input required type="number" min="0" step="100" value={menuItemPrice} onChange={e => setMenuItemPrice(e.target.value)} placeholder="Precio en COP" className="px-3 py-2 rounded-lg bg-[#181824] border border-[#2e2e42] text-white text-xs outline-none focus:border-emerald-500" />
+                <input value={menuItemDescription} onChange={e => setMenuItemDescription(e.target.value)} placeholder="Descripción opcional" className="px-3 py-2 rounded-lg bg-[#181824] border border-[#2e2e42] text-white text-xs outline-none focus:border-emerald-500" />
+                <div className="sm:col-span-2 flex justify-end gap-2"><button type="button" onClick={() => setIsAddingMenuItem(false)} className="px-3 py-1.5 text-xs text-gray-400">Cancelar</button><button type="submit" className="px-4 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold">Guardar plato</button></div>
+              </form>
+            )}
+
+            {menuItems.length > 0 ? <div className="grid gap-2 sm:grid-cols-2">{menuItems.map(item => <div key={item.id} className="p-3 rounded-xl bg-[#111119] border border-[#252538] flex items-start justify-between gap-3">
+              <div className="min-w-0"><div className="flex items-center gap-2"><h5 className="text-sm font-semibold text-white truncate">{item.nombre}</h5>{item.categoria && <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300">{item.categoria}</span>}</div>{item.descripcion && <p className="mt-1 text-[11px] text-gray-400">{item.descripcion}</p>}<p className="mt-2 text-sm font-bold text-emerald-300">{formatMoney(item.precio)}</p></div>
+              <button type="button" onClick={() => handleDeleteMenuItem(item.id)} className="p-1 text-gray-500 hover:text-red-400" title="Eliminar plato"><Trash2 className="w-3.5 h-3.5" /></button>
+            </div>)}</div> : <div className="p-6 text-center border-2 border-dashed border-[#2b2b3e] rounded-2xl text-gray-500 text-xs"><Utensils className="w-7 h-7 mx-auto mb-2 text-gray-600" /><p>Aún no has guardado platos de este lugar.</p><p className="mt-1">Añádelos una vez y podrás registrarlos con un toque en cada visita.</p></div>}
+          </section>
+
+          <section className="p-5 rounded-2xl bg-[#171722] border border-[#262638] space-y-4">
+            <div className="flex items-start justify-between gap-3 flex-wrap"><div><h4 className="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2"><ReceiptText className="w-4 h-4 text-amber-300" /> Registrar comida</h4><p className="text-[11px] text-gray-400 mt-1">Selecciona lo que consumiste y guarda el total real de la visita.</p></div><button type="button" disabled={!menuItems.length} onClick={() => setIsAddingMeal(value => !value)} className="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white text-xs font-semibold flex items-center gap-1.5"><Plus className="w-3.5 h-3.5" /> Registrar comida</button></div>
+            {isAddingMeal && <form onSubmit={handleAddMeal} className="p-4 rounded-xl bg-[#111119] border border-amber-500/40 space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3"><label className="text-xs text-gray-400">Fecha<input required type="date" value={mealDate} onChange={e => setMealDate(e.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg bg-[#181824] border border-[#2e2e42] text-white" /></label><label className="text-xs text-gray-400">Propina<input type="number" min="0" step="100" value={mealTip} onChange={e => setMealTip(e.target.value)} placeholder="0" className="mt-1 w-full px-3 py-2 rounded-lg bg-[#181824] border border-[#2e2e42] text-white" /></label><label className="text-xs text-gray-400">Acompañantes<input value={mealCompanions} onChange={e => setMealCompanions(e.target.value)} placeholder="Opcional" className="mt-1 w-full px-3 py-2 rounded-lg bg-[#181824] border border-[#2e2e42] text-white" /></label></div>
+              <div><p className="mb-2 text-xs font-semibold text-gray-300">Platos consumidos</p><div className="grid gap-2 sm:grid-cols-2">{menuItems.map(item => <label key={item.id} className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs cursor-pointer ${mealSelectedIds.includes(item.id) ? 'border-amber-500/60 bg-amber-500/10 text-white' : 'border-[#2e2e42] bg-[#181824] text-gray-400'}`}><span className="flex items-center gap-2"><input type="checkbox" checked={mealSelectedIds.includes(item.id)} onChange={e => setMealSelectedIds(previous => e.target.checked ? [...previous, item.id] : previous.filter(id => id !== item.id))} />{item.nombre}</span><span>{formatMoney(item.precio)}</span></label>)}</div></div>
+              <input value={mealNotes} onChange={e => setMealNotes(e.target.value)} placeholder="Notas de la experiencia (opcional)" className="w-full px-3 py-2 rounded-lg bg-[#181824] border border-[#2e2e42] text-white text-xs" />
+              <div className="flex items-center justify-between gap-3"><span className="text-sm text-amber-300">Subtotal: {formatMoney(menuItems.filter(item => mealSelectedIds.includes(item.id)).reduce((sum, item) => sum + Number(item.precio || 0), 0) + Number(mealTip || 0))}</span><div className="flex gap-2"><button type="button" onClick={() => setIsAddingMeal(false)} className="px-3 py-1.5 text-xs text-gray-400">Cancelar</button><button type="submit" disabled={!mealSelectedIds.length} className="px-4 py-1.5 rounded-lg bg-amber-600 disabled:opacity-40 text-white text-xs font-semibold">Guardar comida</button></div></div>
+            </form>}
+            {mealsHistory.length > 0 ? <div className="space-y-2">{mealsHistory.slice(0, 8).map(meal => <div key={meal.id} className="rounded-xl bg-[#111119] border border-[#252538] p-3"><div className="flex items-start justify-between gap-3"><div><p className="text-sm font-semibold text-white">{meal.fecha}</p><p className="mt-1 text-xs text-gray-400">{meal.platos.map(item => item.nombre).join(' · ')}</p>{meal.notas && <p className="mt-1 text-xs text-gray-300">{meal.notas}</p>}</div><div className="text-right"><p className="text-sm font-bold text-amber-300">{formatMoney(meal.total)}</p><p className="text-[10px] text-gray-500">Subtotal {formatMoney(meal.subtotal)}{meal.propina ? ` · Propina ${formatMoney(meal.propina)}` : ''}</p></div></div></div>)}</div> : <p className="py-4 text-center text-xs text-gray-500">Aún no has registrado una comida en este lugar.</p>}
+          </section>
         </div>
       )}
 

@@ -439,6 +439,10 @@ export interface PlaceVisitLog {
   motivo?: string;
   notas?: string;
   acompanantes?: string;
+  subtotal?: number;
+  propina?: number;
+  total?: number;
+  platos?: Array<{ id: string; nombre: string; precio: number }>;
 }
 
 export interface PlaceProperties {
@@ -461,6 +465,16 @@ export interface PlaceProperties {
   fecha_ultima_visita?: string;
   fotos_adicionales?: string[];
   visitas_historial?: PlaceVisitLog[];
+  carta_menu?: Array<{
+    id: string;
+    nombre: string;
+    categoria?: string;
+    descripcion?: string;
+    precio: number;
+    disponible?: boolean;
+    actualizado_en?: string;
+  }>;
+  comidas_historial?: Array<PlaceVisitLog & { platos: Array<{ id: string; nombre: string; precio: number }> }>;
   [key: string]: any;
 }
 
