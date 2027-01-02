@@ -38,6 +38,43 @@ html.oled .bg-white\/\[0\.03\] { background-color: #0b0b0d !important; }
 html.oled .bg-white\/\[0\.05\] { background-color: #101012 !important; }
 html.oled .border-white\/10 { border-color: #1c1c1e !important; }
 html.oled .shadow-xl, html.oled .shadow-2xl { box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55) !important; }
+/* Minimal theme: clean flat surfaces inspired by modern productivity workspaces. */
+html.minimal,
+html.minimal body {
+  --bg-primary: #171717;
+  --text-primary: #f5f5f5;
+  background-color: #171717 !important;
+  color: #f5f5f5 !important;
+}
+
+html.minimal main,
+html.minimal aside,
+html.minimal header,
+html.minimal nav,
+html.minimal .bg-obsidian-bg {
+  background-color: #171717 !important;
+  border-color: #303030 !important;
+}
+
+html.minimal aside { background-color: #202020 !important; }
+html.minimal header { background-color: #1b1b1b !important; }
+html.minimal .text-gray-500 { color: #858585 !important; }
+html.minimal .text-gray-400 { color: #a3a3a3 !important; }
+html.minimal .text-gray-300 { color: #c2c2c2 !important; }
+html.minimal .text-white { color: #f5f5f5 !important; }
+html.minimal .bg-white\/\[0\.03\] { background-color: #1f1f1f !important; }
+html.minimal .bg-white\/\[0\.05\] { background-color: #242424 !important; }
+html.minimal .border-white\/10 { border-color: #353535 !important; }
+html.minimal .shadow-xl,
+html.minimal .shadow-2xl,
+html.minimal .shadow-lg { box-shadow: none !important; }
+html.minimal [class*="bg-gradient"] { background-image: none !important; }
+html.minimal [class*="rounded-2xl"] { border-radius: 10px !important; }
+html.minimal [class*="rounded-xl"] { border-radius: 8px !important; }
+html.minimal input,
+html.minimal textarea,
+html.minimal select { border-color: #3a3a3a !important; }
+
 ::selection { background: rgba(0, 122, 255, 0.28); }
 
 /* Light Mode Overrides for Global Theme Switcher */

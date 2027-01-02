@@ -289,19 +289,19 @@ export const MobileDrawer: React.FC<MobileDrawerProps> = ({
                 ) : (
                   <Moon className="w-5 h-5 text-indigo-400 flex-shrink-0" />
                 )}
-                <span>Tema: {preference === 'black' ? 'Negro OLED' : theme === 'dark' ? 'Oscuro' : 'Claro'}</span>
+                <span>Tema: {preference === 'black' ? 'Negro OLED' : preference === 'minimal' ? 'Minimal' : preference === 'system' ? 'Sistema' : theme === 'dark' ? 'Oscuro' : 'Claro'}</span>
               </span>
               <span className="text-xs text-blue-400 font-medium">Cambiar</span>
             </button>
-            <div className="grid grid-cols-3 gap-1 px-3 pb-2">
-              {(['light', 'dark', 'black'] as const).map(option => (
+            <div className="grid grid-cols-4 gap-1 px-3 pb-2">
+              {(['light', 'dark', 'black', 'minimal'] as const).map(option => (
                 <button
                   key={option}
                   type="button"
                   onClick={() => setTheme(option)}
                   className={`min-h-[36px] rounded-lg text-[11px] border transition ${preference === option ? 'bg-blue-600/20 border-blue-500/50 text-blue-200' : 'border-[#2a2a36] text-gray-400 hover:text-white'}`}
                 >
-                  {option === 'light' ? 'Claro' : option === 'dark' ? 'Oscuro' : 'Negro'}
+                  {option === 'light' ? 'Claro' : option === 'dark' ? 'Oscuro' : option === 'black' ? 'Negro' : 'Minimal'}
                 </button>
               ))}
             </div>

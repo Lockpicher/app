@@ -44,6 +44,32 @@ html.light .kd {
 }
 html.oled .kd { --bg: #000000; --side: #000000; --card: #0b0b0d; --high: #1c1c1e; --line: #2c2c2e; --text: #f5f5f7; --muted: #98989d; --accent: #bf9cff; --soft: #211b35; --purple: #8b6cf0; color-scheme: dark;
 }
+/* Minimal is a flat, quiet workspace theme: no gradients, soft borders and compact surfaces. */
+html.minimal .kd {
+  --bg: #171717;
+  --side: #202020;
+  --card: #242424;
+  --high: #2d2d2d;
+  --line: #353535;
+  --text: #f5f5f5;
+  --muted: #a3a3a3;
+  --accent: #9ecbff;
+  --soft: #263b52;
+  --purple: #4b96e8;
+  --green: #73c9a5;
+  --orange: #e5ae6d;
+  color-scheme: dark;
+}
+html.minimal .kd .capture,
+html.minimal .kd .cover,
+html.minimal .kd dialog {
+  border-radius: 8px;
+  box-shadow: none;
+}
+html.minimal .kd .profile {
+  background: #3a3a3a;
+  color: #ffffff;
+}
 .kd.dense {
   --row: 30px;
   --gap: 16px;

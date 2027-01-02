@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 
 export type ThemeMode = 'dark' | 'light';
-export type ThemePreference = ThemeMode | 'black' | 'system';
+export type ThemePreference = ThemeMode | 'black' | 'minimal' | 'system';
 interface ThemeContextType {
   theme: ThemeMode;
   preference: ThemePreference;
@@ -19,7 +19,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [preference, setTheme] = useState<ThemePreference>(() => {
     try {
       const saved = localStorage.getItem(key);
-      if (saved === 'light' || saved === 'dark' || saved === 'black' || saved === 'system') return saved;
+      if (saved === 'light' || saved === 'dark' || saved === 'black' || saved === 'minimal' || saved === 'system') return saved;
     } catch {}
     return 'dark';
   });
@@ -36,12 +36,14 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     root.classList.toggle('light', theme === 'light');
     root.classList.toggle('dark', theme === 'dark');
     root.classList.toggle('oled', preference === 'black');
+    root.classList.toggle('minimal', preference === 'minimal');
     root.style.colorScheme = theme;
     try {
       localStorage.setItem(key, preference);
     } catch {}
   }, [theme, preference]);
-  const toggleTheme = () => setTheme(preference === 'light' ? 'dark' : preference === 'dark' ? 'black' : 'light');
+  const toggleTheme = () =>
+    setTheme(preference === 'light' ? 'dark' : preference === 'dark' ? 'black' : preference === 'black' ? 'minimal' : 'light');
   return (
     <ThemeContext.Provider value={{ theme, preference, toggleTheme, setTheme }}>
       {children}
